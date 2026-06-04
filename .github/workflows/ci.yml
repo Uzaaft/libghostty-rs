@@ -63,6 +63,10 @@ jobs:
       - name: Build package derivation
         run: nix build .#default --print-build-logs
 
+      - name: Run libghostty-vt tests under Valgrind
+        if: matrix.name == 'Linux x86_64'
+        run: nix build .#checks.x86_64-linux.ci-valgrind --print-build-logs
+
       - name: Run flake checks
         if: matrix.flake_check
         run: nix flake check --print-build-logs
