@@ -44,6 +44,9 @@ pub use ffi::TerminalScrollbar as Scrollbar;
 pub struct Terminal<'alloc> {
     pub(crate) inner: Object<'alloc, ffi::TerminalImpl>,
     pub(crate) effect_handler: Option<Box<dyn Any>>,
+    // Native addresses may be reused after drop; gestures must distinguish
+    // terminal incarnations even when their allocations occupy the same address.
+    pub(crate) id: u64,
 }
 
 impl<'alloc> Terminal<'alloc> {
@@ -83,9 +86,22 @@ impl<'alloc> Terminal<'alloc> {
     }
 
     pub(crate) unsafe fn from_raw(raw: ffi::Terminal) -> Result<Self> {
+        static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        use std::sync::atomic::Ordering::Relaxed;
+
+        // Never wrap: reusing an identity could make a stale tracked pin valid.
+        let mut id = NEXT_ID.load(Relaxed);
+        loop {
+            let next = id.checked_add(1).expect("terminal identity exhausted");
+            match NEXT_ID.compare_exchange_weak(id, next, Relaxed, Relaxed) {
+                Ok(_) => break,
+                Err(current) => id = current,
+            }
+        }
         Ok(Self {
             inner: Object::new(raw)?,
             effect_handler: None,
+            id,
         })
     }
 
