@@ -8,7 +8,7 @@ use libghostty_vt::{
 // ANCHOR: grid-ref-tracked
 fn codepoint_at_tracked_ref(
     terminal: &Terminal<'_>,
-    tracked: &TrackedGridRef,
+    tracked: &TrackedGridRef<'_>,
 ) -> Result<char, Error> {
     let snapshot = tracked
         .snapshot(terminal)?

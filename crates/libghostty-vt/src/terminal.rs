@@ -1832,7 +1832,7 @@ mod tests {
         Terminal::new(8, 3).expect("terminal should initialize")
     }
 
-    fn codepoint_at_tracked_ref(terminal: &Terminal<'_>, tracked: &TrackedGridRef) -> char {
+    fn codepoint_at_tracked_ref(terminal: &Terminal<'_>, tracked: &TrackedGridRef<'_>) -> char {
         let snapshot = tracked
             .snapshot(terminal)
             .expect("tracked snapshot should not fail")
@@ -1906,8 +1906,10 @@ mod tests {
 
     #[test]
     fn tracked_grid_ref_survives_terminal_drop() {
+        let allocator = Allocator::GLOBAL;
         let tracked = {
-            let mut terminal = tiny_terminal();
+            let mut terminal = Terminal::new_in(&allocator, 5, 3)
+                .expect("terminal should initialize with custom allocator");
             terminal.vt_write(b"alpha");
             terminal
                 .track_grid_ref(Point::Active(point::Coordinate { x: 0, y: 0 }))
