@@ -33,9 +33,8 @@ link your project to the built library. Zig features great support for
 cross-compilation out of the box, so feel free to compile against any
 architecture you like.
 
-Static linking is the default, but dynamic linking is supported on most
-platforms. One notable exception is on iOS where everything has to be
-statically linked, and the build host must be macOS with both Xcode and
-iOS SDKs installed. This is a restriction from Apple that we cannot easily lift.
+Vendored builds support static linking only; `vendored` and `link-dynamic`
+are mutually exclusive. For iOS, the build host must be macOS with both Xcode
+and iOS SDKs installed. This is a restriction from Apple that we cannot easily lift.
 
 [Building from Source]: https://lib.ghostty.org/vt/installing.html#installing-source
