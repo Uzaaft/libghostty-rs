@@ -165,7 +165,7 @@
             # doc-checked or tested in CI. Setting it in the shared arguments
             # also builds the dependency artifacts with it, so the checks
             # below don't each rebuild png and its dependencies.
-            cargoExtraArgs = "--locked --features libghostty-vt-sys/pkg-config --features libghostty-vt/png";
+            cargoExtraArgs = "--locked --features libghostty-vt/png";
 
             nativeBuildInputs = [
               pkgs.pkg-config
@@ -235,14 +235,12 @@
           );
 
           # Regenerate the bindings from the pinned Ghostty headers and fail if
-          # they differ from the checked-in ones. GHOSTTY_INCLUDE_DIR is used
-          # instead of GHOSTTY_SOURCE_DIR so that the build script keeps linking
-          # the prebuilt library rather than building Ghostty from source.
+          # they differ from the checked-in ones. Use the pinned source headers
+          # with the installed library, without compiling Ghostty again.
           #
-          # The headers come from the flake input, but users build against
-          # the commit pinned in build.rs. Nothing else ties the two together,
-          # so check that they agree first; otherwise bumping only one of them
-          # would leave this check green while comparing the wrong headers.
+          # Cargo downloads releases, while Nix uses a source revision. Check
+          # both the revision and its header version so a bindings bump cannot
+          # leave Cargo downloading an older release with matching old hashes.
           bindings-fresh = craneCheckLib.mkCargoDerivation (
             commonArgs
             // {
@@ -252,6 +250,7 @@
               cargoArtifacts = null;
               pnameSuffix = "-bindings";
               GHOSTTY_INCLUDE_DIR = "${ghostty}/include";
+              GHOSTTY_LIB_DIR = "${pkgs.lib.getDev ghosttyLib}/lib";
               LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
               buildPhaseCargoCommand = ''
                 if ! grep -qF 'const GHOSTTY_COMMIT: &str = "${ghostty.rev}";' \
@@ -261,9 +260,18 @@
                   echo "Bump both to the same commit." >&2
                   exit 1
                 fi
+                release_version=$(sed -n 's/^#define GHOSTTY_VT_VERSION "\([^"]*\)"$/\1/p' \
+                  ${ghostty}/include/ghostty/vt/version.h)
+                if [ -z "$release_version" ] || ! grep -qFx \
+                  "const GHOSTTY_VERSION: &str = \"$release_version\";" \
+                  crates/libghostty-vt-sys/build.rs; then
+                  echo "error: GHOSTTY_VERSION in build.rs must match the pinned Ghostty headers ($release_version)." >&2
+                  echo "Update the release version and download checksums together." >&2
+                  exit 1
+                fi
                 # Not commonArgs.cargoExtraArgs: it also enables libghostty-vt
                 # features, which cargo rejects with only the -sys crate selected.
-                cargo run --locked --features libghostty-vt-sys/pkg-config -p libghostty-vt-sys \
+                cargo run --locked -p libghostty-vt-sys \
                   --features libghostty-vt-sys/bindgen-tool --bin gen-bindings
                 cargo fmt -p libghostty-vt-sys
                 for file in bindings.rs layouts.rs; do
@@ -340,8 +348,8 @@
         };
 
         devShells.default = craneLib.devShell {
-          # Native Cargo examples opt into pkg-config; cross-target and
-          # explicit source builds still use Zig from this shell.
+          # Native Cargo builds discover this library automatically through
+          # pkg-config; vendored cross-target builds use Zig from this shell.
           buildInputs = [ghosttyLib];
           packages = [
             devToolchain
