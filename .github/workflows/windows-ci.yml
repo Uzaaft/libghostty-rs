@@ -53,14 +53,25 @@ jobs:
           cache-workspace-crates: true
 
       - name: Build libghostty-vt
-        run: cargo build -p libghostty-vt --target ${{ matrix.target }}
+        run: cargo build --locked -p libghostty-vt --features vendored --target ${{ matrix.target }}
 
       - name: Test libghostty-vt
-        run: cargo test -p libghostty-vt --lib --target ${{ matrix.target }}
+        run: cargo test --locked -p libghostty-vt --lib --features vendored --target ${{ matrix.target }}
+
+      # The vendored build installs both artifacts. Reuse that installation
+      # without vendored for the system-library path; the runner has no
+      # preinstalled target library or pkg-config metadata.
+      - name: Locate installed libghostty-vt
+        shell: pwsh
+        run: |
+          $install = @(Get-Item "target/${{ matrix.target }}/debug/build/libghostty-vt-sys-*/out/ghostty-install" -ErrorAction Stop)
+          if ($install.Count -ne 1) { throw "Expected one Ghostty installation" }
+          "GHOSTTY_LIB_DIR=$($install.FullName)/lib" >> $env:GITHUB_ENV
+          "GHOSTTY_INCLUDE_DIR=$($install.FullName)/include" >> $env:GITHUB_ENV
 
       # Upstream exercises both link modes (c-vt-static links the archive,
       # c-vt and most other examples link the shared library), so cover the
       # dynamic path too. Cargo puts the build script's link-search dirs on
       # PATH, so the test binaries find ghostty-vt.dll at runtime.
       - name: Test libghostty-vt (link-dynamic)
-        run: cargo test -p libghostty-vt --lib --features link-dynamic --target ${{ matrix.target }}
+        run: cargo test --locked -p libghostty-vt --lib --features link-dynamic --target ${{ matrix.target }}
