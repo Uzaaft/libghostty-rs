@@ -122,16 +122,17 @@ macro_rules! effects {
         $(#[$meta:meta])*
         $vis:vis trait $trait:ident {
             const OPTION = $opt:ident;
-            type Raw = $rawfn:ident($($rawarg:ident: $rawty: ty),*) $(-> $rawret:ty)? ;
+            type Raw = $rawfn:ident;
 
-            fn $fn:ident$(<$lf:lifetime>)?(
-                $($arg:ident: $ty:ty),*
-            ) $(-> $ret:ty)? |$handler:ident, $term:ident| $block:block
-
+            fn $fn:ident$(<$lf:lifetime>)?();
             fn $regfn:ident();
+
+            fn pre($($rawargs:ident: $rawtys:ty),*) $(-> Option<($arg1:ident: $ty1:ty$(, $args:ident: $tys:ty)*)>)? $pre:block
+
+            fn post($($ret:ident: $retty:ty),*) $(-> $rawretty:ty)? $post:block
         }
     )*} => {
-        impl Terminal<'_> {
+        impl $crate::terminal::Terminal<'_> {
             fn unregister_effects(&mut self) -> ::core::result::Result<(), $crate::error::Error> {
                 $(self.set_ptr($crate::ffi::TerminalOption::$opt, ::core::ptr::null())?;)*
                 Ok(())
@@ -148,12 +149,15 @@ macro_rules! effects {
             #[doc = concat!("Handler function for the [`", stringify!($trait), "`] effect.")]
             fn $fn$(<$lf>)?(
                 &mut self,
-                terminal: &$($lf)? Terminal<'_>,
-                $($arg: $ty),*
-            ) $(-> $ret)?;
+                terminal: &$($lf)? $crate::terminal::Terminal<'_>,
+                $(
+                    $arg1: $ty1,
+                    $($args: $tys),*
+                )?
+            ) $(-> $retty)?;
         }
 
-        impl<H: $trait> Effects<'_, '_, H> {
+        impl<H: $trait> $crate::effect::Effects<'_, '_, H> {
             #[doc = concat!("Register the [`", stringify!($trait), "`] effect handler.")]
             ///
             /// This function **must** be called to register the effect handler.
@@ -164,16 +168,8 @@ macro_rules! effects {
                 unsafe extern "C" fn trampoline<H: $trait + 'static>(
                     terminal: $crate::ffi::Terminal,
                     userdata: *mut ::core::ffi::c_void,
-                    $($rawarg: $rawty),*
-                ) $(-> $rawret)? {
-                    // SAFETY: The C terminal state calls callbacks synchronously
-                    // and different callbacks cannot access the userdata simultaneously.
-                    // We can thus assume we have exclusive access over the userdata.
-                    // Similarly, `effect_handler_mut` cannot be called when
-                    // the terminal is being mutated and effect callbacks are
-                    // called.
-                    let $handler = unsafe { &mut *userdata.cast::<H>() };
-
+                    $($rawargs: $rawtys),*
+                ) $(-> $rawretty)? {
                     let obj = $crate::alloc::Object::new(terminal)
                         .expect("received null terminal ptr in callback - this is a bug!");
 
@@ -181,11 +177,26 @@ macro_rules! effects {
                     // without taking ownership of the underlying ghostty terminal.
                     let term = ::core::mem::ManuallyDrop::new($crate::terminal::Terminal::<'_> {
                         inner: obj,
-                        effect_handler: None,
+                        effect_handler: ::core::option::Option::None,
                     });
 
-                    let $term = &term;
-                    $block
+                    $(
+                    let ($arg1,$($args),*) = match $pre {
+                        ::core::option::Option::Some(v) => v,
+                        ::core::option::Option::None => return $post,
+                    };
+                    )?
+                    $(let $ret =)? {
+                        // SAFETY: The C terminal state calls callbacks synchronously
+                        // and different callbacks cannot access the userdata simultaneously.
+                        // We can thus assume we have exclusive access over the userdata.
+                        // Similarly, `effect_handler_mut` cannot be called when
+                        // the terminal is being mutated and effect callbacks are
+                        // called.
+                        let handler = unsafe { &mut *userdata.cast::<H>() };
+                        <H as $trait>::$fn(handler, &term, $($arg1, $($args),*)?)
+                    };
+                    $post
                 }
 
                 let func: $crate::ffi::$rawfn = Some(trampoline::<H> as _);
@@ -209,25 +220,28 @@ effects! {
     /// VT-driven mode 2048 enable).
     pub trait OnPtyWrite {
         const OPTION = WRITE_PTY;
-        type Raw = TerminalWritePtyFn(data: *const u8, len: usize);
-
-        fn on_pty_write<'t>(data: &'t [u8]) |h, term| {
-            let data = unsafe { std::slice::from_raw_parts(data, len) };
-            h.on_pty_write(term, data);
-        }
+        type Raw = TerminalWritePtyFn;
+        fn on_pty_write<'t>();
         fn with_on_pty_write();
+
+        fn pre(data: *const u8, len: usize) -> Option<(data: &'t [u8])> {
+            let data = unsafe { std::slice::from_raw_parts(data, len) };
+            Some((data,))
+        }
+        fn post() {}
     }
 
     /// Effect handler for when the given function when the terminal receives
     /// a BEL character (0x07).
     pub trait OnBell {
         const OPTION = BELL;
-        type Raw = TerminalBellFn();
+        type Raw = TerminalBellFn;
 
-        fn on_bell() |h, term| {
-            h.on_bell(term);
-        }
+        fn on_bell();
         fn with_on_bell();
+
+        fn pre() {}
+        fn post() {}
     }
 
     /// Effect handler for when the running program asks the terminal to
@@ -261,12 +275,13 @@ effects! {
     #[doc = crate::guide_ref!("Safety", "rendering", "holds-safety")]
     pub trait OnRenderHold {
         const OPTION = RENDER_HOLD;
-        type Raw = TerminalRenderHoldFn(held: bool);
+        type Raw = TerminalRenderHoldFn;
 
-        fn on_render_hold(held: bool) |h, term| {
-            h.on_render_hold(term, held);
-        }
+        fn on_render_hold();
         fn with_on_render_hold();
+
+        fn pre(held: bool) -> Option<(held: bool)> { Some((held,)) }
+        fn post() {}
     }
 
     /// Effect handler for when the terminal receives
@@ -275,12 +290,15 @@ effects! {
     /// Return `None` to report nothing.
     pub trait OnEnquiry {
         const OPTION = ENQUIRY;
-        type Raw = TerminalEnquiryFn() -> ffi::String;
+        type Raw = TerminalEnquiryFn;
 
-        fn on_enquiry<'t>() -> Option<&'t [u8]> |h, term| {
-            h.on_enquiry(term).unwrap_or(b"").into()
-        }
+        fn on_enquiry<'t>();
         fn with_on_enquiry();
+
+        fn pre() {}
+        fn post(enq: Option<&'t [u8]>) -> ffi::String {
+            enq.unwrap_or(b"").into()
+        }
     }
 
     /// Effect handler for when the terminal receives an XTVERSION
@@ -290,12 +308,15 @@ effects! {
     /// Return `None` to report the default "libghostty" version.
     pub trait OnXtversion {
         const OPTION = XTVERSION;
-        type Raw = TerminalXtversionFn() -> ffi::String;
+        type Raw = TerminalXtversionFn;
 
-        fn on_xtversion<'t>() -> Option<&'t [u8]> |h, term| {
-            h.on_xtversion(term).unwrap_or(b"").into()
-        }
+        fn on_xtversion<'t>();
         fn with_on_xtversion();
+
+        fn pre() {}
+        fn post(enq: Option<&'t [u8]>) -> ffi::String {
+            enq.unwrap_or(b"").into()
+        }
     }
 
     /// Effect handler for when the terminal title changes
@@ -304,12 +325,13 @@ effects! {
     /// Use [`Terminal::title()`] inside the callback to read the new value.
     pub trait OnTitleChanged {
         const OPTION = TITLE_CHANGED;
-        type Raw = TerminalTitleChangedFn();
+        type Raw = TerminalTitleChangedFn;
 
-        fn on_title_changed() |h, term| {
-            h.on_title_changed(term);
-        }
+        fn on_title_changed();
         fn with_on_title_changed();
+
+        fn pre() {}
+        fn post() {}
     }
 
     /// Effect handler for when the terminal pwd (current working
@@ -326,12 +348,13 @@ effects! {
     /// OSC 7). In that case [`Terminal::pwd()`] returns a zero-length slice.
     pub trait OnPwdChanged {
         const OPTION = PWD_CHANGED;
-        type Raw = TerminalPwdChangedFn();
+        type Raw = TerminalPwdChangedFn;
 
-        fn on_pwd_changed() |h, term| {
-            h.on_pwd_changed(term);
-        }
+        fn on_pwd_changed();
         fn with_on_pwd_changed();
+
+        fn pre() {}
+        fn post() {}
     }
 
     /// Effect handler in response to XTWINOPS size queries (CSI
@@ -344,18 +367,21 @@ effects! {
     /// forever. A callback keeps working with every later version of the library.
     pub trait OnSize {
         const OPTION = SIZE;
-        type Raw = TerminalSizeFn(out: *mut ffi::SizeReportSize) -> bool;
+        type Raw = TerminalSizeFn;
 
-        fn on_size() -> Option<SizeReportSize> |h, term| {
-            if let Some(size) = h.on_size(term) {
+        fn on_size();
+        fn with_on_size();
+
+        fn pre(out: *mut ffi::SizeReportSize) {}
+        fn post(value: Option<SizeReportSize>) -> bool {
+            if let Some(value) = value {
                 // SAFETY: Out pointer is assumed to be valid.
-                unsafe { *out = size };
+                unsafe { *out = value };
                 true
             } else {
                 false
             }
         }
-        fn with_on_size();
     }
 
     /// Effect handler for color scheme queries (CSI ? 996 n).
@@ -365,18 +391,21 @@ effects! {
     /// silently ignore the query.
     pub trait OnColorScheme {
         const OPTION = COLOR_SCHEME;
-        type Raw = TerminalColorSchemeFn(out: *mut ffi::ColorScheme::Type) -> bool;
+        type Raw = TerminalColorSchemeFn;
 
-        fn on_color_scheme() -> Option<ColorScheme> |h, term| {
-            if let Some(size) = h.on_color_scheme(term) {
+        fn on_color_scheme();
+        fn with_on_color_scheme();
+
+        fn pre(out: *mut ffi::ColorScheme::Type) {}
+        fn post(value: Option<ColorScheme>) -> bool {
+            if let Some(value) = value {
                 // SAFETY: Out pointer is assumed to be valid.
-                unsafe { *out = size.into() };
+                unsafe { *out = value.into() };
                 true
             } else {
                 false
             }
         }
-        fn with_on_color_scheme();
     }
 
     /// Effect handler for device attributes queries (DA1/DA2/DA3).
@@ -422,18 +451,21 @@ effects! {
     /// forever. A callback keeps working with every later version of the library.
     pub trait OnDeviceAttributes {
         const OPTION = DEVICE_ATTRIBUTES;
-        type Raw = TerminalDeviceAttributesFn(out: *mut ffi::DeviceAttributes) -> bool;
+        type Raw = TerminalDeviceAttributesFn;
 
-        fn on_device_attributes() -> Option<DeviceAttributes> |h, term| {
-            if let Some(size) = h.on_device_attributes(term) {
+        fn on_device_attributes();
+        fn with_on_device_attributes();
+
+        fn pre(out: *mut ffi::DeviceAttributes) {}
+        fn post(value: Option<DeviceAttributes>) -> bool {
+            if let Some(value) = value {
                 // SAFETY: Out pointer is assumed to be valid.
-                unsafe { *out = size.into() };
+                unsafe { *out = value.into() };
                 true
             } else {
                 false
             }
         }
-        fn with_on_device_attributes();
     }
 
     /// Effect handler for when the running program performs a clipboard write.
@@ -458,14 +490,17 @@ effects! {
     /// [`crate::effect::OnClipboardRead`] instead.
     pub trait OnClipboardWrite {
         const OPTION = CLIPBOARD_WRITE;
-        type Raw = TerminalClipboardWriteFn(write: *const ffi::ClipboardWrite);
+        type Raw = TerminalClipboardWriteFn;
 
-        fn on_clipboard_write<'t>(write: ClipboardWrite<'t>) |h, term| {
+        fn on_clipboard_write<'t>();
+        fn with_on_clipboard_write();
+
+        fn pre(write: *const ffi::ClipboardWrite) -> Option<(write: ClipboardWrite<'t>)> {
             // SAFETY: The request is only borrowed for the callback duration,
             // which `ClipboardWrite`'s lifetime enforces.
-            h.on_clipboard_write(term, unsafe { ClipboardWrite::from_raw(write) });
+            Some((unsafe { ClipboardWrite::from_raw(write) },))
         }
-        fn with_on_clipboard_write();
+        fn post() {}
     }
 
     /// Effect handler for when the running program requests clipboard
@@ -496,42 +531,51 @@ effects! {
     /// the user already pasted. See [`Terminal::paste`].
     pub trait OnClipboardRead {
         const OPTION = CLIPBOARD_READ;
-        type Raw = TerminalClipboardReadFn(read: *const ffi::ClipboardRead);
+        type Raw = TerminalClipboardReadFn;
 
-        fn on_clipboard_read<'t>(read: ClipboardRead<'t>) |h, term| {
+        fn on_clipboard_read<'t>();
+        fn with_on_clipboard_read();
+
+        fn pre(read: *const ffi::ClipboardRead) -> Option<(read: ClipboardRead<'t>)> {
             // SAFETY: The request is only borrowed for the callback duration,
             // which `ClipboardRead`'s lifetime enforces.
-            h.on_clipboard_read(term, unsafe { ClipboardRead::from_raw(read) });
+            Some((unsafe { ClipboardRead::from_raw(read) },))
         }
-        fn with_on_clipboard_read();
+        fn post() {}
     }
 
     /// Effect handler for when the running program requests a desktop
     /// notification via OSC 9 or OSC 777.
     pub trait OnDesktopNotification {
         const OPTION = DESKTOP_NOTIFICATION;
-        type Raw = TerminalDesktopNotificationFn(
-            notif: *const ffi::TerminalDesktopNotification
-        );
+        type Raw = TerminalDesktopNotificationFn;
 
-        fn on_desktop_notification<'t>(notif: DesktopNotification<'t>) |h, term| {
-            h.on_desktop_notification(term, unsafe { DesktopNotification::from_raw(notif) });
-        }
+        fn on_desktop_notification<'t>();
         fn with_on_desktop_notification();
+
+        fn pre(notif: *const ffi::TerminalDesktopNotification) -> Option<(notif: DesktopNotification<'t>)> {
+            // SAFETY: The request is only borrowed for the callback duration,
+            // which `DesktopNotification`'s lifetime enforces.
+            Some((unsafe { DesktopNotification::from_raw(notif) },))
+        }
+        fn post() {}
     }
 
     /// Effect handler for when the running program reports progress
     /// via OSC 9;4.
     pub trait OnProgressReport {
         const OPTION = PROGRESS_REPORT;
-        type Raw = TerminalProgressReportFn(
-            progress: *const ffi::TerminalProgressReport
-        );
+        type Raw = TerminalProgressReportFn;
 
-        fn on_progress_report<'t>(progress: ProgressReport<'t>) |h, term| {
-            h.on_progress_report(term, unsafe { ProgressReport::from_raw(progress) });
-        }
+        fn on_progress_report<'t>();
         fn with_on_progress_report();
+
+        fn pre(notif: *const ffi::TerminalProgressReport) -> Option<(notif: ProgressReport<'t>)> {
+            // SAFETY: The request is only borrowed for the callback duration,
+            // which `ProgressReport`'s lifetime enforces.
+            Some((unsafe { ProgressReport::from_raw(notif) },))
+        }
+        fn post() {}
     }
 
     /// Effect handler for when the running program sends a program
@@ -700,16 +744,17 @@ effects! {
     /// callback too, or programs never see the reply.
     pub trait OnProgramStatus {
         const OPTION = PROGRAM_STATUS;
-        type Raw = TerminalProgramStatusFn(
-            report: *const ffi::TerminalProgramStatus
-        );
+        type Raw = TerminalProgramStatusFn;
 
-        fn on_program_status<'t>(report: ProgramStatus<'t>) |h, term| {
+        fn on_program_status<'t>();
+        fn with_on_program_status();
+
+        fn pre(report: *const ffi::TerminalProgramStatus) -> Option<(report: ProgramStatus<'t>)> {
             // SAFETY: The report and its strings are only valid during the
             // callback, which `ProgramStatus`'s lifetime enforces.
-            h.on_program_status(term, unsafe { ProgramStatus::from_raw(report) });
+            Some((unsafe { ProgramStatus::from_raw(report) },))
         }
-        fn with_on_program_status();
+        fn post() {}
     }
 
     /// Effect handler for when the shell reports a step of a command.
@@ -728,16 +773,17 @@ effects! {
     /// A sequence the terminal rejects as malformed is never reported.
     pub trait OnSemanticPrompt {
         const OPTION = SEMANTIC_PROMPT;
-        type Raw = TerminalSemanticPromptFn(
-            event: *const ffi::TerminalSemanticPrompt
-        );
+        type Raw = TerminalSemanticPromptFn;
 
-        fn on_semantic_prompt<'t>(event: SemanticPrompt<'t>) |h, term| {
-            // SAFETY: The event and its strings are only valid during the
-            // callback, which `SemanticPrompt`'s lifetime enforces.
-            h.on_semantic_prompt(term, unsafe { SemanticPrompt::from_raw(event) });
-        }
+        fn on_semantic_prompt<'t>();
         fn with_on_semantic_prompt();
+
+        fn pre(report: *const ffi::TerminalSemanticPrompt) -> Option<(report: SemanticPrompt<'t>)> {
+            // SAFETY: The report and its strings are only valid during the
+            // callback, which `SemanticPrompt`'s lifetime enforces.
+            Some((unsafe { SemanticPrompt::from_raw(report) },))
+        }
+        fn post() {}
     }
 
     /// Effect handler for when the running program performs a full
@@ -764,12 +810,13 @@ effects! {
     /// [`Terminal::vt_write_until`] does.
     pub trait OnReset {
         const OPTION = RESET;
-        type Raw = TerminalResetFn();
+        type Raw = TerminalResetFn;
 
-        fn on_reset() |h, term| {
-            h.on_reset(term);
-        }
+        fn on_reset();
         fn with_on_reset();
+
+        fn pre() {}
+        fn post() {}
     }
 
     /// Effect handler for when the running program asks to resize the
@@ -835,23 +882,20 @@ effects! {
     /// ```
     pub trait OnResizeWindow {
         const OPTION = RESIZE_WINDOW;
-        type Raw = TerminalResizeWindowFn(request: *const ffi::TerminalResizeWindow);
+        type Raw = TerminalResizeWindowFn;
 
-        fn on_resize_window(request: ResizeWindow) |h, term| {
+        fn on_resize_window();
+        fn with_on_resize_window();
+
+        fn pre(request: *const ffi::TerminalResizeWindow) -> Option<(request: ResizeWindow)> {
             // SAFETY: We trust libghostty to give us a valid, non-NULL request
             // that lives for the callback duration, with the tag and its
             // matching payload written. For a payload-less kind the union may be
             // left unwritten, which is why `from_raw` checks the tag before
             // reading anything else, instead of us copying the struct out.
-            let request = unsafe { ResizeWindow::from_raw(request) };
-            // Upstream asks callbacks to ignore tags they don't handle. A tag
-            // these bindings don't know has no Rust value, so the closure isn't
-            // called for it.
-            if let Some(request) = request {
-                h.on_resize_window(term, request);
-            }
+            unsafe { ResizeWindow::from_raw(request) }.map(|v| (v,))
         }
-        fn with_on_resize_window();
+        fn post() {}
     }
 
     /// Effect handler for each complete sequence that libghostty-vt does not
@@ -875,15 +919,20 @@ effects! {
     /// data and allocates no sequence-capture buffers.
     pub trait OnUnknownSequence {
         const OPTION = UNKNOWN_SEQUENCE;
-        type Raw = TerminalUnknownSequenceFn(sequence: *const ffi::TerminalUnknownSequence);
+        type Raw = TerminalUnknownSequenceFn;
 
-        fn on_unknown_sequence<'t>(sequence: UnknownSequence<'t>) |h, term| {
-            // SAFETY: Sequence data only lasts as long as the callback.
-            if let Some(sequence) = unsafe { UnknownSequence::from_raw(sequence) } {
-                h.on_unknown_sequence(term, sequence);
-            }
-        }
+        fn on_unknown_sequence<'t>();
         fn with_on_unknown_sequence();
+
+        fn pre(sequence: *const ffi::TerminalUnknownSequence) -> Option<(sequence: UnknownSequence)> {
+            // SAFETY: We trust libghostty to give us a valid, non-NULL request
+            // that lives for the callback duration, with the tag and its
+            // matching payload written. For a payload-less kind the union may be
+            // left unwritten, which is why `from_raw` checks the tag before
+            // reading anything else, instead of us copying the struct out.
+            unsafe { UnknownSequence::from_raw(sequence) }.map(|v| (v,))
+        }
+        fn post() {}
     }
 }
 
