@@ -138,7 +138,7 @@ impl effect::OnClipboardRead for Handler {
         &mut self,
         _terminal: &'t Terminal<'_>,
         read: effect::ClipboardRead<'t>,
-    ) {
+    ) -> effect::Replied {
         print!(
             r#"  clipboard read: name="{}" "#,
             read.name().escape_ascii(),
@@ -154,7 +154,7 @@ impl effect::OnClipboardRead for Handler {
             b"text/plain",
             b"hello from the clipboard",
         )]))
-        .finish();
+        .finish()
     }
 }
 

@@ -51,7 +51,7 @@ impl effect::OnClipboardWrite for Handler {
         &mut self,
         _terminal: &'t Terminal<'_>,
         write: effect::ClipboardWrite<'t>,
-    ) {
+    ) -> effect::Replied {
         // The write is synchronous: a real embedder would ask the user for
         // permission here (unless `write.granted()`) and the VT stream waits until
         // this callback returns. The replied result is sent to the program
@@ -80,7 +80,7 @@ impl effect::OnClipboardWrite for Handler {
             println!();
         }
 
-        write.reply(Ok(())).finish();
+        write.reply(Ok(())).finish()
     }
 }
 // ANCHOR_END: effects-clipboard-write
@@ -91,7 +91,7 @@ impl effect::OnClipboardRead for Handler {
         &mut self,
         _terminal: &'t Terminal<'_>,
         read: effect::ClipboardRead<'t>,
-    ) {
+    ) -> effect::Replied {
         // The read is synchronous: a real embedder would ask the user for
         // permission here (unless read->granted) and the VT stream waits until
         // this callback returns. The reply is sent to the program through the
@@ -114,7 +114,7 @@ impl effect::OnClipboardRead for Handler {
             b"text/plain",
             b"Hello from the clipboard",
         )]))
-        .finish();
+        .finish()
     }
 }
 // ANCHOR_END: effects-clipboard-read

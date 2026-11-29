@@ -127,9 +127,19 @@ macro_rules! effects {
             fn $fn:ident$(<$lf:lifetime>)?();
             fn $regfn:ident();
 
-            fn pre($($rawargs:ident: $rawtys:ty),*) $(-> Option<($arg1:ident: $ty1:ty$(, $args:ident: $tys:ty)*)>)? $pre:block
-
-            fn post($($ret:ident: $retty:ty),*) $(-> $rawretty:ty)? $post:block
+            $(
+                fn pre($($rawargs:ident: $rawtys:ty),*)
+                $(-> Result<
+                    ($arg1:ident: $ty1:ty$(, $args:ident: $tys:ty)*)
+                    $(, $else:ty)?
+                >)?
+                $pre:block
+            )?
+            $(
+                fn post($($ret:ident: $retty:ty),*)
+                $(-> $rawretty:ty)?
+                $post:block
+            )?
         }
     )*} => {
         impl $crate::terminal::Terminal<'_> {
@@ -150,11 +160,11 @@ macro_rules! effects {
             fn $fn$(<$lf>)?(
                 &mut self,
                 terminal: &$($lf)? $crate::terminal::Terminal<'_>,
-                $(
+                $($(
                     $arg1: $ty1,
                     $($args: $tys),*
-                )?
-            ) $(-> $retty)?;
+                )?)?
+            ) $($(-> $retty)?)?;
         }
 
         impl<H: $trait> $crate::effect::Effects<'_, '_, H> {
@@ -168,8 +178,8 @@ macro_rules! effects {
                 unsafe extern "C" fn trampoline<H: $trait + 'static>(
                     terminal: $crate::ffi::Terminal,
                     userdata: *mut ::core::ffi::c_void,
-                    $($rawargs: $rawtys),*
-                ) $(-> $rawretty)? {
+                    $($($rawargs: $rawtys),*)?
+                ) $($(-> $rawretty)?)? {
                     let obj = $crate::alloc::Object::new(terminal)
                         .expect("received null terminal ptr in callback - this is a bug!");
 
@@ -180,13 +190,13 @@ macro_rules! effects {
                         effect_handler: ::core::option::Option::None,
                     });
 
-                    $(
+                    $($(
                     let ($arg1,$($args),*) = match $pre {
-                        ::core::option::Option::Some(v) => v,
-                        ::core::option::Option::None => return $post,
+                        ::core::result::Result::Ok(v) => v,
+                        ::core::result::Result::Err(e)=> return e,
                     };
-                    )?
-                    $(let $ret =)? {
+                    )?)?
+                    $($(let $ret =)?)? {
                         // SAFETY: The C terminal state calls callbacks synchronously
                         // and different callbacks cannot access the userdata simultaneously.
                         // We can thus assume we have exclusive access over the userdata.
@@ -194,9 +204,9 @@ macro_rules! effects {
                         // the terminal is being mutated and effect callbacks are
                         // called.
                         let handler = unsafe { &mut *userdata.cast::<H>() };
-                        <H as $trait>::$fn(handler, &term, $($arg1, $($args),*)?)
+                        <H as $trait>::$fn(handler, &term, $($($arg1, $($args),*)?)?)
                     };
-                    $post
+                    $($post)?
                 }
 
                 let func: $crate::ffi::$rawfn = Some(trampoline::<H> as _);
@@ -224,11 +234,10 @@ effects! {
         fn on_pty_write<'t>();
         fn with_on_pty_write();
 
-        fn pre(data: *const u8, len: usize) -> Option<(data: &'t [u8])> {
+        fn pre(data: *const u8, len: usize) -> Result<(data: &'t [u8])> {
             let data = unsafe { std::slice::from_raw_parts(data, len) };
-            Some((data,))
+            Ok((data,))
         }
-        fn post() {}
     }
 
     /// Effect handler for when the given function when the terminal receives
@@ -239,9 +248,6 @@ effects! {
 
         fn on_bell();
         fn with_on_bell();
-
-        fn pre() {}
-        fn post() {}
     }
 
     /// Effect handler for when the running program asks the terminal to
@@ -280,8 +286,7 @@ effects! {
         fn on_render_hold();
         fn with_on_render_hold();
 
-        fn pre(held: bool) -> Option<(held: bool)> { Some((held,)) }
-        fn post() {}
+        fn pre(held: bool) -> Result<(held: bool)> { Ok((held,)) }
     }
 
     /// Effect handler for when the terminal receives
@@ -295,7 +300,6 @@ effects! {
         fn on_enquiry<'t>();
         fn with_on_enquiry();
 
-        fn pre() {}
         fn post(enq: Option<&'t [u8]>) -> ffi::String {
             enq.unwrap_or(b"").into()
         }
@@ -313,7 +317,6 @@ effects! {
         fn on_xtversion<'t>();
         fn with_on_xtversion();
 
-        fn pre() {}
         fn post(enq: Option<&'t [u8]>) -> ffi::String {
             enq.unwrap_or(b"").into()
         }
@@ -329,9 +332,6 @@ effects! {
 
         fn on_title_changed();
         fn with_on_title_changed();
-
-        fn pre() {}
-        fn post() {}
     }
 
     /// Effect handler for when the terminal pwd (current working
@@ -352,9 +352,6 @@ effects! {
 
         fn on_pwd_changed();
         fn with_on_pwd_changed();
-
-        fn pre() {}
-        fn post() {}
     }
 
     /// Effect handler in response to XTWINOPS size queries (CSI
@@ -495,12 +492,12 @@ effects! {
         fn on_clipboard_write<'t>();
         fn with_on_clipboard_write();
 
-        fn pre(write: *const ffi::ClipboardWrite) -> Option<(write: ClipboardWrite<'t>)> {
+        fn pre(write_raw: *const ffi::ClipboardWrite) -> Result<(write: ClipboardWrite<'t>)> {
             // SAFETY: The request is only borrowed for the callback duration,
             // which `ClipboardWrite`'s lifetime enforces.
-            Some((unsafe { ClipboardWrite::from_raw(write) },))
+            Ok((unsafe { ClipboardWrite::from_raw(write_raw) },))
         }
-        fn post() {}
+        fn post(_reply: Replied) {}
     }
 
     /// Effect handler for when the running program requests clipboard
@@ -536,12 +533,12 @@ effects! {
         fn on_clipboard_read<'t>();
         fn with_on_clipboard_read();
 
-        fn pre(read: *const ffi::ClipboardRead) -> Option<(read: ClipboardRead<'t>)> {
+        fn pre(read: *const ffi::ClipboardRead) -> Result<(read: ClipboardRead<'t>)> {
             // SAFETY: The request is only borrowed for the callback duration,
             // which `ClipboardRead`'s lifetime enforces.
-            Some((unsafe { ClipboardRead::from_raw(read) },))
+            Ok((unsafe { ClipboardRead::from_raw(read) },))
         }
-        fn post() {}
+        fn post(_reply: Replied) {}
     }
 
     /// Effect handler for when the running program requests a desktop
@@ -553,12 +550,11 @@ effects! {
         fn on_desktop_notification<'t>();
         fn with_on_desktop_notification();
 
-        fn pre(notif: *const ffi::TerminalDesktopNotification) -> Option<(notif: DesktopNotification<'t>)> {
+        fn pre(notif: *const ffi::TerminalDesktopNotification) -> Result<(notif: DesktopNotification<'t>)> {
             // SAFETY: The request is only borrowed for the callback duration,
             // which `DesktopNotification`'s lifetime enforces.
-            Some((unsafe { DesktopNotification::from_raw(notif) },))
+            Ok((unsafe { DesktopNotification::from_raw(notif) },))
         }
-        fn post() {}
     }
 
     /// Effect handler for when the running program reports progress
@@ -570,12 +566,11 @@ effects! {
         fn on_progress_report<'t>();
         fn with_on_progress_report();
 
-        fn pre(notif: *const ffi::TerminalProgressReport) -> Option<(notif: ProgressReport<'t>)> {
+        fn pre(notif: *const ffi::TerminalProgressReport) -> Result<(notif: ProgressReport<'t>)> {
             // SAFETY: The request is only borrowed for the callback duration,
             // which `ProgressReport`'s lifetime enforces.
-            Some((unsafe { ProgressReport::from_raw(notif) },))
+            Ok((unsafe { ProgressReport::from_raw(notif) },))
         }
-        fn post() {}
     }
 
     /// Effect handler for when the running program sends a program
@@ -749,12 +744,11 @@ effects! {
         fn on_program_status<'t>();
         fn with_on_program_status();
 
-        fn pre(report: *const ffi::TerminalProgramStatus) -> Option<(report: ProgramStatus<'t>)> {
+        fn pre(report: *const ffi::TerminalProgramStatus) -> Result<(report: ProgramStatus<'t>)> {
             // SAFETY: The report and its strings are only valid during the
             // callback, which `ProgramStatus`'s lifetime enforces.
-            Some((unsafe { ProgramStatus::from_raw(report) },))
+            Ok((unsafe { ProgramStatus::from_raw(report) },))
         }
-        fn post() {}
     }
 
     /// Effect handler for when the shell reports a step of a command.
@@ -778,12 +772,11 @@ effects! {
         fn on_semantic_prompt<'t>();
         fn with_on_semantic_prompt();
 
-        fn pre(report: *const ffi::TerminalSemanticPrompt) -> Option<(report: SemanticPrompt<'t>)> {
+        fn pre(report: *const ffi::TerminalSemanticPrompt) -> Result<(report: SemanticPrompt<'t>)> {
             // SAFETY: The report and its strings are only valid during the
             // callback, which `SemanticPrompt`'s lifetime enforces.
-            Some((unsafe { SemanticPrompt::from_raw(report) },))
+            Ok((unsafe { SemanticPrompt::from_raw(report) },))
         }
-        fn post() {}
     }
 
     /// Effect handler for when the running program performs a full
@@ -815,8 +808,6 @@ effects! {
         fn on_reset();
         fn with_on_reset();
 
-        fn pre() {}
-        fn post() {}
     }
 
     /// Effect handler for when the running program asks to resize the
@@ -834,7 +825,7 @@ effects! {
     ///
     /// ```rust
     /// use std::num::NonZeroU16;
-    /// use libghostty_vt::{Terminal, effect};
+    /// use libghostty_vt::{effect, Terminal};
     ///
     /// #[derive(Default)]
     /// struct Handler {
@@ -887,15 +878,17 @@ effects! {
         fn on_resize_window();
         fn with_on_resize_window();
 
-        fn pre(request: *const ffi::TerminalResizeWindow) -> Option<(request: ResizeWindow)> {
+        fn pre(request: *const ffi::TerminalResizeWindow) -> Result<(request: ResizeWindow), ()> {
             // SAFETY: We trust libghostty to give us a valid, non-NULL request
             // that lives for the callback duration, with the tag and its
             // matching payload written. For a payload-less kind the union may be
             // left unwritten, which is why `from_raw` checks the tag before
             // reading anything else, instead of us copying the struct out.
-            unsafe { ResizeWindow::from_raw(request) }.map(|v| (v,))
+            match unsafe { ResizeWindow::from_raw(request) } {
+                Some(v) => Ok((v, )),
+                None => Err(())
+            }
         }
-        fn post() {}
     }
 
     /// Effect handler for each complete sequence that libghostty-vt does not
@@ -924,15 +917,17 @@ effects! {
         fn on_unknown_sequence<'t>();
         fn with_on_unknown_sequence();
 
-        fn pre(sequence: *const ffi::TerminalUnknownSequence) -> Option<(sequence: UnknownSequence)> {
+        fn pre(sequence: *const ffi::TerminalUnknownSequence) -> Result<(sequence: UnknownSequence), ()> {
             // SAFETY: We trust libghostty to give us a valid, non-NULL request
             // that lives for the callback duration, with the tag and its
             // matching payload written. For a payload-less kind the union may be
             // left unwritten, which is why `from_raw` checks the tag before
             // reading anything else, instead of us copying the struct out.
-            unsafe { UnknownSequence::from_raw(sequence) }.map(|v| (v,))
+            match unsafe { UnknownSequence::from_raw(sequence) } {
+                Some(v) => Ok((v, )),
+                None => Err(())
+            }
         }
-        fn post() {}
     }
 }
 
@@ -1072,6 +1067,20 @@ impl DoubleEndedIterator for ClipboardContents<'_> {
 impl ExactSizeIterator for ClipboardContents<'_> {}
 impl std::iter::FusedIterator for ClipboardContents<'_> {}
 
+/// A token that guarantees that a clipboard read or write request has been
+/// answered before the handler function returns.
+///
+/// # Safety
+///
+/// Obtaining a value of this type through any means other than calling
+/// [`ClipboardWriteReply::finish`] or [`ClipboardReadReply::finish`]
+/// breaks libghostty's API guarantees. We cannot guarantee anything good
+/// will happen out of this. **Do not do this.**
+#[derive(Debug, Clone, Copy)]
+pub struct Replied {
+    _cant_touch_this: (),
+}
+
 /// An in-progress reply to a clipboard write request.
 ///
 /// See [`ClipboardWrite::reply`].
@@ -1094,11 +1103,19 @@ impl ClipboardWriteReply<'_> {
     }
 
     /// Finish the reply.
-    pub fn finish(self) {
+    ///
+    /// The returned [`Replied`] object ensures that all clipboard write effect
+    /// handlers reply to the request in some way. It has no uses aside from
+    /// being a required return value of the handler.
+    #[must_use]
+    pub fn finish(self) -> Replied {
         // SAFETY: The request lives for the callback duration.
-        if let Some(callback) = unsafe { (*self.write.ptr).reply } {
+        if let Some(callback) = unsafe { *self.write.ptr }.reply {
             // SAFETY: The reply only needs to outlive this synchronous call.
             unsafe { callback(self.write.ptr, &raw const self.raw) };
+        }
+        Replied {
+            _cant_touch_this: (),
         }
     }
 }
@@ -1345,13 +1362,22 @@ impl ClipboardReadReply<'_> {
         self.reply.remember = v;
         self
     }
+
     /// Finish the reply.
-    pub fn finish(self) {
+    ///
+    /// The returned [`Replied`] object ensures that all clipboard read effect
+    /// handlers reply to the request in some way. It has no uses aside from
+    /// being a required return value of the handler.
+    #[must_use]
+    pub fn finish(self) -> Replied {
         // SAFETY: The request lives for the callback duration.
         if let Some(callback) = unsafe { (*self.read.ptr).reply } {
             // SAFETY: The reply and the buffers it points to only need to
             // outlive this synchronous call.
             unsafe { callback(self.read.ptr, &raw const self.reply) };
+        }
+        Replied {
+            _cant_touch_this: (),
         }
     }
 }
@@ -2325,7 +2351,7 @@ mod tests {
     /// abort the whole test binary instead of failing the test.
     fn clipboard_read<F>(input: &[u8], answer: F) -> (Vec<SeenRead>, Vec<u8>)
     where
-        F: Fn(ClipboardRead<'_>) + 'static,
+        F: Fn(ClipboardRead<'_>) -> Replied + 'static,
     {
         struct Handler<F: 'static> {
             answer: F,
@@ -2339,13 +2365,13 @@ mod tests {
         }
         impl<F> OnClipboardRead for Handler<F>
         where
-            F: Fn(ClipboardRead<'_>),
+            F: Fn(ClipboardRead<'_>) -> Replied,
         {
             fn on_clipboard_read<'t>(
                 &mut self,
                 _terminal: &'t Terminal<'_>,
                 request: ClipboardRead<'t>,
-            ) {
+            ) -> Replied {
                 self.seen.push(SeenRead {
                     location: Some(request.location()),
                     mimes: request.mimes().map(<[u8]>::to_vec).collect(),
@@ -2354,7 +2380,7 @@ mod tests {
                     granted: request.granted(),
                     can_remember: request.can_remember(),
                 });
-                (self.answer)(request);
+                (self.answer)(request)
             }
         }
 
@@ -2383,7 +2409,7 @@ mod tests {
         let (seen, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |request| {
             request
                 .reply(Ok(&[ClipboardReplyContent::new(b"text/plain", b"hello")]))
-                .finish();
+                .finish()
         });
         assert_eq!(
             seen,
@@ -2395,12 +2421,10 @@ mod tests {
         );
         assert_eq!(output, b"\x1b]52;c;aGVsbG8=\x1b\\");
 
-        // Errors and missing replies both answer with an empty clipboard.
+        // Errors answer with an empty clipboard.
         let (_, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |request| {
-            request.reply(Err(ClipboardReadError::Denied)).finish();
+            request.reply(Err(ClipboardReadError::Denied)).finish()
         });
-        assert_eq!(output, b"\x1b]52;c;\x1b\\");
-        let (_, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |_request| {});
         assert_eq!(output, b"\x1b]52;c;\x1b\\");
     }
 
@@ -2424,7 +2448,7 @@ mod tests {
                         // so this must reach the program unchanged.
                         ClipboardMime::new(b"\xFF"),
                     ])
-                    .finish();
+                    .finish()
             },
         );
         assert_eq!(
@@ -2449,17 +2473,12 @@ mod tests {
             .as_bytes()
         );
 
-        // Errors map to protocol statuses, and a missing reply is EPERM.
+        // Errors map to protocol statuses.
         let (_, output) = clipboard_read(
             b"\x1b]5522;type=read:id=r2;dGV4dC9wbGFpbg==\x1b\\",
             |request| request.reply(Err(ClipboardReadError::Busy)).finish(),
         );
         assert_eq!(output, b"\x1b]5522;type=read:status=EBUSY:id=r2\x1b\\");
-        let (_, output) = clipboard_read(
-            b"\x1b]5522;type=read:id=r3;dGV4dC9wbGFpbg==\x1b\\",
-            |_request| {},
-        );
-        assert_eq!(output, b"\x1b]5522;type=read:status=EPERM:id=r3\x1b\\");
     }
 
     #[test]
@@ -2472,7 +2491,7 @@ mod tests {
             request
                 .reply(Ok(&[ClipboardReplyContent::new(b"text/plain", b"hi")]))
                 .with_remember(true)
-                .finish();
+                .finish()
         });
         let grants: Vec<_> = seen.iter().map(|s| (s.can_remember, s.granted)).collect();
         assert_eq!(grants, [(true, false), (true, true)]);
@@ -2492,7 +2511,7 @@ mod tests {
                         ClipboardReplyContent::new(b"text/plain", b""),
                     ]))
                     .with_available_mimes(&[ClipboardMime::new(b"")])
-                    .finish();
+                    .finish()
             },
         );
         assert_eq!(
@@ -2508,7 +2527,7 @@ mod tests {
         let (_, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |request| {
             request
                 .reply(Ok(&[ClipboardReplyContent::new(b"", b"")]))
-                .finish();
+                .finish()
         });
         assert_eq!(output, b"\x1b]52;c;\x1b\\");
     }
@@ -2535,7 +2554,7 @@ mod tests {
         let reply = |request: ClipboardRead<'_>| {
             request
                 .reply(Ok(&[ClipboardReplyContent::new(b"text/plain", b"hello")]))
-                .finish();
+                .finish()
         };
 
         let (seen, output) = clipboard_read(b"\x1b]52;p;?\x1b\\", reply);
@@ -2572,13 +2591,13 @@ mod tests {
                 &mut self,
                 _terminal: &'t Terminal<'_>,
                 write: ClipboardWrite<'t>,
-            ) {
+            ) -> Replied {
                 // Record rather than assert here: a panic in a callback
                 // aborts the whole test binary.
                 for content in write.contents() {
                     self.written.push(content.data.to_vec());
                 }
-                write.reply(Ok(())).finish();
+                write.reply(Ok(())).finish()
             }
         }
 
@@ -2607,7 +2626,7 @@ mod tests {
         let input = [remember, list, remember].concat();
         let (seen, output) = clipboard_read(input.as_bytes(), |request| {
             // Empty slices hand C dangling non-null pointers with length 0.
-            request.reply(Ok(&[])).with_remember(true).finish();
+            request.reply(Ok(&[])).with_remember(true).finish()
         });
         let observed: Vec<_> = seen
             .iter()
@@ -2661,10 +2680,10 @@ mod tests {
                     &mut self,
                     _terminal: &'t Terminal<'_>,
                     write: ClipboardWrite<'t>,
-                ) {
+                ) -> Replied {
                     self.written
                         .extend(write.contents().map(|c| c.data.to_vec()));
-                    write.reply(Ok(())).finish();
+                    write.reply(Ok(())).finish()
                 }
             }
 
