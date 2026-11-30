@@ -9,7 +9,7 @@ mod bindings;
 // that last regenerated the shared declarations.
 mod layouts;
 
-use std::ops::Deref;
+use core::ops::Deref;
 
 pub use bindings::*;
 
@@ -19,8 +19,8 @@ macro_rules! sized {
     ($ty:ty) => {{
         // SAFETY: An all-zero bit pattern is explicitly guaranteed
         // to always be safe in libghostty's sized structs.
-        let mut t = unsafe { ::std::mem::zeroed::<$ty>() };
-        t.size = ::std::mem::size_of::<$ty>();
+        let mut t = unsafe { ::core::mem::zeroed::<$ty>() };
+        t.size = ::core::mem::size_of::<$ty>();
         t
     }};
 }
@@ -51,7 +51,7 @@ impl bindings::String {
             return &[];
         }
         // SAFETY: To be upheld by caller
-        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+        unsafe { core::slice::from_raw_parts(self.ptr, self.len) }
     }
 
     /// # Safety
@@ -61,12 +61,16 @@ impl bindings::String {
     /// valid UTF-8 data.
     pub unsafe fn to_str<'a>(self) -> &'a str {
         // SAFETY: To be upheld by caller
-        unsafe { std::str::from_utf8_unchecked(self.to_bytes()) }
+        unsafe { core::str::from_utf8_unchecked(self.to_bytes()) }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    // `no_std` only applies to the library; tests still link std.
+    extern crate std;
+    use std::string::String;
+
     use super::bindings;
 
     #[test]
@@ -74,7 +78,7 @@ mod tests {
         let colors = crate::sized!(bindings::RenderStateColors);
         assert_eq!(
             colors.size,
-            std::mem::size_of::<bindings::RenderStateColors>()
+            core::mem::size_of::<bindings::RenderStateColors>()
         );
     }
 
