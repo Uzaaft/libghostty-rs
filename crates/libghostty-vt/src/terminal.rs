@@ -2200,19 +2200,19 @@ mod miri_soundness {
             ffi::TerminalOption::USERDATA => terminal.userdata = value.cast_mut(),
             ffi::TerminalOption::WRITE_PTY => {
                 // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.write = Some(unsafe { std::mem::transmute(value) });
+                terminal.write = unsafe { std::mem::transmute(value) };
             }
             ffi::TerminalOption::CLIPBOARD_READ => {
                 // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.read = Some(unsafe { std::mem::transmute(value) });
+                terminal.read = unsafe { std::mem::transmute(value) };
             }
             ffi::TerminalOption::RESIZE_WINDOW => {
                 // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.resize = Some(unsafe { std::mem::transmute(value) });
+                terminal.resize = unsafe { std::mem::transmute(value) };
             }
             ffi::TerminalOption::UNKNOWN_SEQUENCE => {
                 // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.unknown = Some(unsafe { std::mem::transmute(value) });
+                terminal.unknown = unsafe { std::mem::transmute(value) };
             }
             _ => return ffi::Result::INVALID_VALUE,
         }
