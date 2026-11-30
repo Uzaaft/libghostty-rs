@@ -2214,6 +2214,23 @@ mod miri_soundness {
                 // SAFETY: The wrapper supplies the matching callback ABI.
                 terminal.unknown = unsafe { std::mem::transmute(value) };
             }
+            // Ignore the other effects. They're always unset when installing
+            // an effect handler in `unregister_effects`
+            ffi::TerminalOption::BELL
+            | ffi::TerminalOption::CLIPBOARD_WRITE
+            | ffi::TerminalOption::COLOR_SCHEME
+            | ffi::TerminalOption::DESKTOP_NOTIFICATION
+            | ffi::TerminalOption::DEVICE_ATTRIBUTES
+            | ffi::TerminalOption::ENQUIRY
+            | ffi::TerminalOption::PROGRAM_STATUS
+            | ffi::TerminalOption::PROGRESS_REPORT
+            | ffi::TerminalOption::PWD_CHANGED
+            | ffi::TerminalOption::RENDER_HOLD
+            | ffi::TerminalOption::RESET
+            | ffi::TerminalOption::SEMANTIC_PROMPT
+            | ffi::TerminalOption::SIZE
+            | ffi::TerminalOption::TITLE_CHANGED
+            | ffi::TerminalOption::XTVERSION => {}
             _ => return ffi::Result::INVALID_VALUE,
         }
         ffi::Result::SUCCESS
