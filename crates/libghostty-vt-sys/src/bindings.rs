@@ -3,7 +3,7 @@
 pub const VT_VERSION_MAJOR: u32 = 1;
 pub const VT_VERSION_MINOR: u32 = 0;
 pub const VT_VERSION_PATCH: u32 = 2;
-pub const VT_VERSION: &::std::ffi::CStr = c"1.0.2";
+pub const VT_VERSION: &::core::ffi::CStr = c"1.0.2";
 pub const IMAGE_LAYER_MASK_BELOW_BACKGROUND: u32 = 1;
 pub const IMAGE_LAYER_MASK_BELOW_TEXT: u32 = 2;
 pub const IMAGE_LAYER_MASK_ABOVE_TEXT: u32 = 4;
@@ -112,7 +112,7 @@ pub const KITTY_KEY_REPORT_ASSOCIATED: u8 = 16;
 pub const KITTY_KEY_ALL: u8 = 31;
 pub mod Result {
     #[doc = " Result codes for libghostty-vt operations.\n\n Functions that can fail return one of these codes. GHOSTTY_SUCCESS is\n zero and every error is negative, so `result < 0` tests for any error.\n\n Functions that read or write values by key, such as\n ghostty_terminal_get(), return GHOSTTY_UNSUPPORTED for a key that this\n version of the library does not know. See @ref values for how to use\n that to support older versions of the library. Functions of an\n optional feature that this build leaves out return it too. See\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Operation completed successfully"]
     pub const SUCCESS: Type = 0;
     #[doc = " Operation failed due to failed allocation"]
@@ -241,7 +241,7 @@ pub struct OscCommandImpl {
 pub type OscCommand = *mut OscCommandImpl;
 pub mod FormatterFormat {
     #[doc = " Terminal content output format.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Plain text (no escape sequences)."]
     pub const PLAIN: Type = 0;
     #[doc = " VT sequences preserving colors, styles, URLs, etc."]
@@ -253,7 +253,7 @@ pub mod FormatterFormat {
 }
 pub mod CursorStyle {
     #[doc = " The shape of the cursor.\n\n Programs change the cursor's shape with the DECSCUSR escape sequence\n (CSI Ps SP q). Set the shape that DECSCUSR 0 restores with\n GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_STYLE. Read the shape to draw with\n GHOSTTY_RENDER_STATE_DATA_CURSOR_VISUAL_STYLE.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Bar cursor (DECSCUSR 5, 6)."]
     pub const BAR: Type = 0;
     #[doc = " Block cursor (DECSCUSR 1, 2)."]
@@ -267,7 +267,7 @@ pub mod CursorStyle {
 }
 pub mod ImageLayer {
     #[doc = " Where an image is drawn relative to the terminal's text.\n\n Draw each frame from the bottom up, in this order:\n\n 1. Images in GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND.\n 2. Cell background colors.\n 3. Images in GHOSTTY_IMAGE_LAYER_BELOW_TEXT.\n 4. Text.\n 5. Images in GHOSTTY_IMAGE_LAYER_ABOVE_TEXT.\n\n Within a layer, draw images in order of their z-index, lowest first.\n\n A Kitty graphics placement's layer comes from its z-index. Each value\n below lists its z-index range. For example, a placement with z-index -1\n is in GHOSTTY_IMAGE_LAYER_BELOW_TEXT.\n\n The render state reports each image's layer with\n GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER. To visit only some layers with\n the Kitty graphics placement iterator, build a mask from the\n GHOSTTY_IMAGE_LAYER_MASK_* macros and set it with\n GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_LAYER.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Below the cell background colors. Kitty z-index below INT32_MIN / 2\n  (-1,073,741,824)."]
     pub const BELOW_BACKGROUND: Type = 0;
     #[doc = " Above the cell background colors and below the text. Kitty z-index\n  from INT32_MIN / 2 up to -1."]
@@ -288,9 +288,9 @@ pub struct String {
 }
 impl Default for String {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -308,9 +308,9 @@ pub struct Buffer {
 }
 impl Default for Buffer {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -335,9 +335,9 @@ pub struct Codepoints {
 }
 impl Default for Codepoints {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -355,35 +355,35 @@ pub struct CodepointBuffer {
 }
 impl Default for CodepointBuffer {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 unsafe extern "C" {
     #[doc = " Initialize a sized struct at runtime.\n\n This does the same thing as GHOSTTY_INIT_SIZED(). It sets every byte of\n the struct to zero and then stores `size` in the struct's `size` field.\n It is meant for language bindings that cannot use a C macro. Pass the\n size of the struct as your binding lays it out, which is `sizeof` of the\n struct in the header the binding was built from. See @ref sized-structs.\n\n GhosttyRenderStateCursor cursor;\n ghostty_sized_init(&cursor, sizeof(cursor));\n\n If `ptr` is NULL, or `size` is too small to hold the `size` field\n itself, this function does nothing.\n\n"]
-    pub fn ghostty_sized_init(ptr: *mut ::std::os::raw::c_void, size: usize);
+    pub fn ghostty_sized_init(ptr: *mut ::core::ffi::c_void, size: usize);
 }
 unsafe extern "C" {
     #[doc = " Return the versioned libghostty-vt C type manifest for the current target.\n\n The manifest defines all the public types available in the linked\n build. The types contain their layouts, enum values, union fields, and more.\n\n Language bindings, such as WebAssembly hosts, should obtain offsets,\n sizes, alignments, array shapes, enum constants, and tagged-union arms from\n this manifest rather than hardcoding them. Consumers should reject unknown\n schema versions and verify the descriptors they require at initialization.\n\n Packed type descriptors define fields using `lsb` and `width`. `lsb` is\n relative to bit zero of the containing numerical value; for nested packed\n layouts it is relative to the immediate containing field. Tagged packed\n unions select an inline arm layout using the named tag field. These layouts\n describe the current linked build and are not a cross-version stability\n promise.\n\n Every key enum also has a `keys` object. A key enum is the enum that a\n `_get`, `_set` or `_get_multi` function takes to pick a value, such as\n GhosttyTerminalData or GhosttyTerminalOption. Each key lists its\n `direction` and the `type` that its `void *` value points at:\n\n - An `\"out\"` key is read. Pass a pointer to storage of `type`, and the\n   library writes the value there.\n - An `\"in\"` key is set. Pass a pointer to a value of `type`, and the\n   library reads it. ghostty_formatter_get() also takes these keys, and\n   writes a value of the same `type`.\n - A `type` of `opaque` is an untyped pointer, such as userdata. Pass the\n   pointer itself.\n - A `type` that names a `callback` descriptor sets a callback. Pass the\n   function pointer itself, not a pointer to it.\n\n Callback descriptors, such as GhosttyTerminalBellFn, describe a function\n pointer typedef. `params` lists the parameter types in order and `return`\n gives the return type. Both use the same type references as struct fields.\n\n The formal format is defined by the\n <a href=\"types.schema.json\">libghostty-vt ABI manifest JSON Schema</a>.\n\n Example (abbreviated):\n {\n   \"schema\": 1,\n   \"abi\": {\n     \"target\": \"wasm32\", \"os\": \"freestanding\", \"environment\": \"none\",\n     \"pointer_size\": 4, \"usize_size\": 4, \"max_alignment\": 16,\n     \"endian\": \"little\"\n   },\n   \"types\": {\n     \"GhosttyRenderStateData\": {\n       \"kind\": \"enum\", \"size\": 4, \"align\": 4,\n       \"underlying\": \"i32\", \"prefix\": \"GHOSTTY_RENDER_STATE_DATA_\",\n       \"values\": { \"INVALID\": 0, \"DIRTY\": 3, \"MAX_VALUE\": 2147483647 },\n       \"keys\": {\n         \"DIRTY\": { \"direction\": \"out\", \"type\": \"GhosttyRenderStateDirty\" }\n       }\n     },\n     \"GhosttyTerminalBellFn\": {\n       \"kind\": \"callback\", \"size\": 4, \"align\": 4,\n       \"params\": [\n         { \"type\": \"GhosttyTerminal\" },\n         { \"type\": \"pointer\", \"elem\": \"opaque\", \"const\": false,\n           \"nullable\": true }\n       ],\n       \"return\": { \"type\": \"void\" }\n     },\n     \"GhosttyStyleColor\": {\n       \"kind\": \"struct\", \"size\": 4, \"align\": 1,\n       \"fields\": {\n         \"tag\": { \"offset\": 0, \"size\": 1,\n                  \"type\": \"GhosttyStyleColorTag\" },\n         \"value\": { \"offset\": 1, \"size\": 3,\n                    \"type\": \"GhosttyStyleColorValue\", \"tag\": \"tag\",\n                    \"arms\": { \"NONE\": null, \"PALETTE\": \"palette\",\n                              \"RGB\": \"rgb\" } }\n       }\n     }\n   }\n }\n\n The returned pointer is valid for the lifetime of the process.\n\n"]
-    pub fn ghostty_type_json() -> *const ::std::os::raw::c_char;
+    pub fn ghostty_type_json() -> *const ::core::ffi::c_char;
 }
 #[doc = " Allocate a block of memory.\n\n This is the `alloc` function of a GhosttyAllocatorVtable. It's required.\n\n   `1 << alignment` bytes. See @ref memory-alignment.\n"]
-pub type AllocatorAllocFn = ::std::option::Option<
+pub type AllocatorAllocFn = ::core::option::Option<
     unsafe extern "C" fn(
-        ctx: *mut ::std::os::raw::c_void,
+        ctx: *mut ::core::ffi::c_void,
         len: usize,
         alignment: u8,
         ret_addr: usize,
-    ) -> *mut ::std::os::raw::c_void,
+    ) -> *mut ::core::ffi::c_void,
 >;
 #[doc = " Try to grow or shrink a block without moving it.\n\n This is the `resize` function of a GhosttyAllocatorVtable. It's optional,\n and leaving it NULL is the same as always returning false.\n\n Return true only if the block at `memory` is now `new_len` bytes long at\n the same address. Return false if that would require moving it. The library\n then decides whether to allocate a new block and copy.\n\n For example, an arena that hands out memory from one buffer can resize its\n most recent block, because nothing comes after it:\n\n typedef struct {\n   uint8_t* base;\n   size_t used;\n   size_t capacity;\n } Arena;\n\n static bool arena_resize(void* ctx, void* memory, size_t memory_len,\n                          uint8_t alignment, size_t new_len,\n                          uintptr_t ret_addr) {\n   (void)alignment;\n   (void)ret_addr;\n   Arena* arena = ctx;\n   size_t start = (size_t)((uint8_t*)memory - arena->base);\n\n   // Only the last block can change size in place.\n   if (start + memory_len != arena->used) return false;\n   if (start + new_len > arena->capacity) return false;\n\n   arena->used = start + new_len;\n   return true;\n }\n\n"]
-pub type AllocatorResizeFn = ::std::option::Option<
+pub type AllocatorResizeFn = ::core::option::Option<
     unsafe extern "C" fn(
-        ctx: *mut ::std::os::raw::c_void,
-        memory: *mut ::std::os::raw::c_void,
+        ctx: *mut ::core::ffi::c_void,
+        memory: *mut ::core::ffi::c_void,
         memory_len: usize,
         alignment: u8,
         new_len: usize,
@@ -391,21 +391,21 @@ pub type AllocatorResizeFn = ::std::option::Option<
     ) -> bool,
 >;
 #[doc = " Grow or shrink a block, moving it if that is cheaper than a copy.\n\n This is the `remap` function of a GhosttyAllocatorVtable. It's optional,\n and leaving it NULL is the same as always returning NULL.\n\n Unlike GhosttyAllocatorResizeFn, this may return a new address, for example\n after remapping virtual memory pages. The block must hold the old contents\n at that address, and the old address is no longer valid.\n\n Return NULL when the only way to do it would be to allocate, copy, and free.\n The library does that itself, so there is no benefit in doing it here.\n\n"]
-pub type AllocatorRemapFn = ::std::option::Option<
+pub type AllocatorRemapFn = ::core::option::Option<
     unsafe extern "C" fn(
-        ctx: *mut ::std::os::raw::c_void,
-        memory: *mut ::std::os::raw::c_void,
+        ctx: *mut ::core::ffi::c_void,
+        memory: *mut ::core::ffi::c_void,
         memory_len: usize,
         alignment: u8,
         new_len: usize,
         ret_addr: usize,
-    ) -> *mut ::std::os::raw::c_void,
+    ) -> *mut ::core::ffi::c_void,
 >;
 #[doc = " Free a block.\n\n This is the `free` function of a GhosttyAllocatorVtable. It's required.\n After it returns, the library never uses `memory` again.\n\n"]
-pub type AllocatorFreeFn = ::std::option::Option<
+pub type AllocatorFreeFn = ::core::option::Option<
     unsafe extern "C" fn(
-        ctx: *mut ::std::os::raw::c_void,
-        memory: *mut ::std::os::raw::c_void,
+        ctx: *mut ::core::ffi::c_void,
+        memory: *mut ::core::ffi::c_void,
         memory_len: usize,
         alignment: u8,
         ret_addr: usize,
@@ -424,13 +424,13 @@ pub struct AllocatorVtable {
     #[doc = " Frees a block. Required."]
     pub free: AllocatorFreeFn,
     #[doc = " Reserved for future versions. Must be NULL.\n\n These slots let a future release add new allocator functions\n without changing the size of this struct. The library ignores any\n slot it does not know about, so leaving them NULL keeps your code\n working with future versions.\n\n Debug builds of the library stop with an error if a reserved slot\n is not NULL, to catch a vtable that was not zero-initialized."]
-    pub reserved: [*mut ::std::os::raw::c_void; 4usize],
+    pub reserved: [*mut ::core::ffi::c_void; 4usize],
 }
 impl Default for AllocatorVtable {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -440,15 +440,15 @@ impl Default for AllocatorVtable {
 #[derive(Debug, Copy, Clone)]
 pub struct Allocator {
     #[doc = " Your allocator's state, passed unchanged to every vtable function.\n May be NULL if your allocator has no state."]
-    pub ctx: *mut ::std::os::raw::c_void,
+    pub ctx: *mut ::core::ffi::c_void,
     #[doc = " The functions that implement this allocator. Must not be NULL."]
     pub vtable: *const AllocatorVtable,
 }
 impl Default for Allocator {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -463,7 +463,7 @@ unsafe extern "C" {
 }
 pub mod OptimizeMode {
     #[doc = " Build optimization mode."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const DEBUG: Type = 0;
     pub const RELEASE_SAFE: Type = 1;
     pub const RELEASE_SMALL: Type = 2;
@@ -472,7 +472,7 @@ pub mod OptimizeMode {
 }
 pub mod BuildInfo {
     #[doc = " Build info data types that can be queried.\n\n Each variant documents the expected output pointer type."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid data type. Never results in any data extraction."]
     pub const INVALID: Type = 0;
     #[doc = " Whether SIMD-accelerated code paths are enabled.\n\n Output type: bool *"]
@@ -518,14 +518,12 @@ pub mod BuildInfo {
 }
 unsafe extern "C" {
     #[doc = " Query a compile-time build configuration value.\n\n You must pass a pointer to the correct output type for the\n requested data (see GhosttyBuildInfo variants for types).\n\n\n Full program: @ref c-vt-build-info/src/main.c\n\n         GHOSTTY_BUILD_INFO_INVALID or `out` is NULL, or GHOSTTY_UNSUPPORTED\n         if `data` is not known to this version of the library\n"]
-    pub fn ghostty_build_info(
-        data: BuildInfo::Type,
-        out: *mut ::std::os::raw::c_void,
-    ) -> Result::Type;
+    pub fn ghostty_build_info(data: BuildInfo::Type, out: *mut ::core::ffi::c_void)
+    -> Result::Type;
 }
 unsafe extern "C" {
     #[doc = " Get the full version of the library as a string.\n\n This is the version of the library your program loaded, which can\n differ from the GHOSTTY_VT_VERSION of the headers it was compiled\n against. See @ref version \"Version\" for when that matters.\n\n A release returns its version, such as \"1.0.0\". A development build\n also has a pre-release and build suffix, such as \"1.1.0-dev+abc1234\".\n\n This returns the same text as GHOSTTY_BUILD_INFO_VERSION_STRING, but\n as a null-terminated string that you can pass straight to `printf` or\n to other languages. To get the version as numbers, use\n ghostty_build_info() with GHOSTTY_BUILD_INFO_VERSION_MAJOR and the\n values that follow it.\n\n printf(\"Using libghostty-vt %s\\n\", ghostty_version());\n\n         library, and stays valid for as long as the library is\n         loaded. Do not free it.\n"]
-    pub fn ghostty_version() -> *const ::std::os::raw::c_char;
+    pub fn ghostty_version() -> *const ::core::ffi::c_char;
 }
 #[doc = " RGB color value.\n"]
 #[repr(C)]
@@ -551,15 +549,15 @@ pub struct ColorPaletteMask {
 #[derive(Debug, Copy, Clone)]
 pub struct ColorX11Entry {
     #[doc = " Null-terminated color name. NULL marks the end of the table."]
-    pub name: *const ::std::os::raw::c_char,
+    pub name: *const ::core::ffi::c_char,
     #[doc = " The RGB value of the color."]
     pub color: ColorRgb,
 }
 impl Default for ColorX11Entry {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -571,7 +569,7 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[doc = " Parse an X11 color name.\n\n The color name is resolved from Ghostty's embedded rgb.txt table.\n Leading and trailing spaces and tabs are trimmed, and matching is\n ASCII case-insensitive. Hex values are not accepted by this function.\n\n matches or @p name or @p out is NULL\n"]
     pub fn ghostty_color_parse_x11(
-        name: *const ::std::os::raw::c_char,
+        name: *const ::core::ffi::c_char,
         len: usize,
         out: *mut ColorRgb,
     ) -> Result::Type;
@@ -579,7 +577,7 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[doc = " Parse a flexible Ghostty color value.\n\n Accepts Ghostty's terminal color syntax: X11 color names, hex colors\n in 3-, 6-, 9-, or 12-digit form (the leading # is optional for 3- and\n 6-digit values), and `rgb:<red>/<green>/<blue>` or\n `rgbi:<red>/<green>/<blue>` specifications. Leading and trailing spaces\n and tabs are trimmed.\n\n fails or @p value or @p out is NULL\n"]
     pub fn ghostty_color_parse(
-        value: *const ::std::os::raw::c_char,
+        value: *const ::core::ffi::c_char,
         len: usize,
         out: *mut ColorRgb,
     ) -> Result::Type;
@@ -587,7 +585,7 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[doc = " Parse a Ghostty palette entry.\n\n Accepts Ghostty palette config syntax: N=COLOR. N is a palette index\n from 0 to 255 in decimal or in 0x, 0o, or 0b-prefixed form. Spaces and\n tabs around N and COLOR are ignored. COLOR accepts the same syntax as\n ghostty_color_parse().\n\n GHOSTTY_INVALID_VALUE)\n GHOSTTY_INVALID_VALUE)\n failure, including index overflow\n"]
     pub fn ghostty_color_parse_palette_entry(
-        value: *const ::std::os::raw::c_char,
+        value: *const ::core::ffi::c_char,
         len: usize,
         out_index: *mut u8,
         out_rgb: *mut ColorRgb,
@@ -630,7 +628,7 @@ unsafe extern "C" {
 }
 pub mod ColorScheme {
     #[doc = " Color scheme reported in response to a CSI ? 996 n query.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const LIGHT: Type = 0;
     pub const DARK: Type = 1;
     pub const MAX_VALUE: Type = 2147483647;
@@ -648,9 +646,9 @@ pub struct DeviceAttributesPrimary {
 }
 impl Default for DeviceAttributesPrimary {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -683,9 +681,9 @@ pub struct DeviceAttributes {
 }
 impl Default for DeviceAttributes {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -701,7 +699,7 @@ unsafe extern "C" {
 }
 pub mod FocusEvent {
     #[doc = " Focus event types for focus reporting mode (mode 1004)."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Terminal window gained focus"]
     pub const GAINED: Type = 0;
     #[doc = " Terminal window lost focus"]
@@ -719,34 +717,30 @@ unsafe extern "C" {
     ) -> Result::Type;
 }
 #[doc = " Read bytes from a source.\n\n The callback must set @p out_read to a value no greater than @p capacity\n when returning true. A positive value reports progress; it may be less than\n capacity and does not indicate end-of-file. A zero value is definitive\n end-of-file. It must not be used to report temporary input starvation or a\n would-block condition.\n\n Returning false reports a fatal read error and the value of @p out_read is\n ignored. The library does not inspect or modify errno.\n\n All pointer arguments are borrowed and valid only for the duration of the\n callback. The callback is invoked synchronously on the calling thread.\n"]
-pub type ReaderFn = ::std::option::Option<
+pub type ReaderFn = ::core::option::Option<
     unsafe extern "C" fn(
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         buffer: *mut u8,
         capacity: usize,
         out_read: *mut usize,
     ) -> bool,
 >;
 #[doc = " Write bytes to a destination.\n\n Returning true means all @p len bytes were accepted. Returning false\n reports a fatal write error. A callback wrapping an interface that permits\n partial writes must retry internally until the full slice is accepted or\n an error occurs.\n\n On failure, the destination may already contain a prefix of the bytes. The\n calling operation fails and must not be resumed from that partial output.\n The library does not inspect or modify errno.\n\n callback is invoked synchronously on the calling thread. Successful return\n means the bytes were handed to the destination; it does not imply that the\n destination was flushed or made durable.\n"]
-pub type WriterFn = ::std::option::Option<
-    unsafe extern "C" fn(
-        userdata: *mut ::std::os::raw::c_void,
-        data: *const u8,
-        len: usize,
-    ) -> bool,
+pub type WriterFn = ::core::option::Option<
+    unsafe extern "C" fn(userdata: *mut ::core::ffi::c_void, data: *const u8, len: usize) -> bool,
 >;
 #[doc = " A byte source callback and its opaque context.\n\n The struct is passed by value. @p read must be non-NULL."]
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct Reader {
     pub read: ReaderFn,
-    pub userdata: *mut ::std::os::raw::c_void,
+    pub userdata: *mut ::core::ffi::c_void,
 }
 impl Default for Reader {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -756,37 +750,33 @@ impl Default for Reader {
 #[derive(Debug, Copy, Clone)]
 pub struct Writer {
     pub write: WriterFn,
-    pub userdata: *mut ::std::os::raw::c_void,
+    pub userdata: *mut ::core::ffi::c_void,
 }
 impl Default for Writer {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Read one MIME-typed representation of some content, streaming its\n bytes to a writer.\n\n The library calls this with the MIME type of the representation it\n needs. The callback writes all of that representation's data to\n len)` as is convenient (one call with everything or many small\n pieces both work), and returns true. Nothing written is retained\n beyond each write call, so the data may be borrowed from anywhere:\n a pasteboard item, a file being read, a stream.\n\n Returning false reports that the data could not be read. If the\n writer refuses a write (returns false), stop and return false\n without writing more.\n\n All pointer arguments, the mime, and the writer are borrowed and\n valid only for the duration of the callback. The callback is\n invoked synchronously on the calling thread. The API receiving the\n GhosttyMimeReader defines which MIME types are requested, how many\n times, and any consistency requirements across repeated reads.\n\n         be read or the writer refused a write"]
-pub type MimeReaderFn = ::std::option::Option<
-    unsafe extern "C" fn(
-        userdata: *mut ::std::os::raw::c_void,
-        mime: String,
-        writer: Writer,
-    ) -> bool,
+pub type MimeReaderFn = ::core::option::Option<
+    unsafe extern "C" fn(userdata: *mut ::core::ffi::c_void, mime: String, writer: Writer) -> bool,
 >;
 #[doc = " A MIME-typed content source callback and its opaque context.\n\n The struct is passed by value. @p read must be non-NULL."]
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct MimeReader {
     pub read: MimeReaderFn,
-    pub userdata: *mut ::std::os::raw::c_void,
+    pub userdata: *mut ::core::ffi::c_void,
 }
 impl Default for MimeReader {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -806,16 +796,16 @@ pub struct CellsView {
 }
 impl Default for CellsView {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 pub mod CellContentTag {
     #[doc = " Cell content tag.\n\n Describes what kind of content a cell holds.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " A single codepoint (may be zero for empty)."]
     pub const CODEPOINT: Type = 0;
     #[doc = " A codepoint that is part of a multi-codepoint grapheme cluster."]
@@ -829,7 +819,7 @@ pub mod CellContentTag {
 }
 pub mod CellWide {
     #[doc = " Cell wide property.\n\n Describes the width behavior of a cell.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a wide character, cell width 1."]
     pub const NARROW: Type = 0;
     #[doc = " Wide character, cell width 2."]
@@ -843,7 +833,7 @@ pub mod CellWide {
 }
 pub mod CellSemanticContent {
     #[doc = " Semantic content type of a cell.\n\n Set by semantic prompt sequences (OSC 133) to distinguish between\n command output, user input, and shell prompt text.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Regular output content, such as command output."]
     pub const OUTPUT: Type = 0;
     #[doc = " Content that is part of user input."]
@@ -855,7 +845,7 @@ pub mod CellSemanticContent {
 }
 pub mod CellData {
     #[doc = " Cell data types.\n\n These values specify what type of data to extract from a cell\n using `ghostty_cell_get`.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid data type. Never results in any data extraction."]
     pub const INVALID: Type = 0;
     #[doc = " The codepoint of the cell (0 if empty or bg-color-only).\n\n Output type: uint32_t *"]
@@ -885,7 +875,7 @@ pub mod CellData {
 }
 pub mod RowSemanticPrompt {
     #[doc = " Row semantic prompt state.\n\n Indicates whether any cells in a row are part of a shell prompt,\n as reported by OSC 133 sequences.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " No prompt cells in this row."]
     pub const NONE: Type = 0;
     #[doc = " Prompt cells exist and this is a primary prompt line."]
@@ -897,7 +887,7 @@ pub mod RowSemanticPrompt {
 }
 pub mod RowData {
     #[doc = " Row data types.\n\n These values specify what type of data to extract from a row\n using `ghostty_row_get`.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid data type. Never results in any data extraction."]
     pub const INVALID: Type = 0;
     #[doc = " Whether this row is soft-wrapped.\n\n Output type: bool *"]
@@ -924,7 +914,7 @@ unsafe extern "C" {
     pub fn ghostty_cell_get(
         cell: Cell,
         data: CellData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -933,7 +923,7 @@ unsafe extern "C" {
         cell: Cell,
         count: usize,
         keys: *const CellData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -942,7 +932,7 @@ unsafe extern "C" {
     pub fn ghostty_row_get(
         row: Row,
         data: RowData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -951,7 +941,7 @@ unsafe extern "C" {
         row: Row,
         count: usize,
         keys: *const RowData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -959,7 +949,7 @@ unsafe extern "C" {
 pub type StyleId = u16;
 pub mod StyleColorTag {
     #[doc = " Style color tags.\n\n Identifies which kind of color a GhosttyStyleColor holds. The tag is\n stored in the one-byte `tag` field of GhosttyStyleColor, so compare\n that field against these values.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const NONE: Type = 0;
     pub const PALETTE: Type = 1;
     pub const RGB: Type = 2;
@@ -974,9 +964,9 @@ pub union StyleColorValue {
 }
 impl Default for StyleColorValue {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -992,9 +982,9 @@ pub struct StyleColor {
 }
 impl Default for StyleColor {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1018,9 +1008,9 @@ pub struct Style {
 }
 impl Default for Style {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1038,7 +1028,7 @@ unsafe extern "C" {
 #[derive(Debug, Copy, Clone)]
 pub struct GridRef {
     #[doc = " The internal storage page that holds the cell."]
-    pub node: *mut ::std::os::raw::c_void,
+    pub node: *mut ::core::ffi::c_void,
     #[doc = " The cell's column within its page."]
     pub x: u16,
     #[doc = " The cell's row within its page."]
@@ -1046,9 +1036,9 @@ pub struct GridRef {
 }
 impl Default for GridRef {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1094,7 +1084,7 @@ pub struct PointCoordinate {
 }
 pub mod PointTag {
     #[doc = " Point reference tag.\n\n Determines which coordinate system a point uses.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Active area where the cursor can move."]
     pub const ACTIVE: Type = 0;
     #[doc = " Visible viewport (changes when scrolled)."]
@@ -1117,9 +1107,9 @@ pub union PointValue {
 }
 impl Default for PointValue {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1133,9 +1123,9 @@ pub struct Point {
 }
 impl Default for Point {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1167,9 +1157,9 @@ pub struct Selection {
 }
 impl Default for Selection {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1187,9 +1177,9 @@ pub struct SelectionBuffer {
 }
 impl Default for SelectionBuffer {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1209,9 +1199,9 @@ pub struct TerminalSelectWordOptions {
 }
 impl Default for TerminalSelectWordOptions {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1233,9 +1223,9 @@ pub struct TerminalSelectWordBetweenOptions {
 }
 impl Default for TerminalSelectWordBetweenOptions {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1257,16 +1247,16 @@ pub struct TerminalSelectLineOptions {
 }
 impl Default for TerminalSelectLineOptions {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 pub mod SelectionOrder {
     #[doc = " Ordering of a selection's endpoints in terminal coordinates.\n\n Mirrored orders are only produced by rectangular selections whose start\n and end endpoints are on opposite diagonal corners that are not simple\n top-left-to-bottom-right or bottom-right-to-top-left orderings.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Start is before end in top-left to bottom-right order."]
     pub const FORWARD: Type = 0;
     #[doc = " End is before start in top-left to bottom-right order."]
@@ -1280,7 +1270,7 @@ pub mod SelectionOrder {
 }
 pub mod SelectionAdjust {
     #[doc = " Operation used to adjust a selection endpoint.\n\n Adjustment mutates the selection's logical end endpoint, not whichever\n endpoint is visually bottom/right. This preserves keyboard and drag\n behavior for both forward and reversed selections.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Move left to the previous non-empty cell, wrapping upward."]
     pub const LEFT: Type = 0;
     #[doc = " Move right to the next non-empty cell, wrapping downward."]
@@ -1306,7 +1296,7 @@ pub mod SelectionAdjust {
 }
 pub mod SelectionGestureBehavior {
     #[doc = " Selection behavior chosen for a gesture's click sequence.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Cell-granular drag selection."]
     pub const CELL: Type = 0;
     #[doc = " Word selection on press and word-granular drag selection."]
@@ -1331,9 +1321,9 @@ pub struct SelectionGestureBehaviors {
 }
 impl Default for SelectionGestureBehaviors {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -1353,7 +1343,7 @@ pub struct SelectionGestureGeometry {
 }
 pub mod SelectionGestureAutoscroll {
     #[doc = " Current autoscroll direction for an active selection drag gesture.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " No selection autoscroll is requested."]
     pub const NONE: Type = 0;
     #[doc = " Selection dragging should autoscroll the viewport upward."]
@@ -1365,7 +1355,7 @@ pub mod SelectionGestureAutoscroll {
 }
 pub mod SelectionGestureData {
     #[doc = " Data fields readable from a selection gesture with\n ghostty_selection_gesture_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real data type. ghostty_selection_gesture_get() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real data type."]
     pub const INVALID: Type = 0;
     #[doc = " Current click count: uint8_t*. 0 means inactive."]
@@ -1383,7 +1373,7 @@ pub mod SelectionGestureData {
 }
 pub mod SelectionGestureEventType {
     #[doc = " Selection gesture event type.\n\n The event type is fixed when the event is created. Each event type documents\n which options are valid and which options are required by gesture operations.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Press event for ghostty_selection_gesture_event()."]
     pub const PRESS: Type = 0;
     #[doc = " Release event for ghostty_selection_gesture_event()."]
@@ -1399,7 +1389,7 @@ pub mod SelectionGestureEventType {
 }
 pub mod SelectionGestureEventOption {
     #[doc = " Options stored on a reusable selection gesture event.\n\n Passing NULL as the value to ghostty_selection_gesture_event_set() clears the\n corresponding option.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_selection_gesture_event_set() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Grid reference under the pointer: GhosttyGridRef*.\n\n Required for PRESS and DRAG events. Optional for RELEASE events; when unset\n or cleared, release records that the pointer did not map to a valid cell."]
@@ -1442,7 +1432,7 @@ unsafe extern "C" {
     pub fn ghostty_selection_gesture_event_set(
         event: SelectionGestureEvent,
         option: SelectionGestureEventOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1475,7 +1465,7 @@ unsafe extern "C" {
         gesture: SelectionGesture,
         terminal: Terminal,
         data: SelectionGestureData::Type,
-        value: *mut ::std::os::raw::c_void,
+        value: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1485,7 +1475,7 @@ unsafe extern "C" {
         terminal: Terminal,
         count: usize,
         keys: *const SelectionGestureData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -1575,7 +1565,7 @@ unsafe extern "C" {
 pub type Mode = u16;
 pub mod ModeReportState {
     #[doc = " DECRPM report state values.\n\n These correspond to the Ps2 parameter in a DECRPM response\n sequence (CSI ? Ps1 ; Ps2 $ y)."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Mode is not recognized"]
     pub const NOT_RECOGNIZED: Type = 0;
     #[doc = " Mode is set (enabled)"]
@@ -1601,7 +1591,7 @@ unsafe extern "C" {
 }
 pub mod OscCommandType {
     #[doc = " OSC command types.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const INVALID: Type = 0;
     pub const CHANGE_WINDOW_TITLE: Type = 1;
     pub const CHANGE_WINDOW_ICON: Type = 2;
@@ -1638,7 +1628,7 @@ pub mod OscCommandType {
 }
 pub mod OscTerminator {
     #[doc = " How an OSC sequence was ended.\n\n Programs can end an OSC sequence in two ways. When you reply to a\n sequence, end the reply the same way the program ended its request.\n Some programs only recognize replies that match.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The string terminator (ST): ESC followed by a backslash (0x1B 0x5C)."]
     pub const ST: Type = 0;
     #[doc = " The bell character, BEL (byte 0x07)."]
@@ -1648,7 +1638,7 @@ pub mod OscTerminator {
 }
 pub mod OscOption {
     #[doc = " OSC parser options, set with ghostty_osc_set().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_osc_set() returns GHOSTTY_INVALID_VALUE for\n it. Its value is 0, so a zeroed or uninitialized variable is never\n mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " The most bytes to keep from each OSC sequence whose number the parser\n does not implement.\n\n Every OSC sequence starts with a number that says what it is, such as 2\n for the window title or 8 for a hyperlink. Set this to implement a\n sequence yourself, and read its raw bytes with\n GHOSTTY_OSC_DATA_UNKNOWN_CONTENT.\n\n Zero, the default, discards these sequences and they produce\n GHOSTTY_OSC_COMMAND_INVALID. Any other value makes them produce\n GHOSTTY_OSC_COMMAND_UNKNOWN. A NULL value pointer sets the limit back\n to zero.\n\n A sequence longer than the limit is still reported. Its content holds\n the first bytes up to the limit, and GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED\n is true.\n\n Limits up to 2048 bytes use a buffer the parser already owns and never\n allocate memory. Larger limits allocate memory from the parser's\n allocator for each unknown sequence.\n\n Only numbers the parser does not implement are reported this way. A\n sequence with a number the parser does implement stays\n GHOSTTY_OSC_COMMAND_INVALID when its contents are malformed.\n\n GhosttyOscParser parser;\n ghostty_osc_new(NULL, &parser);\n\n // Keep up to 1 KiB of each unknown sequence.\n size_t max_bytes = 1024;\n ghostty_osc_set(parser, GHOSTTY_OSC_OPT_UNKNOWN_MAX_BYTES, &max_bytes);\n\n // Feed the bytes between ESC ] and the terminator. OSC 7400 is made up\n // for this example, so the parser does not implement it.\n const char* input = \"7400;status=busy\";\n for (size_t i = 0; input[i] != '\\0'; i++) {\n   ghostty_osc_next(parser, (uint8_t)input[i]);\n }\n\n // This sequence ended with BEL (0x07).\n GhosttyOscCommand command = ghostty_osc_end(parser, 0x07);\n if (ghostty_osc_command_type(command) == GHOSTTY_OSC_COMMAND_UNKNOWN) {\n   GhosttyString content;\n   ghostty_osc_command_data(command, GHOSTTY_OSC_DATA_UNKNOWN_CONTENT,\n                            &content);\n   // content now holds \"7400;status=busy\".\n }\n\n ghostty_osc_free(parser);\n\n Input type: size_t*"]
@@ -1658,7 +1648,7 @@ pub mod OscOption {
 }
 pub mod OscCommandData {
     #[doc = " OSC command data types.\n\n These values specify what type of data to extract from an OSC command\n using `ghostty_osc_command_data`.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid data type. Never results in any data extraction."]
     pub const INVALID: Type = 0;
     #[doc = " Window title string data.\n\n Valid for: GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE\n\n Output type: GhosttyString *. The bytes are not null-terminated, so\n use the string's length.\n\n Lifetime: Valid until the next call to any ghostty_osc_* function with\n the same parser instance. Memory is owned by the parser."]
@@ -1689,7 +1679,7 @@ unsafe extern "C" {
     pub fn ghostty_osc_set(
         parser: OscParser,
         option: OscOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1709,12 +1699,12 @@ unsafe extern "C" {
     pub fn ghostty_osc_command_data(
         command: OscCommand,
         data: OscCommandData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 pub mod SizeReportStyle {
     #[doc = " Size report style.\n\n Determines the output format for the terminal size report."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " In-band size report (mode 2048): ESC [ 48 ; rows ; cols ; height ; width t"]
     pub const MODE_2048: Type = 0;
     #[doc = " XTWINOPS text area size in pixels: ESC [ 4 ; height ; width t"]
@@ -1753,7 +1743,7 @@ unsafe extern "C" {
 }
 pub mod KittyGraphicsData {
     #[doc = " Queryable data kinds for ghostty_kitty_graphics_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid / sentinel value."]
     pub const INVALID: Type = 0;
     #[doc = " Populate a pre-allocated placement iterator with placement data from\n the storage. Iterator data is only valid as long as the underlying\n terminal is not mutated.\n\n Output type: GhosttyKittyGraphicsPlacementIterator *"]
@@ -1765,7 +1755,7 @@ pub mod KittyGraphicsData {
 }
 pub mod KittyGraphicsPlacementData {
     #[doc = " Queryable data kinds for ghostty_kitty_graphics_placement_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid / sentinel value."]
     pub const INVALID: Type = 0;
     #[doc = " The image ID this placement belongs to.\n\n Output type: uint32_t *"]
@@ -1797,7 +1787,7 @@ pub mod KittyGraphicsPlacementData {
 }
 pub mod KittyGraphicsPlacementIteratorOption {
     #[doc = " Settable options for ghostty_kitty_graphics_placement_iterator_set().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_kitty_graphics_placement_iterator_set()\n returns GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Only visit placements in the chosen layers.\n\n The value is a mask with one bit for each GhosttyImageLayer. Combine\n the GHOSTTY_IMAGE_LAYER_MASK_* macros with `|` to choose layers. For\n example, this visits every placement except the ones drawn below the\n cell backgrounds:\n\n uint32_t mask = GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT |\n                 GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT;\n ghostty_kitty_graphics_placement_iterator_set(\n     iterator, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_LAYER, &mask);\n\n A mask of 0 or a NULL value turns the filter off, and the iterator\n visits every placement. This is the default. A mask with a bit that\n matches no layer returns GHOSTTY_INVALID_VALUE and keeps the current\n filter.\n\n Each placement's layer comes from its z-index, using the ranges listed\n in GhosttyImageLayer. This filter only applies to the storage\n iterator. To draw images, use the layer the render state reports for\n each entry (GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER). The render state\n uses the same ranges and also includes virtual placements, which are\n always drawn below the text.\n\n Input type: const uint32_t *"]
@@ -1807,7 +1797,7 @@ pub mod KittyGraphicsPlacementIteratorOption {
 }
 pub mod KittyImageFormat {
     #[doc = " Pixel format of a Kitty graphics image.\n\n Note that stored images are always fully decoded:\n GHOSTTY_KITTY_IMAGE_FORMAT_PNG is never returned by\n ghostty_kitty_graphics_image_get() because PNG payloads are decoded\n to GHOSTTY_KITTY_IMAGE_FORMAT_RGBA before storage. The PNG value\n exists only for protocol-level completeness.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const RGB: Type = 0;
     pub const RGBA: Type = 1;
     pub const PNG: Type = 2;
@@ -1817,14 +1807,14 @@ pub mod KittyImageFormat {
 }
 pub mod KittyImageCompression {
     #[doc = " Compression of a Kitty graphics image.\n\n Note that stored images are always decompressed:\n GHOSTTY_KITTY_IMAGE_COMPRESSION_ZLIB_DEFLATE payloads are inflated\n before storage, so ghostty_kitty_graphics_image_get() always reports\n GHOSTTY_KITTY_IMAGE_COMPRESSION_NONE. Consumers never need to\n inflate image data themselves.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const NONE: Type = 0;
     pub const ZLIB_DEFLATE: Type = 1;
     pub const MAX_VALUE: Type = 2147483647;
 }
 pub mod KittyGraphicsImageData {
     #[doc = " Queryable data kinds for ghostty_kitty_graphics_image_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid / sentinel value."]
     pub const INVALID: Type = 0;
     #[doc = " The image ID.\n\n Output type: uint32_t *"]
@@ -1882,7 +1872,7 @@ unsafe extern "C" {
     pub fn ghostty_kitty_graphics_get(
         graphics: KittyGraphics,
         data: KittyGraphicsData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1905,7 +1895,7 @@ unsafe extern "C" {
     pub fn ghostty_kitty_graphics_image_get(
         image: KittyGraphicsImage,
         data: KittyGraphicsImageData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1914,7 +1904,7 @@ unsafe extern "C" {
         image: KittyGraphicsImage,
         count: usize,
         keys: *const KittyGraphicsImageData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -1934,7 +1924,7 @@ unsafe extern "C" {
     pub fn ghostty_kitty_graphics_placement_iterator_set(
         iterator: KittyGraphicsPlacementIterator,
         option: KittyGraphicsPlacementIteratorOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1946,7 +1936,7 @@ unsafe extern "C" {
     pub fn ghostty_kitty_graphics_placement_get(
         iterator: KittyGraphicsPlacementIterator,
         data: KittyGraphicsPlacementData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -1955,7 +1945,7 @@ unsafe extern "C" {
         iterator: KittyGraphicsPlacementIterator,
         count: usize,
         keys: *const KittyGraphicsPlacementData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -2020,7 +2010,7 @@ unsafe extern "C" {
 }
 pub mod TerminalCompressionMode {
     #[doc = " Amount of compression work to perform before returning.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Perform one bounded compression step suitable for idle scheduling."]
     pub const INCREMENTAL: Type = 0;
     #[doc = " Synchronously inspect every currently eligible page."]
@@ -2030,7 +2020,7 @@ pub mod TerminalCompressionMode {
 }
 pub mod TerminalCompressionResult {
     #[doc = " Scheduling result from terminal compression.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Retained-mapping reclamation is unavailable on this target."]
     pub const UNSUPPORTED: Type = 0;
     #[doc = " More incremental compression work remains."]
@@ -2042,7 +2032,7 @@ pub mod TerminalCompressionResult {
 }
 pub mod TerminalScrollViewportTag {
     #[doc = " Scroll viewport behavior tag.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Scroll to the top of the scrollback."]
     pub const TOP: Type = 0;
     #[doc = " Scroll to the bottom (active area)."]
@@ -2071,9 +2061,9 @@ pub union TerminalScrollViewportValue {
 }
 impl Default for TerminalScrollViewportValue {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -2087,16 +2077,16 @@ pub struct TerminalScrollViewport {
 }
 impl Default for TerminalScrollViewport {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 pub mod TerminalScreen {
     #[doc = " Terminal screen identifier.\n\n Identifies which screen buffer is active in the terminal.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The primary (normal) screen."]
     pub const PRIMARY: Type = 0;
     #[doc = " The alternate screen."]
@@ -2106,7 +2096,7 @@ pub mod TerminalScreen {
 }
 pub mod TerminalBoundary {
     #[doc = " A point in the VT stream where ghostty_terminal_vt_write_until() can stop.\n\n The values are bit flags. Combine them with `|` to stop at any of several\n boundaries.\n\n Most boundaries mark the first or last byte of a control string: an APC,\n DCS or OSC sequence, made of an introducer, some content, and a\n terminator. GROUND is different. It marks the state between sequences\n rather than a byte inside one.\n\n Terminal protocols spell control bytes two ways, and both are recognized.\n A 7-bit introducer is ESC followed by one byte, such as `ESC ]` for OSC.\n The 8-bit form is a single byte in the range 0x80 to 0x9F, such as 0x9D\n for OSC. The string terminator ST is `ESC \\` or the single byte 0x9C.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The stream is not inside any escape sequence or partial UTF-8\n character. This is a safe point to insert your own sequences.\n\n Ground is a state, not an event. If the stream is already at ground,\n the call stops immediately and consumes nothing."]
     pub const GROUND: Type = 1;
     #[doc = " The byte that started an APC string: `_` after ESC, or 0x9F.\n\n SOS (`X` or 0x98) and PM (`^` or 0x9E) strings also report this\n boundary, because the parser handles all three the same way. Check\n GhosttyTerminalWriteStop.byte to tell them apart."]
@@ -2126,7 +2116,7 @@ pub mod TerminalBoundary {
 }
 pub mod TerminalStringKind {
     #[doc = " The kind of control string that started or ended.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " An APC, SOS or PM string. GhosttyTerminalWriteStop.byte at the start\n of the string tells you which one it is:\n\n | Byte               | String |\n |--------------------|--------|\n | `_` (0x5F) or 0x9F | APC    |\n | `X` (0x58) or 0x98 | SOS    |\n | `^` (0x5E) or 0x9E | PM     |"]
     pub const APC: Type = 0;
     #[doc = " A DCS string, started by `P` (0x50) after ESC or by 0x90."]
@@ -2138,7 +2128,7 @@ pub mod TerminalStringKind {
 }
 pub mod TerminalStringIntroducer {
     #[doc = " How a control string started.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " ESC followed by `_`, `X`, `^`, `P` or `]`. The stop's `consumed`\n count includes only the final byte, because the ESC may have arrived\n in an earlier call."]
     pub const ESC: Type = 0;
     #[doc = " A single 8-bit byte: 0x9F (APC), 0x98 (SOS), 0x9E (PM), 0x90 (DCS) or\n 0x9D (OSC).\n\n When the stream is at ground, these bytes are decoded as UTF-8 and do\n not start a string. They only start a string when they arrive while\n the stream is already inside another escape sequence."]
@@ -2148,7 +2138,7 @@ pub mod TerminalStringIntroducer {
 }
 pub mod TerminalStringEnd {
     #[doc = " How a control string ended.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " ESC, the first byte of the string terminator `ESC \\`.\n\n The ESC is consumed but the `\\` after it is not. Pass the `\\` as the\n first byte of your next write, where it completes the terminator. If\n you forward the stream elsewhere, forward the ESC along with the\n string."]
     pub const ST_ESC: Type = 0;
     #[doc = " 0x9C, the 8-bit string terminator. The stream is now at ground.\n\n Inside an OSC, and inside a DCS once its header is complete, 0x9C is\n content rather than a terminator. So this is only reported for an APC\n or for a DCS still in its header."]
@@ -2183,9 +2173,9 @@ pub struct TerminalWriteStop {
 }
 impl Default for TerminalWriteStop {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -2235,12 +2225,12 @@ pub struct TerminalMemoryUsage {
     pub alternate_image_bytes: u64,
 }
 #[doc = " Callback function type for bell.\n\n Called when the terminal receives a BEL character (0x07).\n\n"]
-pub type TerminalBellFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void),
+pub type TerminalBellFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void),
 >;
 pub mod TerminalUnknownSequenceTag {
     #[doc = " The kind of unsupported sequence passed to a\n GhosttyTerminalUnknownSequenceFn callback.\n\n New kinds may be added in later versions. Callbacks should ignore any\n tag they don't handle.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Application Program Command (APC)."]
     pub const APC: Type = 0;
     #[doc = " Operating System Command (OSC). The value is in `value.osc`."]
@@ -2259,9 +2249,9 @@ pub struct TerminalUnknownStringSequence {
 }
 impl Default for TerminalUnknownStringSequence {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -2279,9 +2269,9 @@ pub struct TerminalUnknownOscSequence {
 }
 impl Default for TerminalUnknownOscSequence {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -2299,9 +2289,9 @@ pub union TerminalUnknownSequenceValue {
 }
 impl Default for TerminalUnknownSequenceValue {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -2315,24 +2305,24 @@ pub struct TerminalUnknownSequence {
 }
 impl Default for TerminalUnknownSequence {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for unsupported terminal sequences.\n\n Called once for each complete sequence that libghostty-vt does not\n implement. Check `sequence->tag` first, because more kinds of sequences\n may be reported in later versions.\n\n These are not reported:\n\n - Sequences cut short before their terminator, either cancelled by CAN\n   or SUB or aborted by another 8-bit control byte.\n - Sequences libghostty-vt implements, even when their contents are\n   malformed.\n - Supported protocols that you turned off.\n\n The callback runs during ghostty_terminal_vt_write(). It may write a reply\n to the pty, and that reply stays in order with the terminal's own\n replies. It must not call ghostty_terminal_vt_write() on the same\n terminal.\n\n Nothing is reported until GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES is also\n set to a nonzero value. Installing the callback by itself keeps no data\n and allocates no memory.\n\n"]
-pub type TerminalUnknownSequenceFn = ::std::option::Option<
+pub type TerminalUnknownSequenceFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         sequence: *const TerminalUnknownSequence,
     ),
 >;
 pub mod ClipboardLocation {
     #[doc = " Clipboard destination for a clipboard write.\n\n Protocol-specific destination identifiers are normalized to these values\n before the clipboard write callback is invoked.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The standard system clipboard."]
     pub const STANDARD: Type = 0;
     #[doc = " The selection clipboard."]
@@ -2353,16 +2343,16 @@ pub struct ClipboardContent {
 }
 impl Default for ClipboardContent {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 pub mod ClipboardWriteResult {
     #[doc = " Result of a clipboard write reply.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The clipboard write completed successfully."]
     pub const SUCCESS: Type = 0;
     #[doc = " The clipboard write was denied by policy or the user."]
@@ -2391,15 +2381,15 @@ pub struct ClipboardWriteReply {
 }
 impl Default for ClipboardWriteReply {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Function type used to answer a clipboard write request. Obtained from\n GhosttyClipboardWrite::reply; see that struct for the contract.\n\n"]
-pub type ClipboardWriteReplyFn = ::std::option::Option<
+pub type ClipboardWriteReplyFn = ::core::option::Option<
     unsafe extern "C" fn(write: *const ClipboardWrite, reply: *const ClipboardWriteReply),
 >;
 #[doc = " A synchronous request to write clipboard contents.\n\n The request and everything it points to, including the contents array\n and its strings, are borrowed. They are only valid until the callback\n returns.\n\n All entries in `contents` are representations of the same logical value\n and must be committed atomically. A `contents_len` of zero requests that\n the destination be cleared. This is distinct from a content entry whose data\n has zero length.\n\n The write is answered by calling `reply` with this request and a\n GhosttyClipboardWriteReply. This must happen within the clipboard write\n request callback. This struct is only valid during that time. Calling\n `reply` more than once is safely ignored. Returning without replying\n denies the write.\n\n This struct has a frozen layout and will never gain fields. It is 64 bytes\n on 64-bit targets and 32 bytes on wasm32. If a later version of\n libghostty-vt has more to report, it will add a new option with a new\n struct, and this callback will keep receiving this struct unchanged.\n"]
@@ -2419,30 +2409,30 @@ pub struct ClipboardWrite {
     #[doc = " True if the program supplied a session password, so you may\n offer to remember the decision through\n GhosttyClipboardWriteReply::remember. When false, remember is ignored."]
     pub can_remember: bool,
     #[doc = " Terminal-owned reply state. Do not access."]
-    pub ctx: *const ::std::os::raw::c_void,
+    pub ctx: *const ::core::ffi::c_void,
     #[doc = " Answer the write; see the struct documentation."]
     pub reply: ClipboardWriteReplyFn,
 }
 impl Default for ClipboardWrite {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for clipboard_write.\n\n You may ask for permission to write or perform the write\n async, but the callback itself is synchronous and the reply function\n must be called during the lifetime of this function. While this callback\n is active the VT stream is paused.\n\n Answer by calling `write->reply(write, &reply)` before returning. See\n GhosttyClipboardWrite for the full contract.\n\n The request may carry an optional program name requesting the write\n and the state of prior permission granted. If `can_remember` is set\n the response may set the `remember` flag and future requests from this\n same program will be \"granted\" and you can skip permission\n requests.\n\n Clipboard read requests (OSC 52 \"?\" and OSC 5522 reads) are delivered\n to GhosttyTerminalClipboardReadFn instead.\n\n"]
-pub type TerminalClipboardWriteFn = ::std::option::Option<
+pub type TerminalClipboardWriteFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         write: *const ClipboardWrite,
     ),
 >;
 pub mod ClipboardReadResult {
     #[doc = " Result of a clipboard read reply.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The clipboard was read; the reply carries its contents."]
     pub const SUCCESS: Type = 0;
     #[doc = " The clipboard read was denied by policy or the user."]
@@ -2477,15 +2467,15 @@ pub struct ClipboardReadReply {
 }
 impl Default for ClipboardReadReply {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Function type used to answer a clipboard read request. Obtained from\n GhosttyClipboardRead::reply; see that struct for the contract.\n\n"]
-pub type ClipboardReadReplyFn = ::std::option::Option<
+pub type ClipboardReadReplyFn = ::core::option::Option<
     unsafe extern "C" fn(read: *const ClipboardRead, reply: *const ClipboardReadReply),
 >;
 #[doc = " A synchronous request to read clipboard contents.\n\n The request is borrowed and only valid until the callback returns.\n\n The read is answered by calling `reply` with this request and a\n GhosttyClipboardReadReply. This must happen before the callback returns;\n the request is invalid afterwards. Calling `reply` more than once is\n ignored. Returning without replying answers the program with an empty\n clipboard (OSC 52) or EPERM (OSC 5522).\n\n This struct has a frozen layout and will never gain fields. It is 72 bytes\n on 64-bit targets and 36 bytes on wasm32. If a later version of\n libghostty-vt has more to report, it will add a new option with a new\n struct, and this callback will keep receiving this struct unchanged.\n"]
@@ -2507,24 +2497,24 @@ pub struct ClipboardRead {
     #[doc = " True if the program supplied a session password, so you may\n offer to remember the decision through\n GhosttyClipboardReadReply::remember. When false, remember is ignored."]
     pub can_remember: bool,
     #[doc = " Terminal-owned reply state. Do not access."]
-    pub ctx: *const ::std::os::raw::c_void,
+    pub ctx: *const ::core::ffi::c_void,
     #[doc = " Answer the read; see the struct documentation."]
     pub reply: ClipboardReadReplyFn,
 }
 impl Default for ClipboardRead {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for clipboard_read.\n\n Called synchronously when the running program requests clipboard contents\n via OSC 52 with a \"?\" payload or a Kitty clipboard (OSC 5522) read.\n Answering lets the program read the clipboard of the person using your terminal, so you are\n expected to mediate consent. Because the read is synchronous, an embedder\n that needs to ask them must block (for example by running a modal\n prompt) until it has an answer; the VT stream waits until the callback\n returns.\n\n Answer by calling `read->reply(read, &reply)` before returning. See\n GhosttyClipboardRead for the full contract.\n\n OSC 5522 requests carry the program's MIME list, name, and password grant\n state; a reply that sets `remember` records a session grant so later\n requests with the same password arrive with `granted` set. Kitty itself\n serves a request for only the targets listing (`list` with no `mimes`)\n without prompting, and embedders are expected to do the same; the\n terminal never consults grants for such requests (`granted` is false\n and one-time passwords are not consumed).\n\n Installing this callback also enables Kitty paste events (mode 5522):\n ghostty_terminal_paste() sends the program an event instead of the text,\n and the program's follow-up read arrives here with `granted` set since\n the user already pasted. See ghostty_terminal_paste().\n\n"]
-pub type TerminalClipboardReadFn = ::std::option::Option<
+pub type TerminalClipboardReadFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         read: *const ClipboardRead,
     ),
 >;
@@ -2539,24 +2529,24 @@ pub struct TerminalDesktopNotification {
 }
 impl Default for TerminalDesktopNotification {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for desktop notifications.\n\n Called synchronously when the terminal receives OSC 9 or OSC 777.\n\n"]
-pub type TerminalDesktopNotificationFn = ::std::option::Option<
+pub type TerminalDesktopNotificationFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         notification: *const TerminalDesktopNotification,
     ),
 >;
 pub mod TerminalProgressState {
     #[doc = " State of a terminal progress report.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Remove any visible progress indication."]
     pub const REMOVE: Type = 0;
     #[doc = " Show determinate progress."]
@@ -2581,24 +2571,24 @@ pub struct TerminalProgressReport {
 }
 impl Default for TerminalProgressReport {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for progress reports.\n\n Called synchronously when the terminal receives OSC 9;4.\n\n"]
-pub type TerminalProgressReportFn = ::std::option::Option<
+pub type TerminalProgressReportFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         report: *const TerminalProgressReport,
     ),
 >;
 pub mod ProgramStatusState {
     #[doc = " What a program says it is doing, in a program status report (OSC 7501).\n\n See GhosttyTerminalProgramStatus for an overview of the protocol.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " At rest, waiting for the user's next instruction. For example, an\n interactive tool sitting at its own prompt."]
     pub const IDLE: Type = 0;
     #[doc = " Running on its own. The report may include a progress percentage."]
@@ -2616,7 +2606,7 @@ pub mod ProgramStatusState {
 }
 pub mod ProgramStatusKind {
     #[doc = " What a blocked program needs from the user, in a program status report\n (OSC 7501).\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The program didn't say, or the state isn't\n GHOSTTY_PROGRAM_STATUS_STATE_BLOCKED."]
     pub const NONE: Type = 0;
     #[doc = " Approval to do something, such as \"Apply these changes?\"."]
@@ -2649,24 +2639,24 @@ pub struct TerminalProgramStatus {
 }
 impl Default for TerminalProgramStatus {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for program status reports (OSC 7501).\n\n Called synchronously each time the running program sends a valid\n report. See GhosttyTerminalProgramStatus for what a report contains.\n\n The terminal doesn't store reports, so your application keeps them. To\n follow the specification, keep one record per id. A report with an empty\n id is about the root record, the program itself. The records follow\n these rules:\n\n - A report replaces its record completely. A value the report leaves\n   out is gone from the record afterwards. It doesn't keep its old value.\n - A GHOSTTY_PROGRAM_STATUS_STATE_CLEAR report removes the record with\n   its id and every record beneath it, so clearing \"build\" also removes\n   \"build/test\". A clear report with an empty id removes every record.\n - A record without an app takes it from its nearest ancestor that has\n   one. If the root record has app \"deploy\" and the record \"us-east\"\n   has none, show \"us-east\" with app \"deploy\" too.\n - When a new shell prompt starts (GHOSTTY_SEMANTIC_PROMPT_PROMPT_START\n   from the GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT callback) or the program\n   running in the terminal exits, remove `working` and `blocked` records.\n   You may remove `idle` records too. Keep `done` and `error` records\n   until the user has seen them, for example until they next focus the\n   terminal.\n - Keep at most 256 records, and allow at least 64. When a new record\n   would go over your limit, remove the one that was updated longest ago.\n\n A full reset (RIS, `ESC c`) removes every record. When that happens,\n the terminal calls this with a GHOSTTY_PROGRAM_STATUS_STATE_CLEAR report\n and an empty id, and then calls the GHOSTTY_TERMINAL_OPT_RESET callback.\n\n `title` and `message` are already decoded and contain no control\n characters, but they are still untrusted text from the program. Don't\n treat them as markup. If you show them outside the terminal, such as in\n a tab or a notification, remove invisible formatting characters like\n text direction overrides, and say which terminal the text came from so\n a program can't pretend to be one running elsewhere.\n\n Example, where `Records`, `records_clear`, and `records_put` stand in for\n your application's own storage:\n\n void on_program_status(GhosttyTerminal terminal,\n                        void* userdata,\n                        const GhosttyTerminalProgramStatus* report) {\n   (void)terminal;\n   Records* records = userdata;\n\n   if (report->state == GHOSTTY_PROGRAM_STATUS_STATE_CLEAR) {\n     // Remove this record and every record beneath it. An empty id\n     // removes every record.\n     records_clear(records, report->id);\n     return;\n   }\n\n   // Replace the whole record. The strings are only valid during this\n   // call, so records_put must copy them.\n   records_put(records, report->id, report->state, report->message);\n }\n\n // Set write_pty too, so programs that check for support get a reply.\n ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, records);\n ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY,\n                      (const void*)on_write_pty);\n ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS,\n                      (const void*)on_program_status);\n\n               call.\n"]
-pub type TerminalProgramStatusFn = ::std::option::Option<
+pub type TerminalProgramStatusFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         report: *const TerminalProgramStatus,
     ),
 >;
 pub mod SemanticPromptKind {
     #[doc = " The step of a command that a shell integration event reports.\n\n More kinds may be added in later versions, so ignore any kind you don't\n handle.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Never reported. This exists so that a zeroed value is not mistaken\n for a real event."]
     pub const INVALID: Type = 0;
     #[doc = " The shell started drawing a prompt. `prompt_kind` says which one."]
@@ -2682,7 +2672,7 @@ pub mod SemanticPromptKind {
 }
 pub mod SemanticPromptPromptKind {
     #[doc = " Which prompt a `GHOSTTY_SEMANTIC_PROMPT_PROMPT_START` event starts.\n\n Most shells only draw a primary prompt. Some also draw a prompt on the\n right side of the line, or a prompt at the start of each extra line\n when a command spans several lines.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The main prompt shown before each command. This is used when the\n shell doesn't say which prompt it is drawing."]
     pub const PRIMARY: Type = 0;
     #[doc = " A prompt drawn at the right edge of the line, such as zsh's\n RPROMPT."]
@@ -2713,28 +2703,28 @@ pub struct TerminalSemanticPrompt {
 }
 impl Default for TerminalSemanticPrompt {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for semantic_prompt.\n\n Called when the shell reports a step of a command. Each command goes\n through four steps, in this order: the prompt starts, input starts,\n output starts, and the command ends. Then the next prompt starts.\n\n Shells differ in what they report. Many don't send the command line or\n the exit code, and some skip steps, so handle each event on its own\n instead of expecting a strict order. A shell may also start the same\n prompt more than once, for example when it redraws the prompt after a\n resize, so treat a repeated `GHOSTTY_SEMANTIC_PROMPT_PROMPT_START` as\n harmless.\n\n The terminal has already updated its screen when this is called. A\n sequence the terminal rejects as malformed is never reported.\n\n              call.\n"]
-pub type TerminalSemanticPromptFn = ::std::option::Option<
+pub type TerminalSemanticPromptFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         event: *const TerminalSemanticPrompt,
     ),
 >;
 #[doc = " Callback function type for reset.\n\n Called when the running program performs a full reset (RIS, `ESC c`).\n A full reset clears the screen and scrollback, returns modes to their\n defaults, and clears the title and working directory. Use this callback\n to reset any state your application keeps about what's running in the\n terminal, such as the current command.\n\n The terminal has already reset itself when this is called. The\n GHOSTTY_TERMINAL_OPT_TITLE_CHANGED and GHOSTTY_TERMINAL_OPT_PWD_CHANGED\n callbacks are not called for the cleared title and working directory,\n so update anything you show for them here. A full reset also removes\n any progress report and program status records. If you set\n GHOSTTY_TERMINAL_OPT_PROGRESS_REPORT or\n GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS, those callbacks are called before\n this one.\n\n A soft reset (DECSTR, `CSI ! p`) keeps the screen, title and working\n directory, and doesn't call this.\n\n"]
-pub type TerminalResetFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void),
+pub type TerminalResetFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void),
 >;
 pub mod TerminalResizeWindowTag {
     #[doc = " The kind of window resize request passed to a\n GhosttyTerminalResizeWindowFn callback.\n\n New kinds may be added in later versions. Callbacks should ignore any\n tag they don't handle.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Resize the window's text area to a size in rows and columns\n (CSI 8 ; rows ; columns t). The value is in `value.grid`."]
     pub const GRID: Type = 0;
     #[doc = " Resize the window's text area to a size in rows and columns\n (CSI 8 ; rows ; columns t). The value is in `value.grid`."]
@@ -2760,9 +2750,9 @@ pub union TerminalResizeWindowValue {
 }
 impl Default for TerminalResizeWindowValue {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -2776,73 +2766,73 @@ pub struct TerminalResizeWindow {
 }
 impl Default for TerminalResizeWindow {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 #[doc = " Callback function type for window resize requests.\n\n Called synchronously when the running program asks to resize the window,\n such as with CSI 8 ; rows ; columns t. Check `request->tag` first, because\n more kinds of requests may be reported in later versions. The terminal is\n not resized by this: you decide whether to allow the request,\n and if so resizes its window and the terminal. Letting any\n program resize the window is a nuisance at best, so consider making this\n opt-in for users.\n\n"]
-pub type TerminalResizeWindowFn = ::std::option::Option<
+pub type TerminalResizeWindowFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         request: *const TerminalResizeWindow,
     ),
 >;
 #[doc = " Callback function type for color scheme queries (CSI ? 996 n).\n\n Called when the terminal receives a color scheme device status report\n query. Return true and fill *out_scheme with the current color scheme,\n or return false to silently ignore the query.\n\n The library sets *out_scheme to GHOSTTY_COLOR_SCHEME_LIGHT (zero)\n before the call, so returning true without writing it reports light.\n If the callback writes a value that isn't a GhosttyColorScheme, the\n library ignores the query, the same as if the callback returned false.\n\n"]
-pub type TerminalColorSchemeFn = ::std::option::Option<
+pub type TerminalColorSchemeFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         out_scheme: *mut ColorScheme::Type,
     ) -> bool,
 >;
 #[doc = " Callback function type for device attributes queries (DA1/DA2/DA3).\n\n Called when the terminal receives a device attributes query (CSI c,\n CSI > c, or CSI = c). Return true and fill *out_attrs with the\n response data, or return false to answer with the library's default\n attributes, which GHOSTTY_TERMINAL_OPT_DEVICE_ATTRIBUTES describes.\n\n The terminal uses whichever sub-struct (primary, secondary, tertiary)\n matches the request type, but all three should be filled for simplicity.\n\n The library zeroes *out_attrs before the call, so you only need to set\n the fields you want to report. Every field you leave alone is reported\n as zero. This callback reports a VT220 with color and clipboard\n support, and leaves the tertiary unit ID at zero:\n\n static bool on_device_attributes(GhosttyTerminal terminal,\n                                  void* userdata,\n                                  GhosttyDeviceAttributes* out_attrs) {\n   out_attrs->primary.conformance_level = GHOSTTY_DA_CONFORMANCE_VT220;\n   out_attrs->primary.features[0] = GHOSTTY_DA_FEATURE_ANSI_COLOR;\n   out_attrs->primary.features[1] = GHOSTTY_DA_FEATURE_CLIPBOARD;\n   out_attrs->primary.num_features = 2;\n   out_attrs->secondary.device_type = GHOSTTY_DA_DEVICE_TYPE_VT220;\n   return true;\n }\n\n GhosttyDeviceAttributes is frozen. If a later version of libghostty-vt\n needs more fields, it adds a new callback typedef and a new option\n key, and keeps calling this callback with GhosttyDeviceAttributes\n forever. A callback written against this header keeps working with\n every later version of the library.\n\n"]
-pub type TerminalDeviceAttributesFn = ::std::option::Option<
+pub type TerminalDeviceAttributesFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         out_attrs: *mut DeviceAttributes,
     ) -> bool,
 >;
 #[doc = " Callback function type for enquiry (ENQ, 0x05).\n\n Called when the terminal receives an ENQ character. Return the\n response bytes as a GhosttyString. The memory must remain valid\n until the callback returns. Return a zero-length string to send\n no response.\n\n"]
-pub type TerminalEnquiryFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void) -> String,
+pub type TerminalEnquiryFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void) -> String,
 >;
 #[doc = " Callback function type for terminal size reports.\n\n Called in response to XTWINOPS size queries (CSI 14/16/18/19 t) and when VT\n input enables in-band size reports (mode 2048).\n Return true and fill *out_size with the current terminal geometry,\n or return false to suppress the report.\n\n The library zeroes *out_size before the call, so any field you don't\n write reads as zero. A typical callback copies the geometry from your\n own window state, passed in through GHOSTTY_TERMINAL_OPT_USERDATA:\n\n static bool on_size(GhosttyTerminal terminal,\n                     void* userdata,\n                     GhosttySizeReportSize* out_size) {\n   const MyWindow* window = userdata;\n   out_size->rows = window->rows;\n   out_size->columns = window->columns;\n   out_size->cell_width = window->cell_width;\n   out_size->cell_height = window->cell_height;\n   return true;\n }\n\n GhosttySizeReportSize is frozen. If a later version of libghostty-vt\n needs more fields, it adds a new callback typedef and a new option\n key, and keeps calling this callback with GhosttySizeReportSize\n forever. A callback written against this header keeps working with\n every later version of the library.\n\n mode 2048 report\n"]
-pub type TerminalSizeFn = ::std::option::Option<
+pub type TerminalSizeFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         out_size: *mut SizeReportSize,
     ) -> bool,
 >;
 #[doc = " Callback function type for title_changed.\n\n Called when the terminal title changes via escape sequences\n (e.g. OSC 0 or OSC 2). Use ghostty_terminal_get() with\n GHOSTTY_TERMINAL_DATA_TITLE inside the callback to read the new value.\n\n"]
-pub type TerminalTitleChangedFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void),
+pub type TerminalTitleChangedFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void),
 >;
 #[doc = " Callback function type for render_hold.\n\n Called when the running program asks the terminal to stop updating\n the screen, and again when it lets the screen update again. We call\n the time in between a \"render hold\". See @ref guide-rendering-holds for\n what to do about one.\n\n `held` is true when the program sets mode 2026\n (GHOSTTY_MODE_SYNCHRONIZED_OUTPUT), which is the only way to start a hold today.\n\n `held` is false when the hold ends, which happens when:\n\n   - the program resets mode 2026\n   - the terminal is fully reset, by the program (RIS) or by\n     ghostty_terminal_reset()\n   - the terminal is resized with ghostty_terminal_resize()\n\n The two calls always come in pairs. Setting the mode while a hold is\n already active does nothing, and neither does resetting it when there\n is no hold. Changing the mode yourself with GHOSTTY_TERMINAL_OPT_MODE\n never invokes the callback.\n\n"]
-pub type TerminalRenderHoldFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void, held: bool),
+pub type TerminalRenderHoldFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void, held: bool),
 >;
 #[doc = " Callback function type for pwd_changed.\n\n Called when the terminal pwd (current working directory) changes via\n escape sequences: OSC 7 (file:// URI), OSC 9 (ConEmu CurrentDir), or\n OSC 1337 CurrentDir (iTerm2). Use ghostty_terminal_get() with\n GHOSTTY_TERMINAL_DATA_PWD inside the callback to read the new value.\n\n The terminal stores whatever bytes the shell emitted, without parsing.\n That means for OSC 7 the value is the raw URI (typically file://...);\n for OSC 9/OSC 1337 it is typically a bare path. You are\n responsible for decoding any URI scheme or host if it cares about them.\n\n The callback also fires when the shell clears the pwd (e.g. an empty\n OSC 7). In that case GHOSTTY_TERMINAL_DATA_PWD returns a zero-length\n string.\n\n"]
-pub type TerminalPwdChangedFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void),
+pub type TerminalPwdChangedFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void),
 >;
 #[doc = " Callback function type for write_pty.\n\n Called when the terminal needs to write data back to the pty, for\n example in response to a device status report, mode query, or VT-driven\n mode 2048 enable. The data is only valid for the duration of the call;\n you must copy it if it needs to persist.\n\n"]
-pub type TerminalWritePtyFn = ::std::option::Option<
+pub type TerminalWritePtyFn = ::core::option::Option<
     unsafe extern "C" fn(
         terminal: Terminal,
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         data: *const u8,
         len: usize,
     ),
 >;
 #[doc = " Callback function type for XTVERSION.\n\n Called when the terminal receives an XTVERSION query (CSI > q).\n Return the version string (e.g. \"myterm 1.0\") as a GhosttyString.\n The memory must remain valid until the callback returns. Return a\n zero-length string to report the default \"libghostty\" version.\n\n"]
-pub type TerminalXtversionFn = ::std::option::Option<
-    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::std::os::raw::c_void) -> String,
+pub type TerminalXtversionFn = ::core::option::Option<
+    unsafe extern "C" fn(terminal: Terminal, userdata: *mut ::core::ffi::c_void) -> String,
 >;
 #[doc = " A terminal mode and boolean value used for mode configuration and queries.\n\n For GHOSTTY_TERMINAL_DATA_MODE, initialize `mode` before calling\n ghostty_terminal_get(). On success, `value` contains the current mode value.\n\n This struct has a frozen layout and will not gain fields in future versions.\n"]
 #[repr(C)]
@@ -2855,7 +2845,7 @@ pub struct TerminalModeConfig {
 }
 pub mod TerminalOption {
     #[doc = " Terminal option identifiers.\n\n These values are used with ghostty_terminal_set() to configure\n terminal callbacks and associated state.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_terminal_set() returns GHOSTTY_INVALID_VALUE\n for it. Its value is 0, so a zeroed or uninitialized variable is never\n mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Opaque userdata pointer passed to all callbacks. NULL by default.\n\n Input type: void*"]
@@ -2959,7 +2949,7 @@ pub mod TerminalOption {
 }
 pub mod TerminalData {
     #[doc = " Terminal data types.\n\n These values specify what type of data to extract from a terminal\n using `ghostty_terminal_get`.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid data type. Never results in any data extraction."]
     pub const INVALID: Type = 0;
     #[doc = " Terminal width in cells.\n\n Output type: uint16_t *"]
@@ -3081,7 +3071,7 @@ unsafe extern "C" {
     pub fn ghostty_terminal_set(
         terminal: Terminal,
         option: TerminalOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3147,7 +3137,7 @@ unsafe extern "C" {
     pub fn ghostty_terminal_get(
         terminal: Terminal,
         data: TerminalData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3156,7 +3146,7 @@ unsafe extern "C" {
         terminal: Terminal,
         count: usize,
         keys: *const TerminalData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -3189,7 +3179,7 @@ unsafe extern "C" {
 pub type FormatterExtras = u32;
 pub mod FormatterOption {
     #[doc = " Formatter options, set with ghostty_formatter_set() and read with\n ghostty_formatter_get().\n\n A new formatter emits plain text with trailing whitespace trimmed. To\n change that, call ghostty_formatter_set() with a GhosttyFormatterOption\n and a pointer to the new value. Options stay set across format calls, and\n a change takes effect on the next one. ghostty_formatter_get() reads an\n option back.\n\n | Option                            | Value type               | Default                            |\n | --------------------------------- | ------------------------ | ---------------------------------- |\n | `GHOSTTY_FORMATTER_OPT_EMIT`      | `GhosttyFormatterFormat` | `GHOSTTY_FORMATTER_FORMAT_PLAIN`   |\n | `GHOSTTY_FORMATTER_OPT_UNWRAP`    | `bool`                   | `false`                            |\n | `GHOSTTY_FORMATTER_OPT_TRIM`      | `bool`                   | `true`                             |\n | `GHOSTTY_FORMATTER_OPT_SELECTION` | `GhosttySelection`       | None (the whole screen)            |\n | `GHOSTTY_FORMATTER_OPT_EXTRAS`    | `GhosttyFormatterExtras` | `GHOSTTY_FORMATTER_EXTRAS_DEFAULT` |\n\n Each option lists the type its value points to. To set an option, pass a\n pointer to a value of that type. To read one, pass a pointer to a\n variable of that type and the formatter writes the current value there.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not an option. Setting or reading it returns GHOSTTY_INVALID_VALUE."]
     pub const INVALID: Type = 0;
     #[doc = " The output format: plain text, VT sequences, or HTML.\n\n Value type: GhosttyFormatterFormat. Default:\n GHOSTTY_FORMATTER_FORMAT_PLAIN."]
@@ -3218,7 +3208,7 @@ unsafe extern "C" {
     pub fn ghostty_formatter_set(
         formatter: Formatter,
         option: FormatterOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3226,7 +3216,7 @@ unsafe extern "C" {
     pub fn ghostty_formatter_get(
         formatter: Formatter,
         option: FormatterOption::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3257,7 +3247,7 @@ unsafe extern "C" {
 }
 pub mod RenderStateDirty {
     #[doc = " Dirty state of a render state after update.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not dirty at all; rendering can be skipped."]
     pub const FALSE: Type = 0;
     #[doc = " Some rows changed; renderer can redraw incrementally."]
@@ -3285,7 +3275,7 @@ pub struct RenderStateRowId {
 }
 pub mod RenderStateData {
     #[doc = " Queryable data kinds for ghostty_render_state_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid / sentinel value."]
     pub const INVALID: Type = 0;
     #[doc = " Viewport width in cells (uint16_t)."]
@@ -3339,7 +3329,7 @@ pub mod RenderStateData {
 }
 pub mod RenderStateOption {
     #[doc = " Settable options for ghostty_render_state_set().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_render_state_set() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Set dirty state (GhosttyRenderStateDirty). Each update sets this\n  value itself, so there is no default to restore and a NULL value\n  returns GHOSTTY_INVALID_VALUE."]
@@ -3351,7 +3341,7 @@ pub mod RenderStateOption {
 }
 pub mod ImageProtocol {
     #[doc = " The image protocols that a terminal supports.\n\n The render state uses this to say which protocol each image placement\n came from (see GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL). Use it to\n decide where to read the image's pixels. Unlike the other image types\n here, the name has no RenderState prefix, because the protocol isn't\n specific to the render state.\n\n New protocols may be added in later versions. Skip placements with a\n protocol you don't support.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The Kitty graphics protocol. Read the image with\n  ghostty_kitty_graphics_image()."]
     pub const KITTY: Type = 0;
     #[doc = " The Kitty graphics protocol. Read the image with\n  ghostty_kitty_graphics_image()."]
@@ -3359,7 +3349,7 @@ pub mod ImageProtocol {
 }
 pub mod RenderStateKittyPlacementKind {
     #[doc = " The kinds of Kitty graphics placements in a render state's image list.\n\n Read with GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_KIND. Most renderers\n can draw every kind the same way. The kind is useful when you need to\n tell them apart, for example for debugging.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Part of a virtual placement: one run of neighboring placeholder\n  cells in a single row. It is always one row tall."]
     pub const VIRTUAL: Type = 0;
     #[doc = " A placement that a program positioned relative to another\n  placement, its parent. Kitty graphics lets a program attach one\n  image to another so that they move together. The parent is either\n  a virtual or a fixed placement, possibly through a chain of other\n  relative placements.\n\n  With a virtual parent, the position depends on the placeholder\n  cells. It is measured from the top-left corner of the parent's\n  cells on screen. That is the leftmost column and the topmost row\n  that any of its cells use, which matches Kitty. If none of those\n  cells are in the captured rows (the viewport plus any overscan), the\n  relative placement is not included.\n\n  With a fixed parent, the position is measured from the parent's\n  cell. The relative placement is included at its full size when any\n  part of it is in the captured rows, even if the parent isn't, so it\n  may need to be clipped when drawn.\n\n  See @ref guide-images-relative."]
@@ -3371,7 +3361,7 @@ pub mod RenderStateKittyPlacementKind {
 }
 pub mod RenderStateImageData {
     #[doc = " Data you can read about the current placement of an image iterator\n with ghostty_render_state_image_get().\n\n The type in parentheses is the type that the `out` pointer must point\n to. All pixel values use the cell size set with ghostty_terminal_resize().\n\n Some values only apply to one protocol, and have the protocol in their\n name. For example, GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_KIND only\n applies to Kitty graphics placements. Reading one of these for a\n placement from another protocol returns GHOSTTY_NO_VALUE.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid value. Querying it returns GHOSTTY_INVALID_VALUE."]
     pub const INVALID: Type = 0;
     #[doc = " The protocol the image came from (GhosttyImageProtocol)."]
@@ -3417,7 +3407,7 @@ pub mod RenderStateImageData {
 }
 pub mod RenderStateRowData {
     #[doc = " Queryable data kinds for ghostty_render_state_row_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid / sentinel value."]
     pub const INVALID: Type = 0;
     #[doc = " Whether the current row is dirty (bool)."]
@@ -3439,7 +3429,7 @@ pub mod RenderStateRowData {
 }
 pub mod RenderStateRowOption {
     #[doc = " Settable options for ghostty_render_state_row_set().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_render_state_row_set() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Set dirty state for the current row (bool). Each update sets this\n  value itself, so there is no default to restore and a NULL value\n  returns GHOSTTY_INVALID_VALUE."]
@@ -3483,9 +3473,9 @@ pub struct RenderStateCursor {
 }
 impl Default for RenderStateCursor {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -3509,9 +3499,9 @@ pub struct RenderStateColors {
 }
 impl Default for RenderStateColors {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -3551,7 +3541,7 @@ unsafe extern "C" {
     pub fn ghostty_render_state_get(
         state: RenderState,
         data: RenderStateData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3560,7 +3550,7 @@ unsafe extern "C" {
         state: RenderState,
         count: usize,
         keys: *const RenderStateData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -3569,7 +3559,7 @@ unsafe extern "C" {
     pub fn ghostty_render_state_set(
         state: RenderState,
         option: RenderStateOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3599,7 +3589,7 @@ unsafe extern "C" {
     pub fn ghostty_render_state_row_get(
         iterator: RenderStateRowIterator,
         data: RenderStateRowData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3608,7 +3598,7 @@ unsafe extern "C" {
         iterator: RenderStateRowIterator,
         count: usize,
         keys: *const RenderStateRowData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -3617,12 +3607,12 @@ unsafe extern "C" {
     pub fn ghostty_render_state_row_set(
         iterator: RenderStateRowIterator,
         option: RenderStateRowOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 pub mod RenderStateRowCellsData {
     #[doc = " Queryable data kinds for ghostty_render_state_row_cells_get().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid / sentinel value."]
     pub const INVALID: Type = 0;
     #[doc = " The raw cell value (GhosttyCell)."]
@@ -3669,7 +3659,7 @@ unsafe extern "C" {
     pub fn ghostty_render_state_row_cells_get(
         cells: RenderStateRowCells,
         data: RenderStateRowCellsData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3678,7 +3668,7 @@ unsafe extern "C" {
         cells: RenderStateRowCells,
         count: usize,
         keys: *const RenderStateRowCellsData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -3706,7 +3696,7 @@ unsafe extern "C" {
     pub fn ghostty_render_state_image_get(
         iterator: RenderStateImageIterator,
         data: RenderStateImageData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -3715,7 +3705,7 @@ unsafe extern "C" {
         iterator: RenderStateImageIterator,
         count: usize,
         keys: *const RenderStateImageData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -3752,7 +3742,7 @@ unsafe extern "C" {
 }
 pub mod SgrAttributeTag {
     #[doc = " SGR attribute tags.\n\n These values identify the type of an SGR attribute in a tagged union.\n Use the tag to determine which field in the attribute value union to access.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const UNSET: Type = 0;
     pub const UNKNOWN: Type = 1;
     pub const BOLD: Type = 2;
@@ -3788,7 +3778,7 @@ pub mod SgrAttributeTag {
 }
 pub mod SgrUnderline {
     #[doc = " Underline style types.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const NONE: Type = 0;
     pub const SINGLE: Type = 1;
     pub const DOUBLE: Type = 2;
@@ -3808,9 +3798,9 @@ pub struct SgrUnknown {
 }
 impl Default for SgrUnknown {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -3835,9 +3825,9 @@ pub union SgrAttributeValue {
 }
 impl Default for SgrAttributeValue {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -3851,9 +3841,9 @@ pub struct SgrAttribute {
 }
 impl Default for SgrAttribute {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -3875,7 +3865,7 @@ unsafe extern "C" {
     pub fn ghostty_sgr_set_params(
         parser: SgrParser,
         params: *const u16,
-        separators: *const ::std::os::raw::c_char,
+        separators: *const ::core::ffi::c_char,
         len: usize,
     ) -> Result::Type;
 }
@@ -3914,16 +3904,16 @@ pub struct SysImage {
 }
 impl Default for SysImage {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
 }
 pub mod SysLogLevel {
     #[doc = " Log severity levels for the log callback."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const ERROR: Type = 0;
     pub const WARNING: Type = 1;
     pub const INFO: Type = 2;
@@ -3931,9 +3921,9 @@ pub mod SysLogLevel {
     pub const MAX_VALUE: Type = 2147483647;
 }
 #[doc = " Callback type for logging.\n\n When installed, internal library log messages are delivered through\n this callback instead of being discarded. You are responsible\n for formatting and routing log output.\n\n When the log is unscoped (default scope), @p scope_len is 0.\n\n All pointer arguments are only valid for the duration of the callback.\n The callback must be safe to call from any thread.\n"]
-pub type SysLogFn = ::std::option::Option<
+pub type SysLogFn = ::core::option::Option<
     unsafe extern "C" fn(
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         level: SysLogLevel::Type,
         scope: *const u8,
         scope_len: usize,
@@ -3942,9 +3932,9 @@ pub type SysLogFn = ::std::option::Option<
     ),
 >;
 #[doc = " Callback type for PNG decoding.\n\n The library calls this when it receives a PNG image and needs the raw\n pixels. The callback decodes the PNG bytes in @p data and describes\n the result in @p out. See the example in the @ref sys overview for a\n complete callback.\n\n ### On success\n\n Allocate the pixel buffer with ghostty_alloc() and @p allocator, write\n the decoded pixels into it, set `width`, `height`, `data` and\n `data_len` in @p out, and return true. The library then owns the\n buffer and frees it with the same allocator. See GhosttySysImage for\n the expected pixel layout.\n\n The allocator limits how much memory a single image may use, so\n ghostty_alloc() can return NULL for very large images. Treat that as\n a failure.\n\n ### On failure\n\n Free anything that was allocated and return false. The library does\n not read @p out in this case, and the image is rejected.\n\n ### The output struct starts zeroed\n\n The library sets every field of @p out to zero before it calls the\n callback, so any field the callback does not write reads as zero.\n This has two practical effects:\n\n - If the callback returns true but `data` is still NULL, the library\n   treats the call as a failure.\n - Language bindings can store a pointer into @p out directly. Some\n   runtimes, such as Go, require memory to be initialized before a\n   pointer is written into it, and this guarantee satisfies that\n   requirement.\n\n Only @p out is zeroed. Memory returned by ghostty_alloc() is not.\n\n ### The output struct never changes\n\n GhosttySysImage is frozen. If a later version of libghostty-vt needs\n more fields, it adds a new callback typedef and a new option key, and\n keeps calling this callback with GhosttySysImage forever. A callback\n written against this header keeps working with every later version of\n the library.\n\n callback.\n\n Use @p allocator only through ghostty_alloc() and ghostty_free().\n Dereferencing its vtable is not supported.\n\n                  call, and filled in by the callback on success.\n         false on failure"]
-pub type SysDecodePngFn = ::std::option::Option<
+pub type SysDecodePngFn = ::core::option::Option<
     unsafe extern "C" fn(
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         allocator: *const Allocator,
         data: *const u8,
         data_len: usize,
@@ -3952,12 +3942,12 @@ pub type SysDecodePngFn = ::std::option::Option<
     ) -> bool,
 >;
 #[doc = " Callback type for secure random bytes.\n\n Fills @p buf with @p len cryptographically secure random bytes. The\n library uses this for secrets, so it must be a real CSPRNG (getrandom,\n arc4random_buf, BCryptGenRandom, crypto.getRandomValues, ...); a\n predictable source is a security hole.\n"]
-pub type SysRandomSecureFn = ::std::option::Option<
-    unsafe extern "C" fn(userdata: *mut ::std::os::raw::c_void, buf: *mut u8, len: usize) -> bool,
+pub type SysRandomSecureFn = ::core::option::Option<
+    unsafe extern "C" fn(userdata: *mut ::core::ffi::c_void, buf: *mut u8, len: usize) -> bool,
 >;
 pub mod SysOption {
     #[doc = " System option identifiers for ghostty_sys_set()."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_sys_set() returns GHOSTTY_INVALID_VALUE for\n it. Its value is 0, so a zeroed or uninitialized variable is never\n mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Set the userdata pointer passed to all sys callbacks.\n\n Input type: void* (or NULL)"]
@@ -3975,13 +3965,13 @@ unsafe extern "C" {
     #[doc = " Set a system-level option.\n\n Configures a process-global implementation function. These should be\n set once at startup before using any terminal functionality that\n depends on them.\n\n               or NULL to clear it\n         option is not known to this build (see GhosttyResult)"]
     pub fn ghostty_sys_set(
         option: SysOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
     #[doc = " Built-in log callback that writes to stderr.\n\n Formats each message as \"[level](scope): message\\n\".\n Can be passed directly to ghostty_sys_set():\n\n ghostty_sys_set(GHOSTTY_SYS_OPT_LOG, &ghostty_sys_log_stderr);"]
     pub fn ghostty_sys_log_stderr(
-        userdata: *mut ::std::os::raw::c_void,
+        userdata: *mut ::core::ffi::c_void,
         level: SysLogLevel::Type,
         scope: *const u8,
         scope_len: usize,
@@ -3998,7 +3988,7 @@ pub struct KeyEventImpl {
 pub type KeyEvent = *mut KeyEventImpl;
 pub mod KeyAction {
     #[doc = " Keyboard input event types.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Key was released"]
     pub const RELEASE: Type = 0;
     #[doc = " Key was pressed"]
@@ -4012,7 +4002,7 @@ pub mod KeyAction {
 pub type Mods = u16;
 pub mod Key {
     #[doc = " Physical key codes.\n\n The set of key codes that Ghostty is aware of. These represent physical keys\n on the keyboard and are layout-independent. For example, the \"a\" key on a US\n keyboard is the same as the \"ф\" key on a Russian keyboard, but both will\n report the same key_a value.\n\n Layout-dependent strings are provided separately as UTF-8 text and are produced\n by the platform. These values are based on the W3C UI Events KeyboardEvent code\n standard. See: https://www.w3.org/TR/uievents-code\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const UNIDENTIFIED: Type = 0;
     pub const BACKQUOTE: Type = 1;
     pub const BACKSLASH: Type = 2;
@@ -4273,7 +4263,7 @@ pub type KeyEncoder = *mut KeyEncoderImpl;
 pub type KittyKeyFlags = u8;
 pub mod OptionAsAlt {
     #[doc = " macOS option key behavior.\n\n Determines whether the \"option\" key on macOS is treated as \"alt\" or not.\n See the Ghostty `macos-option-as-alt` configuration option for more details.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Option key is not treated as alt"]
     pub const FALSE: Type = 0;
     #[doc = " Option key is treated as alt"]
@@ -4287,7 +4277,7 @@ pub mod OptionAsAlt {
 }
 pub mod KeyEncoderOption {
     #[doc = " Key encoder option identifiers.\n\n These values are used with ghostty_key_encoder_set() to configure\n the behavior of the key encoder.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_key_encoder_set() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Terminal DEC mode 1: cursor key application mode (value: bool,\n  default: false)"]
@@ -4325,7 +4315,7 @@ unsafe extern "C" {
     pub fn ghostty_key_encoder_set(
         encoder: KeyEncoder,
         option: KeyEncoderOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -4354,7 +4344,7 @@ pub struct MouseEventImpl {
 pub type MouseEvent = *mut MouseEventImpl;
 pub mod MouseAction {
     #[doc = " Mouse event action type.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Mouse button was pressed."]
     pub const PRESS: Type = 0;
     #[doc = " Mouse button was released."]
@@ -4366,7 +4356,7 @@ pub mod MouseAction {
 }
 pub mod MouseButton {
     #[doc = " Mouse button identity.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const UNKNOWN: Type = 0;
     pub const LEFT: Type = 1;
     pub const RIGHT: Type = 2;
@@ -4456,7 +4446,7 @@ pub struct MouseEncoderImpl {
 pub type MouseEncoder = *mut MouseEncoderImpl;
 pub mod MouseTrackingMode {
     #[doc = " Mouse tracking mode.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Mouse reporting disabled."]
     pub const NONE: Type = 0;
     #[doc = " X10 mouse mode."]
@@ -4472,7 +4462,7 @@ pub mod MouseTrackingMode {
 }
 pub mod MouseFormat {
     #[doc = " Mouse output format.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const X10: Type = 0;
     pub const UTF8: Type = 1;
     pub const SGR: Type = 2;
@@ -4505,7 +4495,7 @@ pub struct MouseEncoderSize {
 }
 pub mod MouseEncoderOption {
     #[doc = " Mouse encoder option identifiers.\n\n These values are used with ghostty_mouse_encoder_set() to configure\n the behavior of the mouse encoder.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_mouse_encoder_set() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Mouse tracking mode (value: GhosttyMouseTrackingMode,\n  default: GHOSTTY_MOUSE_TRACKING_NONE). Changing it forgets the cell\n  remembered by GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL."]
@@ -4537,7 +4527,7 @@ unsafe extern "C" {
     pub fn ghostty_mouse_encoder_set(
         encoder: MouseEncoder,
         option: MouseEncoderOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -4563,7 +4553,7 @@ unsafe extern "C" {
 }
 pub mod MouseShape {
     #[doc = " Mouse pointer shapes based on the W3C cursor names.\n\n Hosts map these values to their native pointer shapes; not every platform\n supports every shape. These are pointer shapes, not terminal text cursors.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     pub const DEFAULT: Type = 0;
     pub const CONTEXT_MENU: Type = 1;
     pub const HELP: Type = 2;
@@ -4602,7 +4592,7 @@ pub mod MouseShape {
 }
 pub mod PasteSource {
     #[doc = " Why a paste happened."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " The user pasted from a clipboard: keybind, menu, middle click."]
     pub const CLIPBOARD: Type = 0;
     #[doc = " Text inserted some other way: IME commit, drag and drop, scripted\n input. Always written as text, never as a paste event, matching\n kitty. This is not a way to opt out of paste events; an embedder\n that doesn't want them doesn't install a clipboard_read callback."]
@@ -4631,9 +4621,9 @@ pub struct Paste {
 }
 impl Default for Paste {
     fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        let mut s = ::core::mem::MaybeUninit::<Self>::uninit();
         unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            ::core::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
             s.assume_init()
         }
     }
@@ -4648,12 +4638,12 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     #[doc = " Check if paste data is safe to paste into the terminal.\n\n Data is considered unsafe if it contains:\n - Line terminators (`\\n` or `\\r`) which can inject commands. A\n   carriage return is what the Enter key sends, so it is as dangerous\n   as a newline on an unbracketed paste.\n - The bracketed paste end sequence (`\\x1b[201~`) which can be used\n   to exit bracketed paste mode and inject commands\n\n This check is conservative and considers data unsafe regardless of\n current terminal state. ghostty_terminal_paste() applies the\n terminal-state-aware rule itself (line terminators are safe inside a\n bracketed paste); use this to apply the stricter rule on top.\n"]
-    pub fn ghostty_paste_is_safe(data: *const ::std::os::raw::c_char, len: usize) -> bool;
+    pub fn ghostty_paste_is_safe(data: *const ::core::ffi::c_char, len: usize) -> bool;
 }
 unsafe extern "C" {
     #[doc = " Encode paste data for writing to the terminal pty.\n\n This function prepares paste data for terminal input by:\n - Stripping unsafe control bytes (NUL, ESC, DEL, etc.) by replacing\n   them with spaces\n - Wrapping the data in bracketed paste sequences if @p bracketed is true\n - Replacing newlines with carriage returns if @p bracketed is false\n\n The input @p data buffer is modified in place during encoding. The\n encoded result (potentially with bracketed paste prefix/suffix) is\n written to the output buffer.\n\n If @p buf is too small, this returns GHOSTTY_OUT_OF_SPACE, sets\n the size first, pass NULL for @p buf and 0 for @p buf_len. An empty\n result needs no space, so empty input with @p bracketed false returns\n GHOSTTY_SUCCESS with @p out_written set to 0.\n\n The function modifies @p data even when it returns GHOSTTY_OUT_OF_SPACE.\n Encoding the modified data again gives the same result, so you can retry\n with the same @p data and a larger buffer:\n\n size_t needed = 0;\n GhosttyResult result = ghostty_paste_encode(data, data_len, bracketed,\n                                             NULL, 0, &needed);\n if (result == GHOSTTY_OUT_OF_SPACE) {\n   uint8_t *buf = malloc(needed);\n   size_t written = 0;\n   result = ghostty_paste_encode(data, data_len, bracketed, buf, needed,\n                                 &written);\n   if (result == GHOSTTY_SUCCESS) write(pty_fd, buf, written);\n   free(buf);\n }\n\n This is the encoder ghostty_terminal_paste() uses for a text paste;\n use it directly when there is no terminal to paste into.\n\n             if the result is GHOSTTY_OUT_OF_SPACE\n         is too small, or GHOSTTY_INVALID_VALUE if @p out_written is NULL"]
     pub fn ghostty_paste_encode(
-        data: *mut ::std::os::raw::c_char,
+        data: *mut ::core::ffi::c_char,
         data_len: usize,
         bracketed: bool,
         buf: *mut u8,
@@ -4663,7 +4653,7 @@ unsafe extern "C" {
 }
 pub mod SearchStatus {
     #[doc = " Progress state of a search.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " ghostty_search_tick() can make progress without terminal access."]
     pub const RUNNING: Type = 0;
     #[doc = " Blocked until ghostty_search_feed(). This is also the state right\n after a needle is set, since the search has not yet seen the\n terminal."]
@@ -4675,7 +4665,7 @@ pub mod SearchStatus {
 }
 pub mod SearchScroll {
     #[doc = " Scroll policy applied when a match becomes selected via\n ghostty_search_select_next() or ghostty_search_select_prev().\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Scroll the viewport so the match is visible, only if it is not\n already visible. This is the default."]
     pub const IF_NEEDED: Type = 0;
     #[doc = " Never scroll the viewport."]
@@ -4685,7 +4675,7 @@ pub mod SearchScroll {
 }
 pub mod SearchData {
     #[doc = " Data fields readable with ghostty_search_get(). The output value\n type is documented per field.\n\n All reads reflect the terminal's active screen as of the last feed.\n When the running application switches to the alternate screen, the\n next feed switches counts, matches, and selection to that screen's\n results. Primary screen results, including completed scrollback\n searches, are retained and restored on the way back.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real data type. ghostty_search_get() returns GHOSTTY_INVALID_VALUE\n for it. Its value is 0, so a zeroed or uninitialized variable is never\n mistaken for a real data type."]
     pub const INVALID: Type = 0;
     #[doc = " Current search status: GhosttySearchStatus*."]
@@ -4709,7 +4699,7 @@ pub mod SearchData {
 }
 pub mod SearchOption {
     #[doc = " Options writable with ghostty_search_set(). The value type, and\n what a NULL value means, is documented per option.\n"]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_search_set() returns GHOSTTY_INVALID_VALUE for\n it. Its value is 0, so a zeroed or uninitialized variable is never\n mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Set the needle to search for: const GhosttyString*. The bytes are\n copied, so your memory does not need to outlive the call.\n Matching is byte-exact except ASCII letters, which compare\n case-insensitively.\n\n Changing the needle restarts the search from scratch and drops\n all results. As an exception, setting a needle equal to the current\n one (compared the same way as matching) keeps existing results,\n so find bars can resubmit freely. A NULL or empty value clears\n the needle and returns the search to idle.\n\n Replacing or clearing a needle releases tracked state held\n within the terminal, so you must serialize this with all\n other access to the same terminal. Returns GHOSTTY_INVALID_VALUE\n after the terminal was freed."]
@@ -4757,7 +4747,7 @@ unsafe extern "C" {
     pub fn ghostty_search_set(
         search: Search,
         option: SearchOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -4765,7 +4755,7 @@ unsafe extern "C" {
     pub fn ghostty_search_get(
         search: Search,
         data: SearchData::Type,
-        value: *mut ::std::os::raw::c_void,
+        value: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -4774,13 +4764,13 @@ unsafe extern "C" {
         search: Search,
         count: usize,
         keys: *const SearchData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
 pub mod SnapshotDecoderOption {
     #[doc = " Configurable snapshot decoder options.\n\n Options may only be changed before decoding starts. Calling\n ghostty_snapshot_decoder_set() after ghostty_snapshot_decoder_ready() or\n ghostty_snapshot_decoder_decode() returns GHOSTTY_INVALID_VALUE."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Not a real option. ghostty_snapshot_decoder_set() returns\n GHOSTTY_INVALID_VALUE for it. Its value is 0, so a zeroed or\n uninitialized variable is never mistaken for a real option."]
     pub const INVALID: Type = 0;
     #[doc = " Largest non-ground continuation the decoder will accept.\n\n A value of zero accepts only snapshots whose VT parser is in the ground\n state. The decoder default matches the largest built-in APC protocol\n buffer limit, currently 65 MiB. A NULL value restores the default.\n\n This is primarily an input validation limit. When\n GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION is true, the same value\n also becomes the continuation tracking limit on the returned terminal.\n\n Input type: size_t *"]
@@ -4796,7 +4786,7 @@ pub mod SnapshotDecoderOption {
 }
 pub mod SnapshotDecoderProgressKind {
     #[doc = " What the most recent successful ghostty_snapshot_decoder_next() call\n decoded.\n\n Query it with GHOSTTY_SNAPSHOT_DECODER_DATA_PROGRESS_KIND, then read the\n progress values that apply to that kind."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " One history page, together with the Kitty graphics placements pinned\n to it. GHOSTTY_SNAPSHOT_DECODER_DATA_PROGRESS_ROWS and\n GHOSTTY_SNAPSHOT_DECODER_DATA_PROGRESS_REMAINING describe it."]
     pub const PAGE: Type = 0;
     #[doc = " The pixels of one Kitty graphics image or animation frame. The\n GHOSTTY_SNAPSHOT_DECODER_DATA_PROGRESS_IMAGE_* values describe it."]
@@ -4806,7 +4796,7 @@ pub mod SnapshotDecoderProgressKind {
 }
 pub mod SnapshotDecoderData {
     #[doc = " Queryable snapshot decoder data.\n\n Each variant documents the output pointer type expected by\n ghostty_snapshot_decoder_get()."]
-    pub type Type = ::std::os::raw::c_int;
+    pub type Type = ::core::ffi::c_int;
     #[doc = " Invalid data type. Never results in data extraction."]
     pub const INVALID: Type = 0;
     #[doc = " Current maximum accepted continuation size.\n\n This value is available in every non-failed decoder state.\n\n Output type: size_t *"]
@@ -4896,7 +4886,7 @@ unsafe extern "C" {
     pub fn ghostty_snapshot_decoder_set(
         decoder: SnapshotDecoder,
         option: SnapshotDecoderOption::Type,
-        value: *const ::std::os::raw::c_void,
+        value: *const ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -4922,7 +4912,7 @@ unsafe extern "C" {
     pub fn ghostty_snapshot_decoder_get(
         decoder: SnapshotDecoder,
         data: SnapshotDecoderData::Type,
-        out: *mut ::std::os::raw::c_void,
+        out: *mut ::core::ffi::c_void,
     ) -> Result::Type;
 }
 unsafe extern "C" {
@@ -4931,7 +4921,7 @@ unsafe extern "C" {
         decoder: SnapshotDecoder,
         count: usize,
         keys: *const SnapshotDecoderData::Type,
-        values: *mut *mut ::std::os::raw::c_void,
+        values: *mut *mut ::core::ffi::c_void,
         out_written: *mut usize,
     ) -> Result::Type;
 }
@@ -4946,27 +4936,27 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[doc = " Allocate caller-owned storage for a Wasm ABI value or scratch buffer.\n\n The returned address is aligned to the target's maximum C ABI alignment,\n reported as `abi.max_alignment` by ghostty_type_json(). The memory is\n uninitialized. A zero-length request returns NULL.\n\n The returned pointer must be released with ghostty_wasm_free() using the\n exact same length. Do not mix allocation families: buffers returned by\n libghostty-vt allocating APIs must still be released with ghostty_free(),\n and opaque handles must be released with their type-specific destructor.\n\n This always uses the default allocator. If you need a custom allocation\n strategy, allocate types manually with your own allocator. That's very rare\n in WebAssembly, so these are optimized for simplicity.\n\n Dynamic-language hosts can use ghostty_type_json() to discover pointer and\n size_t widths, maximum alignment, byte order, and the size and alignment of\n public C structs.\n\n An exported function may grow Wasm linear memory when it allocates. Numeric\n pointers and handles remain valid, but JavaScript ArrayBuffer, DataView, and\n typed-array objects created before the growth may no longer cover the live\n memory. Reacquire `exports.memory.buffer` immediately before every host-side\n memory access. A host that caches views should recreate them whenever either\n the buffer identity or its byte length changes.\n\n         failed"]
     #[cfg(target_family = "wasm")]
-    pub fn ghostty_wasm_alloc(len: usize) -> *mut ::std::os::raw::c_void;
+    pub fn ghostty_wasm_alloc(len: usize) -> *mut ::core::ffi::c_void;
 }
 unsafe extern "C" {
     #[doc = " Free storage allocated by ghostty_wasm_alloc().\n"]
     #[cfg(target_family = "wasm")]
-    pub fn ghostty_wasm_free(ptr: *mut ::std::os::raw::c_void, len: usize);
+    pub fn ghostty_wasm_free(ptr: *mut ::core::ffi::c_void, len: usize);
 }
 unsafe extern "C" {
     #[doc = " Allocate an opaque pointer. This can be used for any opaque pointer\n types such as GhosttyKeyEncoder, GhosttyKeyEvent, etc. The allocated slot\n is initialized to NULL and may be reused across constructors.\n"]
     #[cfg(target_family = "wasm")]
-    pub fn ghostty_wasm_alloc_opaque() -> *mut *mut ::std::os::raw::c_void;
+    pub fn ghostty_wasm_alloc_opaque() -> *mut *mut ::core::ffi::c_void;
 }
 unsafe extern "C" {
     #[doc = " Free an opaque pointer allocated by ghostty_wasm_alloc_opaque().\n"]
     #[cfg(target_family = "wasm")]
-    pub fn ghostty_wasm_free_opaque(ptr: *mut *mut ::std::os::raw::c_void);
+    pub fn ghostty_wasm_free_opaque(ptr: *mut *mut ::core::ffi::c_void);
 }
 unsafe extern "C" {
     #[doc = " Take an opaque handle from an out-parameter slot.\n\n Returns the handle currently stored in @p slot and resets the slot to NULL.\n This function does not allocate, free the returned handle, or free the slot.\n Always check the GhosttyResult returned by the function that populated the\n slot before calling this function.\n"]
     #[cfg(target_family = "wasm")]
     pub fn ghostty_wasm_take_opaque(
-        slot: *mut *mut ::std::os::raw::c_void,
-    ) -> *mut ::std::os::raw::c_void;
+        slot: *mut *mut ::core::ffi::c_void,
+    ) -> *mut ::core::ffi::c_void;
 }
