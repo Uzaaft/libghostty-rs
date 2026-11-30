@@ -86,6 +86,8 @@ fn main() {
         .generate_cstr(true)
         .derive_default(true)
         .size_t_is_usize(true)
+        // The crate is `no_std`: emit `::core` paths and `core::ffi` C types.
+        .use_core()
         .layout_tests(true)
         .default_enum_style(EnumVariation::ModuleConsts)
         .parse_callbacks(Box::new(Callbacks));
