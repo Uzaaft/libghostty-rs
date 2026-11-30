@@ -141,279 +141,279 @@ mod layout_0 {
     use crate::bindings::*;
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of String"][::std::mem::size_of::<String>() - 16usize];
-        ["Alignment of String"][::std::mem::align_of::<String>() - 8usize];
-        ["Offset of field: String::ptr"][::std::mem::offset_of!(String, ptr) - 0usize];
-        ["Offset of field: String::len"][::std::mem::offset_of!(String, len) - 8usize];
+        ["Size of String"][::core::mem::size_of::<String>() - 16usize];
+        ["Alignment of String"][::core::mem::align_of::<String>() - 8usize];
+        ["Offset of field: String::ptr"][::core::mem::offset_of!(String, ptr) - 0usize];
+        ["Offset of field: String::len"][::core::mem::offset_of!(String, len) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Buffer"][::std::mem::size_of::<Buffer>() - 24usize];
-        ["Alignment of Buffer"][::std::mem::align_of::<Buffer>() - 8usize];
-        ["Offset of field: Buffer::ptr"][::std::mem::offset_of!(Buffer, ptr) - 0usize];
-        ["Offset of field: Buffer::cap"][::std::mem::offset_of!(Buffer, cap) - 8usize];
-        ["Offset of field: Buffer::len"][::std::mem::offset_of!(Buffer, len) - 16usize];
+        ["Size of Buffer"][::core::mem::size_of::<Buffer>() - 24usize];
+        ["Alignment of Buffer"][::core::mem::align_of::<Buffer>() - 8usize];
+        ["Offset of field: Buffer::ptr"][::core::mem::offset_of!(Buffer, ptr) - 0usize];
+        ["Offset of field: Buffer::cap"][::core::mem::offset_of!(Buffer, cap) - 8usize];
+        ["Offset of field: Buffer::len"][::core::mem::offset_of!(Buffer, len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SurfacePosition"][::std::mem::size_of::<SurfacePosition>() - 16usize];
-        ["Alignment of SurfacePosition"][::std::mem::align_of::<SurfacePosition>() - 8usize];
+        ["Size of SurfacePosition"][::core::mem::size_of::<SurfacePosition>() - 16usize];
+        ["Alignment of SurfacePosition"][::core::mem::align_of::<SurfacePosition>() - 8usize];
         ["Offset of field: SurfacePosition::x"]
-            [::std::mem::offset_of!(SurfacePosition, x) - 0usize];
+            [::core::mem::offset_of!(SurfacePosition, x) - 0usize];
         ["Offset of field: SurfacePosition::y"]
-            [::std::mem::offset_of!(SurfacePosition, y) - 8usize];
+            [::core::mem::offset_of!(SurfacePosition, y) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Codepoints"][::std::mem::size_of::<Codepoints>() - 16usize];
-        ["Alignment of Codepoints"][::std::mem::align_of::<Codepoints>() - 8usize];
-        ["Offset of field: Codepoints::ptr"][::std::mem::offset_of!(Codepoints, ptr) - 0usize];
-        ["Offset of field: Codepoints::len"][::std::mem::offset_of!(Codepoints, len) - 8usize];
+        ["Size of Codepoints"][::core::mem::size_of::<Codepoints>() - 16usize];
+        ["Alignment of Codepoints"][::core::mem::align_of::<Codepoints>() - 8usize];
+        ["Offset of field: Codepoints::ptr"][::core::mem::offset_of!(Codepoints, ptr) - 0usize];
+        ["Offset of field: Codepoints::len"][::core::mem::offset_of!(Codepoints, len) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of CodepointBuffer"][::std::mem::size_of::<CodepointBuffer>() - 24usize];
-        ["Alignment of CodepointBuffer"][::std::mem::align_of::<CodepointBuffer>() - 8usize];
+        ["Size of CodepointBuffer"][::core::mem::size_of::<CodepointBuffer>() - 24usize];
+        ["Alignment of CodepointBuffer"][::core::mem::align_of::<CodepointBuffer>() - 8usize];
         ["Offset of field: CodepointBuffer::ptr"]
-            [::std::mem::offset_of!(CodepointBuffer, ptr) - 0usize];
+            [::core::mem::offset_of!(CodepointBuffer, ptr) - 0usize];
         ["Offset of field: CodepointBuffer::cap"]
-            [::std::mem::offset_of!(CodepointBuffer, cap) - 8usize];
+            [::core::mem::offset_of!(CodepointBuffer, cap) - 8usize];
         ["Offset of field: CodepointBuffer::len"]
-            [::std::mem::offset_of!(CodepointBuffer, len) - 16usize];
+            [::core::mem::offset_of!(CodepointBuffer, len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of AllocatorVtable"][::std::mem::size_of::<AllocatorVtable>() - 64usize];
-        ["Alignment of AllocatorVtable"][::std::mem::align_of::<AllocatorVtable>() - 8usize];
+        ["Size of AllocatorVtable"][::core::mem::size_of::<AllocatorVtable>() - 64usize];
+        ["Alignment of AllocatorVtable"][::core::mem::align_of::<AllocatorVtable>() - 8usize];
         ["Offset of field: AllocatorVtable::alloc"]
-            [::std::mem::offset_of!(AllocatorVtable, alloc) - 0usize];
+            [::core::mem::offset_of!(AllocatorVtable, alloc) - 0usize];
         ["Offset of field: AllocatorVtable::resize"]
-            [::std::mem::offset_of!(AllocatorVtable, resize) - 8usize];
+            [::core::mem::offset_of!(AllocatorVtable, resize) - 8usize];
         ["Offset of field: AllocatorVtable::remap"]
-            [::std::mem::offset_of!(AllocatorVtable, remap) - 16usize];
+            [::core::mem::offset_of!(AllocatorVtable, remap) - 16usize];
         ["Offset of field: AllocatorVtable::free"]
-            [::std::mem::offset_of!(AllocatorVtable, free) - 24usize];
+            [::core::mem::offset_of!(AllocatorVtable, free) - 24usize];
         ["Offset of field: AllocatorVtable::reserved"]
-            [::std::mem::offset_of!(AllocatorVtable, reserved) - 32usize];
+            [::core::mem::offset_of!(AllocatorVtable, reserved) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Allocator"][::std::mem::size_of::<Allocator>() - 16usize];
-        ["Alignment of Allocator"][::std::mem::align_of::<Allocator>() - 8usize];
-        ["Offset of field: Allocator::ctx"][::std::mem::offset_of!(Allocator, ctx) - 0usize];
-        ["Offset of field: Allocator::vtable"][::std::mem::offset_of!(Allocator, vtable) - 8usize];
+        ["Size of Allocator"][::core::mem::size_of::<Allocator>() - 16usize];
+        ["Alignment of Allocator"][::core::mem::align_of::<Allocator>() - 8usize];
+        ["Offset of field: Allocator::ctx"][::core::mem::offset_of!(Allocator, ctx) - 0usize];
+        ["Offset of field: Allocator::vtable"][::core::mem::offset_of!(Allocator, vtable) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ColorRgb"][::std::mem::size_of::<ColorRgb>() - 3usize];
-        ["Alignment of ColorRgb"][::std::mem::align_of::<ColorRgb>() - 1usize];
-        ["Offset of field: ColorRgb::r"][::std::mem::offset_of!(ColorRgb, r) - 0usize];
-        ["Offset of field: ColorRgb::g"][::std::mem::offset_of!(ColorRgb, g) - 1usize];
-        ["Offset of field: ColorRgb::b"][::std::mem::offset_of!(ColorRgb, b) - 2usize];
+        ["Size of ColorRgb"][::core::mem::size_of::<ColorRgb>() - 3usize];
+        ["Alignment of ColorRgb"][::core::mem::align_of::<ColorRgb>() - 1usize];
+        ["Offset of field: ColorRgb::r"][::core::mem::offset_of!(ColorRgb, r) - 0usize];
+        ["Offset of field: ColorRgb::g"][::core::mem::offset_of!(ColorRgb, g) - 1usize];
+        ["Offset of field: ColorRgb::b"][::core::mem::offset_of!(ColorRgb, b) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ColorPaletteMask"][::std::mem::size_of::<ColorPaletteMask>() - 32usize];
-        ["Alignment of ColorPaletteMask"][::std::mem::align_of::<ColorPaletteMask>() - 8usize];
+        ["Size of ColorPaletteMask"][::core::mem::size_of::<ColorPaletteMask>() - 32usize];
+        ["Alignment of ColorPaletteMask"][::core::mem::align_of::<ColorPaletteMask>() - 8usize];
         ["Offset of field: ColorPaletteMask::bits"]
-            [::std::mem::offset_of!(ColorPaletteMask, bits) - 0usize];
+            [::core::mem::offset_of!(ColorPaletteMask, bits) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ColorX11Entry"][::std::mem::size_of::<ColorX11Entry>() - 16usize];
-        ["Alignment of ColorX11Entry"][::std::mem::align_of::<ColorX11Entry>() - 8usize];
+        ["Size of ColorX11Entry"][::core::mem::size_of::<ColorX11Entry>() - 16usize];
+        ["Alignment of ColorX11Entry"][::core::mem::align_of::<ColorX11Entry>() - 8usize];
         ["Offset of field: ColorX11Entry::name"]
-            [::std::mem::offset_of!(ColorX11Entry, name) - 0usize];
+            [::core::mem::offset_of!(ColorX11Entry, name) - 0usize];
         ["Offset of field: ColorX11Entry::color"]
-            [::std::mem::offset_of!(ColorX11Entry, color) - 8usize];
+            [::core::mem::offset_of!(ColorX11Entry, color) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of DeviceAttributesPrimary"]
-            [::std::mem::size_of::<DeviceAttributesPrimary>() - 144usize];
+            [::core::mem::size_of::<DeviceAttributesPrimary>() - 144usize];
         ["Alignment of DeviceAttributesPrimary"]
-            [::std::mem::align_of::<DeviceAttributesPrimary>() - 8usize];
+            [::core::mem::align_of::<DeviceAttributesPrimary>() - 8usize];
         ["Offset of field: DeviceAttributesPrimary::conformance_level"]
-            [::std::mem::offset_of!(DeviceAttributesPrimary, conformance_level) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributesPrimary, conformance_level) - 0usize];
         ["Offset of field: DeviceAttributesPrimary::features"]
-            [::std::mem::offset_of!(DeviceAttributesPrimary, features) - 2usize];
+            [::core::mem::offset_of!(DeviceAttributesPrimary, features) - 2usize];
         ["Offset of field: DeviceAttributesPrimary::num_features"]
-            [::std::mem::offset_of!(DeviceAttributesPrimary, num_features) - 136usize];
+            [::core::mem::offset_of!(DeviceAttributesPrimary, num_features) - 136usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of DeviceAttributesSecondary"]
-            [::std::mem::size_of::<DeviceAttributesSecondary>() - 6usize];
+            [::core::mem::size_of::<DeviceAttributesSecondary>() - 6usize];
         ["Alignment of DeviceAttributesSecondary"]
-            [::std::mem::align_of::<DeviceAttributesSecondary>() - 2usize];
+            [::core::mem::align_of::<DeviceAttributesSecondary>() - 2usize];
         ["Offset of field: DeviceAttributesSecondary::device_type"]
-            [::std::mem::offset_of!(DeviceAttributesSecondary, device_type) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributesSecondary, device_type) - 0usize];
         ["Offset of field: DeviceAttributesSecondary::firmware_version"]
-            [::std::mem::offset_of!(DeviceAttributesSecondary, firmware_version) - 2usize];
+            [::core::mem::offset_of!(DeviceAttributesSecondary, firmware_version) - 2usize];
         ["Offset of field: DeviceAttributesSecondary::rom_cartridge"]
-            [::std::mem::offset_of!(DeviceAttributesSecondary, rom_cartridge) - 4usize];
+            [::core::mem::offset_of!(DeviceAttributesSecondary, rom_cartridge) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of DeviceAttributesTertiary"]
-            [::std::mem::size_of::<DeviceAttributesTertiary>() - 4usize];
+            [::core::mem::size_of::<DeviceAttributesTertiary>() - 4usize];
         ["Alignment of DeviceAttributesTertiary"]
-            [::std::mem::align_of::<DeviceAttributesTertiary>() - 4usize];
+            [::core::mem::align_of::<DeviceAttributesTertiary>() - 4usize];
         ["Offset of field: DeviceAttributesTertiary::unit_id"]
-            [::std::mem::offset_of!(DeviceAttributesTertiary, unit_id) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributesTertiary, unit_id) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of DeviceAttributes"][::std::mem::size_of::<DeviceAttributes>() - 160usize];
-        ["Alignment of DeviceAttributes"][::std::mem::align_of::<DeviceAttributes>() - 8usize];
+        ["Size of DeviceAttributes"][::core::mem::size_of::<DeviceAttributes>() - 160usize];
+        ["Alignment of DeviceAttributes"][::core::mem::align_of::<DeviceAttributes>() - 8usize];
         ["Offset of field: DeviceAttributes::primary"]
-            [::std::mem::offset_of!(DeviceAttributes, primary) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributes, primary) - 0usize];
         ["Offset of field: DeviceAttributes::secondary"]
-            [::std::mem::offset_of!(DeviceAttributes, secondary) - 144usize];
+            [::core::mem::offset_of!(DeviceAttributes, secondary) - 144usize];
         ["Offset of field: DeviceAttributes::tertiary"]
-            [::std::mem::offset_of!(DeviceAttributes, tertiary) - 152usize];
+            [::core::mem::offset_of!(DeviceAttributes, tertiary) - 152usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Reader"][::std::mem::size_of::<Reader>() - 16usize];
-        ["Alignment of Reader"][::std::mem::align_of::<Reader>() - 8usize];
-        ["Offset of field: Reader::read"][::std::mem::offset_of!(Reader, read) - 0usize];
-        ["Offset of field: Reader::userdata"][::std::mem::offset_of!(Reader, userdata) - 8usize];
+        ["Size of Reader"][::core::mem::size_of::<Reader>() - 16usize];
+        ["Alignment of Reader"][::core::mem::align_of::<Reader>() - 8usize];
+        ["Offset of field: Reader::read"][::core::mem::offset_of!(Reader, read) - 0usize];
+        ["Offset of field: Reader::userdata"][::core::mem::offset_of!(Reader, userdata) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Writer"][::std::mem::size_of::<Writer>() - 16usize];
-        ["Alignment of Writer"][::std::mem::align_of::<Writer>() - 8usize];
-        ["Offset of field: Writer::write"][::std::mem::offset_of!(Writer, write) - 0usize];
-        ["Offset of field: Writer::userdata"][::std::mem::offset_of!(Writer, userdata) - 8usize];
+        ["Size of Writer"][::core::mem::size_of::<Writer>() - 16usize];
+        ["Alignment of Writer"][::core::mem::align_of::<Writer>() - 8usize];
+        ["Offset of field: Writer::write"][::core::mem::offset_of!(Writer, write) - 0usize];
+        ["Offset of field: Writer::userdata"][::core::mem::offset_of!(Writer, userdata) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of MimeReader"][::std::mem::size_of::<MimeReader>() - 16usize];
-        ["Alignment of MimeReader"][::std::mem::align_of::<MimeReader>() - 8usize];
-        ["Offset of field: MimeReader::read"][::std::mem::offset_of!(MimeReader, read) - 0usize];
+        ["Size of MimeReader"][::core::mem::size_of::<MimeReader>() - 16usize];
+        ["Alignment of MimeReader"][::core::mem::align_of::<MimeReader>() - 8usize];
+        ["Offset of field: MimeReader::read"][::core::mem::offset_of!(MimeReader, read) - 0usize];
         ["Offset of field: MimeReader::userdata"]
-            [::std::mem::offset_of!(MimeReader, userdata) - 8usize];
+            [::core::mem::offset_of!(MimeReader, userdata) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of CellsView"][::std::mem::size_of::<CellsView>() - 16usize];
-        ["Alignment of CellsView"][::std::mem::align_of::<CellsView>() - 8usize];
-        ["Offset of field: CellsView::ptr"][::std::mem::offset_of!(CellsView, ptr) - 0usize];
-        ["Offset of field: CellsView::len"][::std::mem::offset_of!(CellsView, len) - 8usize];
+        ["Size of CellsView"][::core::mem::size_of::<CellsView>() - 16usize];
+        ["Alignment of CellsView"][::core::mem::align_of::<CellsView>() - 8usize];
+        ["Offset of field: CellsView::ptr"][::core::mem::offset_of!(CellsView, ptr) - 0usize];
+        ["Offset of field: CellsView::len"][::core::mem::offset_of!(CellsView, len) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of StyleColorValue"][::std::mem::size_of::<StyleColorValue>() - 3usize];
-        ["Alignment of StyleColorValue"][::std::mem::align_of::<StyleColorValue>() - 1usize];
+        ["Size of StyleColorValue"][::core::mem::size_of::<StyleColorValue>() - 3usize];
+        ["Alignment of StyleColorValue"][::core::mem::align_of::<StyleColorValue>() - 1usize];
         ["Offset of field: StyleColorValue::palette"]
-            [::std::mem::offset_of!(StyleColorValue, palette) - 0usize];
+            [::core::mem::offset_of!(StyleColorValue, palette) - 0usize];
         ["Offset of field: StyleColorValue::rgb"]
-            [::std::mem::offset_of!(StyleColorValue, rgb) - 0usize];
+            [::core::mem::offset_of!(StyleColorValue, rgb) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of StyleColor"][::std::mem::size_of::<StyleColor>() - 4usize];
-        ["Alignment of StyleColor"][::std::mem::align_of::<StyleColor>() - 1usize];
-        ["Offset of field: StyleColor::tag"][::std::mem::offset_of!(StyleColor, tag) - 0usize];
-        ["Offset of field: StyleColor::value"][::std::mem::offset_of!(StyleColor, value) - 1usize];
+        ["Size of StyleColor"][::core::mem::size_of::<StyleColor>() - 4usize];
+        ["Alignment of StyleColor"][::core::mem::align_of::<StyleColor>() - 1usize];
+        ["Offset of field: StyleColor::tag"][::core::mem::offset_of!(StyleColor, tag) - 0usize];
+        ["Offset of field: StyleColor::value"][::core::mem::offset_of!(StyleColor, value) - 1usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Style"][::std::mem::size_of::<Style>() - 16usize];
-        ["Alignment of Style"][::std::mem::align_of::<Style>() - 2usize];
-        ["Offset of field: Style::fg_color"][::std::mem::offset_of!(Style, fg_color) - 0usize];
-        ["Offset of field: Style::bg_color"][::std::mem::offset_of!(Style, bg_color) - 4usize];
+        ["Size of Style"][::core::mem::size_of::<Style>() - 16usize];
+        ["Alignment of Style"][::core::mem::align_of::<Style>() - 2usize];
+        ["Offset of field: Style::fg_color"][::core::mem::offset_of!(Style, fg_color) - 0usize];
+        ["Offset of field: Style::bg_color"][::core::mem::offset_of!(Style, bg_color) - 4usize];
         ["Offset of field: Style::underline_color"]
-            [::std::mem::offset_of!(Style, underline_color) - 8usize];
-        ["Offset of field: Style::flags"][::std::mem::offset_of!(Style, flags) - 12usize];
-        ["Offset of field: Style::reserved"][::std::mem::offset_of!(Style, reserved) - 14usize];
+            [::core::mem::offset_of!(Style, underline_color) - 8usize];
+        ["Offset of field: Style::flags"][::core::mem::offset_of!(Style, flags) - 12usize];
+        ["Offset of field: Style::reserved"][::core::mem::offset_of!(Style, reserved) - 14usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of GridRef"][::std::mem::size_of::<GridRef>() - 16usize];
-        ["Alignment of GridRef"][::std::mem::align_of::<GridRef>() - 8usize];
-        ["Offset of field: GridRef::node"][::std::mem::offset_of!(GridRef, node) - 0usize];
-        ["Offset of field: GridRef::x"][::std::mem::offset_of!(GridRef, x) - 8usize];
-        ["Offset of field: GridRef::y"][::std::mem::offset_of!(GridRef, y) - 10usize];
+        ["Size of GridRef"][::core::mem::size_of::<GridRef>() - 16usize];
+        ["Alignment of GridRef"][::core::mem::align_of::<GridRef>() - 8usize];
+        ["Offset of field: GridRef::node"][::core::mem::offset_of!(GridRef, node) - 0usize];
+        ["Offset of field: GridRef::x"][::core::mem::offset_of!(GridRef, x) - 8usize];
+        ["Offset of field: GridRef::y"][::core::mem::offset_of!(GridRef, y) - 10usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of PointCoordinate"][::std::mem::size_of::<PointCoordinate>() - 8usize];
-        ["Alignment of PointCoordinate"][::std::mem::align_of::<PointCoordinate>() - 4usize];
+        ["Size of PointCoordinate"][::core::mem::size_of::<PointCoordinate>() - 8usize];
+        ["Alignment of PointCoordinate"][::core::mem::align_of::<PointCoordinate>() - 4usize];
         ["Offset of field: PointCoordinate::x"]
-            [::std::mem::offset_of!(PointCoordinate, x) - 0usize];
+            [::core::mem::offset_of!(PointCoordinate, x) - 0usize];
         ["Offset of field: PointCoordinate::y"]
-            [::std::mem::offset_of!(PointCoordinate, y) - 4usize];
+            [::core::mem::offset_of!(PointCoordinate, y) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of PointValue"][::std::mem::size_of::<PointValue>() - 16usize];
-        ["Alignment of PointValue"][::std::mem::align_of::<PointValue>() - 8usize];
+        ["Size of PointValue"][::core::mem::size_of::<PointValue>() - 16usize];
+        ["Alignment of PointValue"][::core::mem::align_of::<PointValue>() - 8usize];
         ["Offset of field: PointValue::coordinate"]
-            [::std::mem::offset_of!(PointValue, coordinate) - 0usize];
+            [::core::mem::offset_of!(PointValue, coordinate) - 0usize];
         ["Offset of field: PointValue::_padding"]
-            [::std::mem::offset_of!(PointValue, _padding) - 0usize];
+            [::core::mem::offset_of!(PointValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Point"][::std::mem::size_of::<Point>() - 24usize];
-        ["Alignment of Point"][::std::mem::align_of::<Point>() - 8usize];
-        ["Offset of field: Point::tag"][::std::mem::offset_of!(Point, tag) - 0usize];
-        ["Offset of field: Point::value"][::std::mem::offset_of!(Point, value) - 8usize];
+        ["Size of Point"][::core::mem::size_of::<Point>() - 24usize];
+        ["Alignment of Point"][::core::mem::align_of::<Point>() - 8usize];
+        ["Offset of field: Point::tag"][::core::mem::offset_of!(Point, tag) - 0usize];
+        ["Offset of field: Point::value"][::core::mem::offset_of!(Point, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Selection"][::std::mem::size_of::<Selection>() - 40usize];
-        ["Alignment of Selection"][::std::mem::align_of::<Selection>() - 8usize];
-        ["Offset of field: Selection::start"][::std::mem::offset_of!(Selection, start) - 0usize];
-        ["Offset of field: Selection::end"][::std::mem::offset_of!(Selection, end) - 16usize];
+        ["Size of Selection"][::core::mem::size_of::<Selection>() - 40usize];
+        ["Alignment of Selection"][::core::mem::align_of::<Selection>() - 8usize];
+        ["Offset of field: Selection::start"][::core::mem::offset_of!(Selection, start) - 0usize];
+        ["Offset of field: Selection::end"][::core::mem::offset_of!(Selection, end) - 16usize];
         ["Offset of field: Selection::rectangle"]
-            [::std::mem::offset_of!(Selection, rectangle) - 32usize];
+            [::core::mem::offset_of!(Selection, rectangle) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SelectionBuffer"][::std::mem::size_of::<SelectionBuffer>() - 24usize];
-        ["Alignment of SelectionBuffer"][::std::mem::align_of::<SelectionBuffer>() - 8usize];
+        ["Size of SelectionBuffer"][::core::mem::size_of::<SelectionBuffer>() - 24usize];
+        ["Alignment of SelectionBuffer"][::core::mem::align_of::<SelectionBuffer>() - 8usize];
         ["Offset of field: SelectionBuffer::ptr"]
-            [::std::mem::offset_of!(SelectionBuffer, ptr) - 0usize];
+            [::core::mem::offset_of!(SelectionBuffer, ptr) - 0usize];
         ["Offset of field: SelectionBuffer::cap"]
-            [::std::mem::offset_of!(SelectionBuffer, cap) - 8usize];
+            [::core::mem::offset_of!(SelectionBuffer, cap) - 8usize];
         ["Offset of field: SelectionBuffer::len"]
-            [::std::mem::offset_of!(SelectionBuffer, len) - 16usize];
+            [::core::mem::offset_of!(SelectionBuffer, len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSelectWordOptions"]
-            [::std::mem::size_of::<TerminalSelectWordOptions>() - 40usize];
+            [::core::mem::size_of::<TerminalSelectWordOptions>() - 40usize];
         ["Alignment of TerminalSelectWordOptions"]
-            [::std::mem::align_of::<TerminalSelectWordOptions>() - 8usize];
+            [::core::mem::align_of::<TerminalSelectWordOptions>() - 8usize];
         ["Offset of field: TerminalSelectWordOptions::size"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, size) - 0usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, size) - 0usize];
         ["Offset of field: TerminalSelectWordOptions::ref_"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, ref_) - 8usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, ref_) - 8usize];
         ["Offset of field: TerminalSelectWordOptions::boundary_codepoints"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints) - 24usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints) - 24usize];
         ["Offset of field: TerminalSelectWordOptions::boundary_codepoints_len"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints_len) - 32usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints_len) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSelectWordBetweenOptions"]
-            [::std::mem::size_of::<TerminalSelectWordBetweenOptions>() - 56usize];
+            [::core::mem::size_of::<TerminalSelectWordBetweenOptions>() - 56usize];
         ["Alignment of TerminalSelectWordBetweenOptions"]
-            [::std::mem::align_of::<TerminalSelectWordBetweenOptions>() - 8usize];
+            [::core::mem::align_of::<TerminalSelectWordBetweenOptions>() - 8usize];
         ["Offset of field: TerminalSelectWordBetweenOptions::size"]
-            [::std::mem::offset_of!(TerminalSelectWordBetweenOptions, size) - 0usize];
+            [::core::mem::offset_of!(TerminalSelectWordBetweenOptions, size) - 0usize];
         ["Offset of field: TerminalSelectWordBetweenOptions::start"]
-            [::std::mem::offset_of!(TerminalSelectWordBetweenOptions, start) - 8usize];
+            [::core::mem::offset_of!(TerminalSelectWordBetweenOptions, start) - 8usize];
         ["Offset of field: TerminalSelectWordBetweenOptions::end"]
-            [::std::mem::offset_of!(TerminalSelectWordBetweenOptions, end) - 24usize];
-        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints"][::std::mem::offset_of!(
+            [::core::mem::offset_of!(TerminalSelectWordBetweenOptions, end) - 24usize];
+        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints"][::core::mem::offset_of!(
             TerminalSelectWordBetweenOptions,
             boundary_codepoints
         ) - 40usize];
-        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints_len"][::std::mem::offset_of!(
+        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints_len"][::core::mem::offset_of!(
             TerminalSelectWordBetweenOptions,
             boundary_codepoints_len
         ) - 48usize];
@@ -421,590 +421,593 @@ mod layout_0 {
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSelectLineOptions"]
-            [::std::mem::size_of::<TerminalSelectLineOptions>() - 48usize];
+            [::core::mem::size_of::<TerminalSelectLineOptions>() - 48usize];
         ["Alignment of TerminalSelectLineOptions"]
-            [::std::mem::align_of::<TerminalSelectLineOptions>() - 8usize];
+            [::core::mem::align_of::<TerminalSelectLineOptions>() - 8usize];
         ["Offset of field: TerminalSelectLineOptions::size"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, size) - 0usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, size) - 0usize];
         ["Offset of field: TerminalSelectLineOptions::ref_"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, ref_) - 8usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, ref_) - 8usize];
         ["Offset of field: TerminalSelectLineOptions::whitespace"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, whitespace) - 24usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, whitespace) - 24usize];
         ["Offset of field: TerminalSelectLineOptions::whitespace_len"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, whitespace_len) - 32usize];
-        ["Offset of field: TerminalSelectLineOptions::semantic_prompt_boundary"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, semantic_prompt_boundary) - 40usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, whitespace_len) - 32usize];
+        ["Offset of field: TerminalSelectLineOptions::semantic_prompt_boundary"][::core::mem::offset_of!(
+            TerminalSelectLineOptions,
+            semantic_prompt_boundary
+        ) - 40usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of SelectionGestureBehaviors"]
-            [::std::mem::size_of::<SelectionGestureBehaviors>() - 12usize];
+            [::core::mem::size_of::<SelectionGestureBehaviors>() - 12usize];
         ["Alignment of SelectionGestureBehaviors"]
-            [::std::mem::align_of::<SelectionGestureBehaviors>() - 4usize];
+            [::core::mem::align_of::<SelectionGestureBehaviors>() - 4usize];
         ["Offset of field: SelectionGestureBehaviors::single_click"]
-            [::std::mem::offset_of!(SelectionGestureBehaviors, single_click) - 0usize];
+            [::core::mem::offset_of!(SelectionGestureBehaviors, single_click) - 0usize];
         ["Offset of field: SelectionGestureBehaviors::double_click"]
-            [::std::mem::offset_of!(SelectionGestureBehaviors, double_click) - 4usize];
+            [::core::mem::offset_of!(SelectionGestureBehaviors, double_click) - 4usize];
         ["Offset of field: SelectionGestureBehaviors::triple_click"]
-            [::std::mem::offset_of!(SelectionGestureBehaviors, triple_click) - 8usize];
+            [::core::mem::offset_of!(SelectionGestureBehaviors, triple_click) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of SelectionGestureGeometry"]
-            [::std::mem::size_of::<SelectionGestureGeometry>() - 16usize];
+            [::core::mem::size_of::<SelectionGestureGeometry>() - 16usize];
         ["Alignment of SelectionGestureGeometry"]
-            [::std::mem::align_of::<SelectionGestureGeometry>() - 4usize];
+            [::core::mem::align_of::<SelectionGestureGeometry>() - 4usize];
         ["Offset of field: SelectionGestureGeometry::columns"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, columns) - 0usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, columns) - 0usize];
         ["Offset of field: SelectionGestureGeometry::cell_width"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, cell_width) - 4usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, cell_width) - 4usize];
         ["Offset of field: SelectionGestureGeometry::padding_left"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, padding_left) - 8usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, padding_left) - 8usize];
         ["Offset of field: SelectionGestureGeometry::screen_height"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, screen_height) - 12usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, screen_height) - 12usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SizeReportSize"][::std::mem::size_of::<SizeReportSize>() - 12usize];
-        ["Alignment of SizeReportSize"][::std::mem::align_of::<SizeReportSize>() - 4usize];
+        ["Size of SizeReportSize"][::core::mem::size_of::<SizeReportSize>() - 12usize];
+        ["Alignment of SizeReportSize"][::core::mem::align_of::<SizeReportSize>() - 4usize];
         ["Offset of field: SizeReportSize::rows"]
-            [::std::mem::offset_of!(SizeReportSize, rows) - 0usize];
+            [::core::mem::offset_of!(SizeReportSize, rows) - 0usize];
         ["Offset of field: SizeReportSize::columns"]
-            [::std::mem::offset_of!(SizeReportSize, columns) - 2usize];
+            [::core::mem::offset_of!(SizeReportSize, columns) - 2usize];
         ["Offset of field: SizeReportSize::cell_width"]
-            [::std::mem::offset_of!(SizeReportSize, cell_width) - 4usize];
+            [::core::mem::offset_of!(SizeReportSize, cell_width) - 4usize];
         ["Offset of field: SizeReportSize::cell_height"]
-            [::std::mem::offset_of!(SizeReportSize, cell_height) - 8usize];
+            [::core::mem::offset_of!(SizeReportSize, cell_height) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of KittyGraphicsPlacementRenderInfo"]
-            [::std::mem::size_of::<KittyGraphicsPlacementRenderInfo>() - 56usize];
+            [::core::mem::size_of::<KittyGraphicsPlacementRenderInfo>() - 56usize];
         ["Alignment of KittyGraphicsPlacementRenderInfo"]
-            [::std::mem::align_of::<KittyGraphicsPlacementRenderInfo>() - 8usize];
+            [::core::mem::align_of::<KittyGraphicsPlacementRenderInfo>() - 8usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::size"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, size) - 0usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, size) - 0usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::pixel_width"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_width) - 8usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_width) - 8usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::pixel_height"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_height) - 12usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_height) - 12usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::grid_cols"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_cols) - 16usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_cols) - 16usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::grid_rows"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_rows) - 20usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_rows) - 20usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::viewport_col"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_col) - 24usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_col) - 24usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::viewport_row"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_row) - 28usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_row) - 28usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::viewport_visible"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_visible) - 32usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_visible) - 32usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_x"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_x) - 36usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_x) - 36usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_y"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_y) - 40usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_y) - 40usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_width"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_width) - 44usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_width) - 44usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_height"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_height) - 48usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_height) - 48usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalScrollViewportValue"]
-            [::std::mem::size_of::<TerminalScrollViewportValue>() - 16usize];
+            [::core::mem::size_of::<TerminalScrollViewportValue>() - 16usize];
         ["Alignment of TerminalScrollViewportValue"]
-            [::std::mem::align_of::<TerminalScrollViewportValue>() - 8usize];
+            [::core::mem::align_of::<TerminalScrollViewportValue>() - 8usize];
         ["Offset of field: TerminalScrollViewportValue::delta"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, delta) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, delta) - 0usize];
         ["Offset of field: TerminalScrollViewportValue::row"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, row) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, row) - 0usize];
         ["Offset of field: TerminalScrollViewportValue::delta_prompt"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, delta_prompt) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, delta_prompt) - 0usize];
         ["Offset of field: TerminalScrollViewportValue::_padding"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, _padding) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalScrollViewport"]
-            [::std::mem::size_of::<TerminalScrollViewport>() - 24usize];
+            [::core::mem::size_of::<TerminalScrollViewport>() - 24usize];
         ["Alignment of TerminalScrollViewport"]
-            [::std::mem::align_of::<TerminalScrollViewport>() - 8usize];
+            [::core::mem::align_of::<TerminalScrollViewport>() - 8usize];
         ["Offset of field: TerminalScrollViewport::tag"]
-            [::std::mem::offset_of!(TerminalScrollViewport, tag) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewport, tag) - 0usize];
         ["Offset of field: TerminalScrollViewport::value"]
-            [::std::mem::offset_of!(TerminalScrollViewport, value) - 8usize];
+            [::core::mem::offset_of!(TerminalScrollViewport, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalWriteStop"][::std::mem::size_of::<TerminalWriteStop>() - 40usize];
-        ["Alignment of TerminalWriteStop"][::std::mem::align_of::<TerminalWriteStop>() - 8usize];
+        ["Size of TerminalWriteStop"][::core::mem::size_of::<TerminalWriteStop>() - 40usize];
+        ["Alignment of TerminalWriteStop"][::core::mem::align_of::<TerminalWriteStop>() - 8usize];
         ["Offset of field: TerminalWriteStop::size"]
-            [::std::mem::offset_of!(TerminalWriteStop, size) - 0usize];
+            [::core::mem::offset_of!(TerminalWriteStop, size) - 0usize];
         ["Offset of field: TerminalWriteStop::consumed"]
-            [::std::mem::offset_of!(TerminalWriteStop, consumed) - 8usize];
+            [::core::mem::offset_of!(TerminalWriteStop, consumed) - 8usize];
         ["Offset of field: TerminalWriteStop::reached"]
-            [::std::mem::offset_of!(TerminalWriteStop, reached) - 16usize];
+            [::core::mem::offset_of!(TerminalWriteStop, reached) - 16usize];
         ["Offset of field: TerminalWriteStop::kind"]
-            [::std::mem::offset_of!(TerminalWriteStop, kind) - 20usize];
+            [::core::mem::offset_of!(TerminalWriteStop, kind) - 20usize];
         ["Offset of field: TerminalWriteStop::introducer"]
-            [::std::mem::offset_of!(TerminalWriteStop, introducer) - 24usize];
+            [::core::mem::offset_of!(TerminalWriteStop, introducer) - 24usize];
         ["Offset of field: TerminalWriteStop::end"]
-            [::std::mem::offset_of!(TerminalWriteStop, end) - 28usize];
+            [::core::mem::offset_of!(TerminalWriteStop, end) - 28usize];
         ["Offset of field: TerminalWriteStop::byte"]
-            [::std::mem::offset_of!(TerminalWriteStop, byte) - 32usize];
+            [::core::mem::offset_of!(TerminalWriteStop, byte) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalScrollbar"][::std::mem::size_of::<TerminalScrollbar>() - 24usize];
-        ["Alignment of TerminalScrollbar"][::std::mem::align_of::<TerminalScrollbar>() - 8usize];
+        ["Size of TerminalScrollbar"][::core::mem::size_of::<TerminalScrollbar>() - 24usize];
+        ["Alignment of TerminalScrollbar"][::core::mem::align_of::<TerminalScrollbar>() - 8usize];
         ["Offset of field: TerminalScrollbar::total"]
-            [::std::mem::offset_of!(TerminalScrollbar, total) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollbar, total) - 0usize];
         ["Offset of field: TerminalScrollbar::offset"]
-            [::std::mem::offset_of!(TerminalScrollbar, offset) - 8usize];
+            [::core::mem::offset_of!(TerminalScrollbar, offset) - 8usize];
         ["Offset of field: TerminalScrollbar::len"]
-            [::std::mem::offset_of!(TerminalScrollbar, len) - 16usize];
+            [::core::mem::offset_of!(TerminalScrollbar, len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalMemoryUsage"][::std::mem::size_of::<TerminalMemoryUsage>() - 112usize];
+        ["Size of TerminalMemoryUsage"][::core::mem::size_of::<TerminalMemoryUsage>() - 112usize];
         ["Alignment of TerminalMemoryUsage"]
-            [::std::mem::align_of::<TerminalMemoryUsage>() - 8usize];
+            [::core::mem::align_of::<TerminalMemoryUsage>() - 8usize];
         ["Offset of field: TerminalMemoryUsage::size"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, size) - 0usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, size) - 0usize];
         ["Offset of field: TerminalMemoryUsage::compression_supported"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, compression_supported) - 8usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, compression_supported) - 8usize];
         ["Offset of field: TerminalMemoryUsage::primary_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_pages) - 16usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_pages) - 16usize];
         ["Offset of field: TerminalMemoryUsage::primary_virtual_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_virtual_bytes) - 24usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_virtual_bytes) - 24usize];
         ["Offset of field: TerminalMemoryUsage::primary_resident_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_resident_bytes) - 32usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_resident_bytes) - 32usize];
         ["Offset of field: TerminalMemoryUsage::primary_compressed_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_compressed_pages) - 40usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_compressed_pages) - 40usize];
         ["Offset of field: TerminalMemoryUsage::primary_compressed_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_compressed_bytes) - 48usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_compressed_bytes) - 48usize];
         ["Offset of field: TerminalMemoryUsage::primary_image_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_image_bytes) - 56usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_image_bytes) - 56usize];
         ["Offset of field: TerminalMemoryUsage::alternate_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_pages) - 64usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_pages) - 64usize];
         ["Offset of field: TerminalMemoryUsage::alternate_virtual_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_virtual_bytes) - 72usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_virtual_bytes) - 72usize];
         ["Offset of field: TerminalMemoryUsage::alternate_resident_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_resident_bytes) - 80usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_resident_bytes) - 80usize];
         ["Offset of field: TerminalMemoryUsage::alternate_compressed_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_pages) - 88usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_pages) - 88usize];
         ["Offset of field: TerminalMemoryUsage::alternate_compressed_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_bytes) - 96usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_bytes) - 96usize];
         ["Offset of field: TerminalMemoryUsage::alternate_image_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_image_bytes) - 104usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_image_bytes) - 104usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownStringSequence"]
-            [::std::mem::size_of::<TerminalUnknownStringSequence>() - 24usize];
+            [::core::mem::size_of::<TerminalUnknownStringSequence>() - 24usize];
         ["Alignment of TerminalUnknownStringSequence"]
-            [::std::mem::align_of::<TerminalUnknownStringSequence>() - 8usize];
+            [::core::mem::align_of::<TerminalUnknownStringSequence>() - 8usize];
         ["Offset of field: TerminalUnknownStringSequence::truncated"]
-            [::std::mem::offset_of!(TerminalUnknownStringSequence, truncated) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownStringSequence, truncated) - 0usize];
         ["Offset of field: TerminalUnknownStringSequence::content"]
-            [::std::mem::offset_of!(TerminalUnknownStringSequence, content) - 8usize];
+            [::core::mem::offset_of!(TerminalUnknownStringSequence, content) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownOscSequence"]
-            [::std::mem::size_of::<TerminalUnknownOscSequence>() - 32usize];
+            [::core::mem::size_of::<TerminalUnknownOscSequence>() - 32usize];
         ["Alignment of TerminalUnknownOscSequence"]
-            [::std::mem::align_of::<TerminalUnknownOscSequence>() - 8usize];
+            [::core::mem::align_of::<TerminalUnknownOscSequence>() - 8usize];
         ["Offset of field: TerminalUnknownOscSequence::truncated"]
-            [::std::mem::offset_of!(TerminalUnknownOscSequence, truncated) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownOscSequence, truncated) - 0usize];
         ["Offset of field: TerminalUnknownOscSequence::content"]
-            [::std::mem::offset_of!(TerminalUnknownOscSequence, content) - 8usize];
+            [::core::mem::offset_of!(TerminalUnknownOscSequence, content) - 8usize];
         ["Offset of field: TerminalUnknownOscSequence::terminator"]
-            [::std::mem::offset_of!(TerminalUnknownOscSequence, terminator) - 24usize];
+            [::core::mem::offset_of!(TerminalUnknownOscSequence, terminator) - 24usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownSequenceValue"]
-            [::std::mem::size_of::<TerminalUnknownSequenceValue>() - 128usize];
+            [::core::mem::size_of::<TerminalUnknownSequenceValue>() - 128usize];
         ["Alignment of TerminalUnknownSequenceValue"]
-            [::std::mem::align_of::<TerminalUnknownSequenceValue>() - 8usize];
+            [::core::mem::align_of::<TerminalUnknownSequenceValue>() - 8usize];
         ["Offset of field: TerminalUnknownSequenceValue::apc"]
-            [::std::mem::offset_of!(TerminalUnknownSequenceValue, apc) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequenceValue, apc) - 0usize];
         ["Offset of field: TerminalUnknownSequenceValue::osc"]
-            [::std::mem::offset_of!(TerminalUnknownSequenceValue, osc) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequenceValue, osc) - 0usize];
         ["Offset of field: TerminalUnknownSequenceValue::_padding"]
-            [::std::mem::offset_of!(TerminalUnknownSequenceValue, _padding) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequenceValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownSequence"]
-            [::std::mem::size_of::<TerminalUnknownSequence>() - 136usize];
+            [::core::mem::size_of::<TerminalUnknownSequence>() - 136usize];
         ["Alignment of TerminalUnknownSequence"]
-            [::std::mem::align_of::<TerminalUnknownSequence>() - 8usize];
+            [::core::mem::align_of::<TerminalUnknownSequence>() - 8usize];
         ["Offset of field: TerminalUnknownSequence::tag"]
-            [::std::mem::offset_of!(TerminalUnknownSequence, tag) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequence, tag) - 0usize];
         ["Offset of field: TerminalUnknownSequence::value"]
-            [::std::mem::offset_of!(TerminalUnknownSequence, value) - 8usize];
+            [::core::mem::offset_of!(TerminalUnknownSequence, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardContent"][::std::mem::size_of::<ClipboardContent>() - 32usize];
-        ["Alignment of ClipboardContent"][::std::mem::align_of::<ClipboardContent>() - 8usize];
+        ["Size of ClipboardContent"][::core::mem::size_of::<ClipboardContent>() - 32usize];
+        ["Alignment of ClipboardContent"][::core::mem::align_of::<ClipboardContent>() - 8usize];
         ["Offset of field: ClipboardContent::mime"]
-            [::std::mem::offset_of!(ClipboardContent, mime) - 0usize];
+            [::core::mem::offset_of!(ClipboardContent, mime) - 0usize];
         ["Offset of field: ClipboardContent::data"]
-            [::std::mem::offset_of!(ClipboardContent, data) - 16usize];
+            [::core::mem::offset_of!(ClipboardContent, data) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardWriteReply"][::std::mem::size_of::<ClipboardWriteReply>() - 16usize];
+        ["Size of ClipboardWriteReply"][::core::mem::size_of::<ClipboardWriteReply>() - 16usize];
         ["Alignment of ClipboardWriteReply"]
-            [::std::mem::align_of::<ClipboardWriteReply>() - 8usize];
+            [::core::mem::align_of::<ClipboardWriteReply>() - 8usize];
         ["Offset of field: ClipboardWriteReply::size"]
-            [::std::mem::offset_of!(ClipboardWriteReply, size) - 0usize];
+            [::core::mem::offset_of!(ClipboardWriteReply, size) - 0usize];
         ["Offset of field: ClipboardWriteReply::result"]
-            [::std::mem::offset_of!(ClipboardWriteReply, result) - 8usize];
+            [::core::mem::offset_of!(ClipboardWriteReply, result) - 8usize];
         ["Offset of field: ClipboardWriteReply::remember"]
-            [::std::mem::offset_of!(ClipboardWriteReply, remember) - 12usize];
+            [::core::mem::offset_of!(ClipboardWriteReply, remember) - 12usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardWrite"][::std::mem::size_of::<ClipboardWrite>() - 64usize];
-        ["Alignment of ClipboardWrite"][::std::mem::align_of::<ClipboardWrite>() - 8usize];
+        ["Size of ClipboardWrite"][::core::mem::size_of::<ClipboardWrite>() - 64usize];
+        ["Alignment of ClipboardWrite"][::core::mem::align_of::<ClipboardWrite>() - 8usize];
         ["Offset of field: ClipboardWrite::location"]
-            [::std::mem::offset_of!(ClipboardWrite, location) - 0usize];
+            [::core::mem::offset_of!(ClipboardWrite, location) - 0usize];
         ["Offset of field: ClipboardWrite::contents"]
-            [::std::mem::offset_of!(ClipboardWrite, contents) - 8usize];
+            [::core::mem::offset_of!(ClipboardWrite, contents) - 8usize];
         ["Offset of field: ClipboardWrite::contents_len"]
-            [::std::mem::offset_of!(ClipboardWrite, contents_len) - 16usize];
+            [::core::mem::offset_of!(ClipboardWrite, contents_len) - 16usize];
         ["Offset of field: ClipboardWrite::name"]
-            [::std::mem::offset_of!(ClipboardWrite, name) - 24usize];
+            [::core::mem::offset_of!(ClipboardWrite, name) - 24usize];
         ["Offset of field: ClipboardWrite::granted"]
-            [::std::mem::offset_of!(ClipboardWrite, granted) - 40usize];
+            [::core::mem::offset_of!(ClipboardWrite, granted) - 40usize];
         ["Offset of field: ClipboardWrite::can_remember"]
-            [::std::mem::offset_of!(ClipboardWrite, can_remember) - 41usize];
+            [::core::mem::offset_of!(ClipboardWrite, can_remember) - 41usize];
         ["Offset of field: ClipboardWrite::ctx"]
-            [::std::mem::offset_of!(ClipboardWrite, ctx) - 48usize];
+            [::core::mem::offset_of!(ClipboardWrite, ctx) - 48usize];
         ["Offset of field: ClipboardWrite::reply"]
-            [::std::mem::offset_of!(ClipboardWrite, reply) - 56usize];
+            [::core::mem::offset_of!(ClipboardWrite, reply) - 56usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardReadReply"][::std::mem::size_of::<ClipboardReadReply>() - 56usize];
-        ["Alignment of ClipboardReadReply"][::std::mem::align_of::<ClipboardReadReply>() - 8usize];
+        ["Size of ClipboardReadReply"][::core::mem::size_of::<ClipboardReadReply>() - 56usize];
+        ["Alignment of ClipboardReadReply"][::core::mem::align_of::<ClipboardReadReply>() - 8usize];
         ["Offset of field: ClipboardReadReply::size"]
-            [::std::mem::offset_of!(ClipboardReadReply, size) - 0usize];
+            [::core::mem::offset_of!(ClipboardReadReply, size) - 0usize];
         ["Offset of field: ClipboardReadReply::result"]
-            [::std::mem::offset_of!(ClipboardReadReply, result) - 8usize];
+            [::core::mem::offset_of!(ClipboardReadReply, result) - 8usize];
         ["Offset of field: ClipboardReadReply::contents"]
-            [::std::mem::offset_of!(ClipboardReadReply, contents) - 16usize];
+            [::core::mem::offset_of!(ClipboardReadReply, contents) - 16usize];
         ["Offset of field: ClipboardReadReply::contents_len"]
-            [::std::mem::offset_of!(ClipboardReadReply, contents_len) - 24usize];
+            [::core::mem::offset_of!(ClipboardReadReply, contents_len) - 24usize];
         ["Offset of field: ClipboardReadReply::available"]
-            [::std::mem::offset_of!(ClipboardReadReply, available) - 32usize];
+            [::core::mem::offset_of!(ClipboardReadReply, available) - 32usize];
         ["Offset of field: ClipboardReadReply::available_len"]
-            [::std::mem::offset_of!(ClipboardReadReply, available_len) - 40usize];
+            [::core::mem::offset_of!(ClipboardReadReply, available_len) - 40usize];
         ["Offset of field: ClipboardReadReply::remember"]
-            [::std::mem::offset_of!(ClipboardReadReply, remember) - 48usize];
+            [::core::mem::offset_of!(ClipboardReadReply, remember) - 48usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardRead"][::std::mem::size_of::<ClipboardRead>() - 72usize];
-        ["Alignment of ClipboardRead"][::std::mem::align_of::<ClipboardRead>() - 8usize];
+        ["Size of ClipboardRead"][::core::mem::size_of::<ClipboardRead>() - 72usize];
+        ["Alignment of ClipboardRead"][::core::mem::align_of::<ClipboardRead>() - 8usize];
         ["Offset of field: ClipboardRead::location"]
-            [::std::mem::offset_of!(ClipboardRead, location) - 0usize];
+            [::core::mem::offset_of!(ClipboardRead, location) - 0usize];
         ["Offset of field: ClipboardRead::mimes"]
-            [::std::mem::offset_of!(ClipboardRead, mimes) - 8usize];
+            [::core::mem::offset_of!(ClipboardRead, mimes) - 8usize];
         ["Offset of field: ClipboardRead::mimes_len"]
-            [::std::mem::offset_of!(ClipboardRead, mimes_len) - 16usize];
+            [::core::mem::offset_of!(ClipboardRead, mimes_len) - 16usize];
         ["Offset of field: ClipboardRead::list"]
-            [::std::mem::offset_of!(ClipboardRead, list) - 24usize];
+            [::core::mem::offset_of!(ClipboardRead, list) - 24usize];
         ["Offset of field: ClipboardRead::name"]
-            [::std::mem::offset_of!(ClipboardRead, name) - 32usize];
+            [::core::mem::offset_of!(ClipboardRead, name) - 32usize];
         ["Offset of field: ClipboardRead::granted"]
-            [::std::mem::offset_of!(ClipboardRead, granted) - 48usize];
+            [::core::mem::offset_of!(ClipboardRead, granted) - 48usize];
         ["Offset of field: ClipboardRead::can_remember"]
-            [::std::mem::offset_of!(ClipboardRead, can_remember) - 49usize];
+            [::core::mem::offset_of!(ClipboardRead, can_remember) - 49usize];
         ["Offset of field: ClipboardRead::ctx"]
-            [::std::mem::offset_of!(ClipboardRead, ctx) - 56usize];
+            [::core::mem::offset_of!(ClipboardRead, ctx) - 56usize];
         ["Offset of field: ClipboardRead::reply"]
-            [::std::mem::offset_of!(ClipboardRead, reply) - 64usize];
+            [::core::mem::offset_of!(ClipboardRead, reply) - 64usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalDesktopNotification"]
-            [::std::mem::size_of::<TerminalDesktopNotification>() - 32usize];
+            [::core::mem::size_of::<TerminalDesktopNotification>() - 32usize];
         ["Alignment of TerminalDesktopNotification"]
-            [::std::mem::align_of::<TerminalDesktopNotification>() - 8usize];
+            [::core::mem::align_of::<TerminalDesktopNotification>() - 8usize];
         ["Offset of field: TerminalDesktopNotification::title"]
-            [::std::mem::offset_of!(TerminalDesktopNotification, title) - 0usize];
+            [::core::mem::offset_of!(TerminalDesktopNotification, title) - 0usize];
         ["Offset of field: TerminalDesktopNotification::body"]
-            [::std::mem::offset_of!(TerminalDesktopNotification, body) - 16usize];
+            [::core::mem::offset_of!(TerminalDesktopNotification, body) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalProgressReport"]
-            [::std::mem::size_of::<TerminalProgressReport>() - 8usize];
+            [::core::mem::size_of::<TerminalProgressReport>() - 8usize];
         ["Alignment of TerminalProgressReport"]
-            [::std::mem::align_of::<TerminalProgressReport>() - 4usize];
+            [::core::mem::align_of::<TerminalProgressReport>() - 4usize];
         ["Offset of field: TerminalProgressReport::state"]
-            [::std::mem::offset_of!(TerminalProgressReport, state) - 0usize];
+            [::core::mem::offset_of!(TerminalProgressReport, state) - 0usize];
         ["Offset of field: TerminalProgressReport::progress"]
-            [::std::mem::offset_of!(TerminalProgressReport, progress) - 4usize];
+            [::core::mem::offset_of!(TerminalProgressReport, progress) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalProgramStatus"][::std::mem::size_of::<TerminalProgramStatus>() - 80usize];
+        ["Size of TerminalProgramStatus"]
+            [::core::mem::size_of::<TerminalProgramStatus>() - 80usize];
         ["Alignment of TerminalProgramStatus"]
-            [::std::mem::align_of::<TerminalProgramStatus>() - 8usize];
+            [::core::mem::align_of::<TerminalProgramStatus>() - 8usize];
         ["Offset of field: TerminalProgramStatus::state"]
-            [::std::mem::offset_of!(TerminalProgramStatus, state) - 0usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, state) - 0usize];
         ["Offset of field: TerminalProgramStatus::kind"]
-            [::std::mem::offset_of!(TerminalProgramStatus, kind) - 4usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, kind) - 4usize];
         ["Offset of field: TerminalProgramStatus::progress"]
-            [::std::mem::offset_of!(TerminalProgramStatus, progress) - 8usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, progress) - 8usize];
         ["Offset of field: TerminalProgramStatus::id"]
-            [::std::mem::offset_of!(TerminalProgramStatus, id) - 16usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, id) - 16usize];
         ["Offset of field: TerminalProgramStatus::app"]
-            [::std::mem::offset_of!(TerminalProgramStatus, app) - 32usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, app) - 32usize];
         ["Offset of field: TerminalProgramStatus::title"]
-            [::std::mem::offset_of!(TerminalProgramStatus, title) - 48usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, title) - 48usize];
         ["Offset of field: TerminalProgramStatus::message"]
-            [::std::mem::offset_of!(TerminalProgramStatus, message) - 64usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, message) - 64usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSemanticPrompt"]
-            [::std::mem::size_of::<TerminalSemanticPrompt>() - 48usize];
+            [::core::mem::size_of::<TerminalSemanticPrompt>() - 48usize];
         ["Alignment of TerminalSemanticPrompt"]
-            [::std::mem::align_of::<TerminalSemanticPrompt>() - 8usize];
+            [::core::mem::align_of::<TerminalSemanticPrompt>() - 8usize];
         ["Offset of field: TerminalSemanticPrompt::kind"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, kind) - 0usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, kind) - 0usize];
         ["Offset of field: TerminalSemanticPrompt::prompt_kind"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, prompt_kind) - 4usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, prompt_kind) - 4usize];
         ["Offset of field: TerminalSemanticPrompt::has_exit_code"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, has_exit_code) - 8usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, has_exit_code) - 8usize];
         ["Offset of field: TerminalSemanticPrompt::exit_code"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, exit_code) - 12usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, exit_code) - 12usize];
         ["Offset of field: TerminalSemanticPrompt::command"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, command) - 16usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, command) - 16usize];
         ["Offset of field: TerminalSemanticPrompt::error"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, error) - 32usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, error) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalResizeWindowGrid"]
-            [::std::mem::size_of::<TerminalResizeWindowGrid>() - 4usize];
+            [::core::mem::size_of::<TerminalResizeWindowGrid>() - 4usize];
         ["Alignment of TerminalResizeWindowGrid"]
-            [::std::mem::align_of::<TerminalResizeWindowGrid>() - 2usize];
+            [::core::mem::align_of::<TerminalResizeWindowGrid>() - 2usize];
         ["Offset of field: TerminalResizeWindowGrid::rows"]
-            [::std::mem::offset_of!(TerminalResizeWindowGrid, rows) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindowGrid, rows) - 0usize];
         ["Offset of field: TerminalResizeWindowGrid::columns"]
-            [::std::mem::offset_of!(TerminalResizeWindowGrid, columns) - 2usize];
+            [::core::mem::offset_of!(TerminalResizeWindowGrid, columns) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalResizeWindowValue"]
-            [::std::mem::size_of::<TerminalResizeWindowValue>() - 16usize];
+            [::core::mem::size_of::<TerminalResizeWindowValue>() - 16usize];
         ["Alignment of TerminalResizeWindowValue"]
-            [::std::mem::align_of::<TerminalResizeWindowValue>() - 8usize];
+            [::core::mem::align_of::<TerminalResizeWindowValue>() - 8usize];
         ["Offset of field: TerminalResizeWindowValue::grid"]
-            [::std::mem::offset_of!(TerminalResizeWindowValue, grid) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindowValue, grid) - 0usize];
         ["Offset of field: TerminalResizeWindowValue::_padding"]
-            [::std::mem::offset_of!(TerminalResizeWindowValue, _padding) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindowValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalResizeWindow"][::std::mem::size_of::<TerminalResizeWindow>() - 24usize];
+        ["Size of TerminalResizeWindow"][::core::mem::size_of::<TerminalResizeWindow>() - 24usize];
         ["Alignment of TerminalResizeWindow"]
-            [::std::mem::align_of::<TerminalResizeWindow>() - 8usize];
+            [::core::mem::align_of::<TerminalResizeWindow>() - 8usize];
         ["Offset of field: TerminalResizeWindow::tag"]
-            [::std::mem::offset_of!(TerminalResizeWindow, tag) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindow, tag) - 0usize];
         ["Offset of field: TerminalResizeWindow::value"]
-            [::std::mem::offset_of!(TerminalResizeWindow, value) - 8usize];
+            [::core::mem::offset_of!(TerminalResizeWindow, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalModeConfig"][::std::mem::size_of::<TerminalModeConfig>() - 4usize];
-        ["Alignment of TerminalModeConfig"][::std::mem::align_of::<TerminalModeConfig>() - 2usize];
+        ["Size of TerminalModeConfig"][::core::mem::size_of::<TerminalModeConfig>() - 4usize];
+        ["Alignment of TerminalModeConfig"][::core::mem::align_of::<TerminalModeConfig>() - 2usize];
         ["Offset of field: TerminalModeConfig::mode"]
-            [::std::mem::offset_of!(TerminalModeConfig, mode) - 0usize];
+            [::core::mem::offset_of!(TerminalModeConfig, mode) - 0usize];
         ["Offset of field: TerminalModeConfig::value"]
-            [::std::mem::offset_of!(TerminalModeConfig, value) - 2usize];
+            [::core::mem::offset_of!(TerminalModeConfig, value) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateOverscan"][::std::mem::size_of::<RenderStateOverscan>() - 4usize];
+        ["Size of RenderStateOverscan"][::core::mem::size_of::<RenderStateOverscan>() - 4usize];
         ["Alignment of RenderStateOverscan"]
-            [::std::mem::align_of::<RenderStateOverscan>() - 2usize];
+            [::core::mem::align_of::<RenderStateOverscan>() - 2usize];
         ["Offset of field: RenderStateOverscan::above"]
-            [::std::mem::offset_of!(RenderStateOverscan, above) - 0usize];
+            [::core::mem::offset_of!(RenderStateOverscan, above) - 0usize];
         ["Offset of field: RenderStateOverscan::below"]
-            [::std::mem::offset_of!(RenderStateOverscan, below) - 2usize];
+            [::core::mem::offset_of!(RenderStateOverscan, below) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateRowId"][::std::mem::size_of::<RenderStateRowId>() - 16usize];
-        ["Alignment of RenderStateRowId"][::std::mem::align_of::<RenderStateRowId>() - 8usize];
+        ["Size of RenderStateRowId"][::core::mem::size_of::<RenderStateRowId>() - 16usize];
+        ["Alignment of RenderStateRowId"][::core::mem::align_of::<RenderStateRowId>() - 8usize];
         ["Offset of field: RenderStateRowId::bits"]
-            [::std::mem::offset_of!(RenderStateRowId, bits) - 0usize];
+            [::core::mem::offset_of!(RenderStateRowId, bits) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of RenderStateRowSelection"]
-            [::std::mem::size_of::<RenderStateRowSelection>() - 16usize];
+            [::core::mem::size_of::<RenderStateRowSelection>() - 16usize];
         ["Alignment of RenderStateRowSelection"]
-            [::std::mem::align_of::<RenderStateRowSelection>() - 8usize];
+            [::core::mem::align_of::<RenderStateRowSelection>() - 8usize];
         ["Offset of field: RenderStateRowSelection::size"]
-            [::std::mem::offset_of!(RenderStateRowSelection, size) - 0usize];
+            [::core::mem::offset_of!(RenderStateRowSelection, size) - 0usize];
         ["Offset of field: RenderStateRowSelection::start_x"]
-            [::std::mem::offset_of!(RenderStateRowSelection, start_x) - 8usize];
+            [::core::mem::offset_of!(RenderStateRowSelection, start_x) - 8usize];
         ["Offset of field: RenderStateRowSelection::end_x"]
-            [::std::mem::offset_of!(RenderStateRowSelection, end_x) - 10usize];
+            [::core::mem::offset_of!(RenderStateRowSelection, end_x) - 10usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateCursor"][::std::mem::size_of::<RenderStateCursor>() - 24usize];
-        ["Alignment of RenderStateCursor"][::std::mem::align_of::<RenderStateCursor>() - 8usize];
+        ["Size of RenderStateCursor"][::core::mem::size_of::<RenderStateCursor>() - 24usize];
+        ["Alignment of RenderStateCursor"][::core::mem::align_of::<RenderStateCursor>() - 8usize];
         ["Offset of field: RenderStateCursor::size"]
-            [::std::mem::offset_of!(RenderStateCursor, size) - 0usize];
+            [::core::mem::offset_of!(RenderStateCursor, size) - 0usize];
         ["Offset of field: RenderStateCursor::viewport_has_value"]
-            [::std::mem::offset_of!(RenderStateCursor, viewport_has_value) - 8usize];
+            [::core::mem::offset_of!(RenderStateCursor, viewport_has_value) - 8usize];
         ["Offset of field: RenderStateCursor::viewport_x"]
-            [::std::mem::offset_of!(RenderStateCursor, viewport_x) - 10usize];
+            [::core::mem::offset_of!(RenderStateCursor, viewport_x) - 10usize];
         ["Offset of field: RenderStateCursor::viewport_y"]
-            [::std::mem::offset_of!(RenderStateCursor, viewport_y) - 12usize];
+            [::core::mem::offset_of!(RenderStateCursor, viewport_y) - 12usize];
         ["Offset of field: RenderStateCursor::wide_tail"]
-            [::std::mem::offset_of!(RenderStateCursor, wide_tail) - 14usize];
+            [::core::mem::offset_of!(RenderStateCursor, wide_tail) - 14usize];
         ["Offset of field: RenderStateCursor::visible"]
-            [::std::mem::offset_of!(RenderStateCursor, visible) - 15usize];
+            [::core::mem::offset_of!(RenderStateCursor, visible) - 15usize];
         ["Offset of field: RenderStateCursor::blinking"]
-            [::std::mem::offset_of!(RenderStateCursor, blinking) - 16usize];
+            [::core::mem::offset_of!(RenderStateCursor, blinking) - 16usize];
         ["Offset of field: RenderStateCursor::password_input"]
-            [::std::mem::offset_of!(RenderStateCursor, password_input) - 17usize];
+            [::core::mem::offset_of!(RenderStateCursor, password_input) - 17usize];
         ["Offset of field: RenderStateCursor::visual_style"]
-            [::std::mem::offset_of!(RenderStateCursor, visual_style) - 20usize];
+            [::core::mem::offset_of!(RenderStateCursor, visual_style) - 20usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateColors"][::std::mem::size_of::<RenderStateColors>() - 792usize];
-        ["Alignment of RenderStateColors"][::std::mem::align_of::<RenderStateColors>() - 8usize];
+        ["Size of RenderStateColors"][::core::mem::size_of::<RenderStateColors>() - 792usize];
+        ["Alignment of RenderStateColors"][::core::mem::align_of::<RenderStateColors>() - 8usize];
         ["Offset of field: RenderStateColors::size"]
-            [::std::mem::offset_of!(RenderStateColors, size) - 0usize];
+            [::core::mem::offset_of!(RenderStateColors, size) - 0usize];
         ["Offset of field: RenderStateColors::background"]
-            [::std::mem::offset_of!(RenderStateColors, background) - 8usize];
+            [::core::mem::offset_of!(RenderStateColors, background) - 8usize];
         ["Offset of field: RenderStateColors::foreground"]
-            [::std::mem::offset_of!(RenderStateColors, foreground) - 11usize];
+            [::core::mem::offset_of!(RenderStateColors, foreground) - 11usize];
         ["Offset of field: RenderStateColors::cursor"]
-            [::std::mem::offset_of!(RenderStateColors, cursor) - 14usize];
+            [::core::mem::offset_of!(RenderStateColors, cursor) - 14usize];
         ["Offset of field: RenderStateColors::cursor_has_value"]
-            [::std::mem::offset_of!(RenderStateColors, cursor_has_value) - 17usize];
+            [::core::mem::offset_of!(RenderStateColors, cursor_has_value) - 17usize];
         ["Offset of field: RenderStateColors::palette"]
-            [::std::mem::offset_of!(RenderStateColors, palette) - 18usize];
+            [::core::mem::offset_of!(RenderStateColors, palette) - 18usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SgrUnknown"][::std::mem::size_of::<SgrUnknown>() - 32usize];
-        ["Alignment of SgrUnknown"][::std::mem::align_of::<SgrUnknown>() - 8usize];
+        ["Size of SgrUnknown"][::core::mem::size_of::<SgrUnknown>() - 32usize];
+        ["Alignment of SgrUnknown"][::core::mem::align_of::<SgrUnknown>() - 8usize];
         ["Offset of field: SgrUnknown::full_ptr"]
-            [::std::mem::offset_of!(SgrUnknown, full_ptr) - 0usize];
+            [::core::mem::offset_of!(SgrUnknown, full_ptr) - 0usize];
         ["Offset of field: SgrUnknown::full_len"]
-            [::std::mem::offset_of!(SgrUnknown, full_len) - 8usize];
+            [::core::mem::offset_of!(SgrUnknown, full_len) - 8usize];
         ["Offset of field: SgrUnknown::partial_ptr"]
-            [::std::mem::offset_of!(SgrUnknown, partial_ptr) - 16usize];
+            [::core::mem::offset_of!(SgrUnknown, partial_ptr) - 16usize];
         ["Offset of field: SgrUnknown::partial_len"]
-            [::std::mem::offset_of!(SgrUnknown, partial_len) - 24usize];
+            [::core::mem::offset_of!(SgrUnknown, partial_len) - 24usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SgrAttributeValue"][::std::mem::size_of::<SgrAttributeValue>() - 64usize];
-        ["Alignment of SgrAttributeValue"][::std::mem::align_of::<SgrAttributeValue>() - 8usize];
+        ["Size of SgrAttributeValue"][::core::mem::size_of::<SgrAttributeValue>() - 64usize];
+        ["Alignment of SgrAttributeValue"][::core::mem::align_of::<SgrAttributeValue>() - 8usize];
         ["Offset of field: SgrAttributeValue::unknown"]
-            [::std::mem::offset_of!(SgrAttributeValue, unknown) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, unknown) - 0usize];
         ["Offset of field: SgrAttributeValue::underline"]
-            [::std::mem::offset_of!(SgrAttributeValue, underline) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, underline) - 0usize];
         ["Offset of field: SgrAttributeValue::underline_color"]
-            [::std::mem::offset_of!(SgrAttributeValue, underline_color) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, underline_color) - 0usize];
         ["Offset of field: SgrAttributeValue::underline_color_256"]
-            [::std::mem::offset_of!(SgrAttributeValue, underline_color_256) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, underline_color_256) - 0usize];
         ["Offset of field: SgrAttributeValue::direct_color_fg"]
-            [::std::mem::offset_of!(SgrAttributeValue, direct_color_fg) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, direct_color_fg) - 0usize];
         ["Offset of field: SgrAttributeValue::direct_color_bg"]
-            [::std::mem::offset_of!(SgrAttributeValue, direct_color_bg) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, direct_color_bg) - 0usize];
         ["Offset of field: SgrAttributeValue::bg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, bg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::fg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, fg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, fg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::bright_bg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, bright_bg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bright_bg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::bright_fg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, bright_fg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bright_fg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::bg_256"]
-            [::std::mem::offset_of!(SgrAttributeValue, bg_256) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bg_256) - 0usize];
         ["Offset of field: SgrAttributeValue::fg_256"]
-            [::std::mem::offset_of!(SgrAttributeValue, fg_256) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, fg_256) - 0usize];
         ["Offset of field: SgrAttributeValue::_padding"]
-            [::std::mem::offset_of!(SgrAttributeValue, _padding) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SgrAttribute"][::std::mem::size_of::<SgrAttribute>() - 72usize];
-        ["Alignment of SgrAttribute"][::std::mem::align_of::<SgrAttribute>() - 8usize];
-        ["Offset of field: SgrAttribute::tag"][::std::mem::offset_of!(SgrAttribute, tag) - 0usize];
+        ["Size of SgrAttribute"][::core::mem::size_of::<SgrAttribute>() - 72usize];
+        ["Alignment of SgrAttribute"][::core::mem::align_of::<SgrAttribute>() - 8usize];
+        ["Offset of field: SgrAttribute::tag"][::core::mem::offset_of!(SgrAttribute, tag) - 0usize];
         ["Offset of field: SgrAttribute::value"]
-            [::std::mem::offset_of!(SgrAttribute, value) - 8usize];
+            [::core::mem::offset_of!(SgrAttribute, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SysImage"][::std::mem::size_of::<SysImage>() - 24usize];
-        ["Alignment of SysImage"][::std::mem::align_of::<SysImage>() - 8usize];
-        ["Offset of field: SysImage::width"][::std::mem::offset_of!(SysImage, width) - 0usize];
-        ["Offset of field: SysImage::height"][::std::mem::offset_of!(SysImage, height) - 4usize];
-        ["Offset of field: SysImage::data"][::std::mem::offset_of!(SysImage, data) - 8usize];
+        ["Size of SysImage"][::core::mem::size_of::<SysImage>() - 24usize];
+        ["Alignment of SysImage"][::core::mem::align_of::<SysImage>() - 8usize];
+        ["Offset of field: SysImage::width"][::core::mem::offset_of!(SysImage, width) - 0usize];
+        ["Offset of field: SysImage::height"][::core::mem::offset_of!(SysImage, height) - 4usize];
+        ["Offset of field: SysImage::data"][::core::mem::offset_of!(SysImage, data) - 8usize];
         ["Offset of field: SysImage::data_len"]
-            [::std::mem::offset_of!(SysImage, data_len) - 16usize];
+            [::core::mem::offset_of!(SysImage, data_len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of MousePosition"][::std::mem::size_of::<MousePosition>() - 8usize];
-        ["Alignment of MousePosition"][::std::mem::align_of::<MousePosition>() - 4usize];
-        ["Offset of field: MousePosition::x"][::std::mem::offset_of!(MousePosition, x) - 0usize];
-        ["Offset of field: MousePosition::y"][::std::mem::offset_of!(MousePosition, y) - 4usize];
+        ["Size of MousePosition"][::core::mem::size_of::<MousePosition>() - 8usize];
+        ["Alignment of MousePosition"][::core::mem::align_of::<MousePosition>() - 4usize];
+        ["Offset of field: MousePosition::x"][::core::mem::offset_of!(MousePosition, x) - 0usize];
+        ["Offset of field: MousePosition::y"][::core::mem::offset_of!(MousePosition, y) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of MouseEncoderSize"][::std::mem::size_of::<MouseEncoderSize>() - 40usize];
-        ["Alignment of MouseEncoderSize"][::std::mem::align_of::<MouseEncoderSize>() - 8usize];
+        ["Size of MouseEncoderSize"][::core::mem::size_of::<MouseEncoderSize>() - 40usize];
+        ["Alignment of MouseEncoderSize"][::core::mem::align_of::<MouseEncoderSize>() - 8usize];
         ["Offset of field: MouseEncoderSize::size"]
-            [::std::mem::offset_of!(MouseEncoderSize, size) - 0usize];
+            [::core::mem::offset_of!(MouseEncoderSize, size) - 0usize];
         ["Offset of field: MouseEncoderSize::screen_width"]
-            [::std::mem::offset_of!(MouseEncoderSize, screen_width) - 8usize];
+            [::core::mem::offset_of!(MouseEncoderSize, screen_width) - 8usize];
         ["Offset of field: MouseEncoderSize::screen_height"]
-            [::std::mem::offset_of!(MouseEncoderSize, screen_height) - 12usize];
+            [::core::mem::offset_of!(MouseEncoderSize, screen_height) - 12usize];
         ["Offset of field: MouseEncoderSize::cell_width"]
-            [::std::mem::offset_of!(MouseEncoderSize, cell_width) - 16usize];
+            [::core::mem::offset_of!(MouseEncoderSize, cell_width) - 16usize];
         ["Offset of field: MouseEncoderSize::cell_height"]
-            [::std::mem::offset_of!(MouseEncoderSize, cell_height) - 20usize];
+            [::core::mem::offset_of!(MouseEncoderSize, cell_height) - 20usize];
         ["Offset of field: MouseEncoderSize::padding_top"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_top) - 24usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_top) - 24usize];
         ["Offset of field: MouseEncoderSize::padding_bottom"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_bottom) - 28usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_bottom) - 28usize];
         ["Offset of field: MouseEncoderSize::padding_right"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_right) - 32usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_right) - 32usize];
         ["Offset of field: MouseEncoderSize::padding_left"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_left) - 36usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_left) - 36usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Paste"][::std::mem::size_of::<Paste>() - 56usize];
-        ["Alignment of Paste"][::std::mem::align_of::<Paste>() - 8usize];
-        ["Offset of field: Paste::size"][::std::mem::offset_of!(Paste, size) - 0usize];
-        ["Offset of field: Paste::location"][::std::mem::offset_of!(Paste, location) - 8usize];
-        ["Offset of field: Paste::source"][::std::mem::offset_of!(Paste, source) - 12usize];
-        ["Offset of field: Paste::mimes"][::std::mem::offset_of!(Paste, mimes) - 16usize];
-        ["Offset of field: Paste::mimes_len"][::std::mem::offset_of!(Paste, mimes_len) - 24usize];
-        ["Offset of field: Paste::reader"][::std::mem::offset_of!(Paste, reader) - 32usize];
+        ["Size of Paste"][::core::mem::size_of::<Paste>() - 56usize];
+        ["Alignment of Paste"][::core::mem::align_of::<Paste>() - 8usize];
+        ["Offset of field: Paste::size"][::core::mem::offset_of!(Paste, size) - 0usize];
+        ["Offset of field: Paste::location"][::core::mem::offset_of!(Paste, location) - 8usize];
+        ["Offset of field: Paste::source"][::core::mem::offset_of!(Paste, source) - 12usize];
+        ["Offset of field: Paste::mimes"][::core::mem::offset_of!(Paste, mimes) - 16usize];
+        ["Offset of field: Paste::mimes_len"][::core::mem::offset_of!(Paste, mimes_len) - 24usize];
+        ["Offset of field: Paste::reader"][::core::mem::offset_of!(Paste, reader) - 32usize];
         ["Offset of field: Paste::allow_unsafe"]
-            [::std::mem::offset_of!(Paste, allow_unsafe) - 48usize];
+            [::core::mem::offset_of!(Paste, allow_unsafe) - 48usize];
     };
 }
 #[cfg(all(
@@ -1020,279 +1023,279 @@ mod layout_1 {
     use crate::bindings::*;
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of String"][::std::mem::size_of::<String>() - 8usize];
-        ["Alignment of String"][::std::mem::align_of::<String>() - 4usize];
-        ["Offset of field: String::ptr"][::std::mem::offset_of!(String, ptr) - 0usize];
-        ["Offset of field: String::len"][::std::mem::offset_of!(String, len) - 4usize];
+        ["Size of String"][::core::mem::size_of::<String>() - 8usize];
+        ["Alignment of String"][::core::mem::align_of::<String>() - 4usize];
+        ["Offset of field: String::ptr"][::core::mem::offset_of!(String, ptr) - 0usize];
+        ["Offset of field: String::len"][::core::mem::offset_of!(String, len) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Buffer"][::std::mem::size_of::<Buffer>() - 12usize];
-        ["Alignment of Buffer"][::std::mem::align_of::<Buffer>() - 4usize];
-        ["Offset of field: Buffer::ptr"][::std::mem::offset_of!(Buffer, ptr) - 0usize];
-        ["Offset of field: Buffer::cap"][::std::mem::offset_of!(Buffer, cap) - 4usize];
-        ["Offset of field: Buffer::len"][::std::mem::offset_of!(Buffer, len) - 8usize];
+        ["Size of Buffer"][::core::mem::size_of::<Buffer>() - 12usize];
+        ["Alignment of Buffer"][::core::mem::align_of::<Buffer>() - 4usize];
+        ["Offset of field: Buffer::ptr"][::core::mem::offset_of!(Buffer, ptr) - 0usize];
+        ["Offset of field: Buffer::cap"][::core::mem::offset_of!(Buffer, cap) - 4usize];
+        ["Offset of field: Buffer::len"][::core::mem::offset_of!(Buffer, len) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SurfacePosition"][::std::mem::size_of::<SurfacePosition>() - 16usize];
-        ["Alignment of SurfacePosition"][::std::mem::align_of::<SurfacePosition>() - 8usize];
+        ["Size of SurfacePosition"][::core::mem::size_of::<SurfacePosition>() - 16usize];
+        ["Alignment of SurfacePosition"][::core::mem::align_of::<SurfacePosition>() - 8usize];
         ["Offset of field: SurfacePosition::x"]
-            [::std::mem::offset_of!(SurfacePosition, x) - 0usize];
+            [::core::mem::offset_of!(SurfacePosition, x) - 0usize];
         ["Offset of field: SurfacePosition::y"]
-            [::std::mem::offset_of!(SurfacePosition, y) - 8usize];
+            [::core::mem::offset_of!(SurfacePosition, y) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Codepoints"][::std::mem::size_of::<Codepoints>() - 8usize];
-        ["Alignment of Codepoints"][::std::mem::align_of::<Codepoints>() - 4usize];
-        ["Offset of field: Codepoints::ptr"][::std::mem::offset_of!(Codepoints, ptr) - 0usize];
-        ["Offset of field: Codepoints::len"][::std::mem::offset_of!(Codepoints, len) - 4usize];
+        ["Size of Codepoints"][::core::mem::size_of::<Codepoints>() - 8usize];
+        ["Alignment of Codepoints"][::core::mem::align_of::<Codepoints>() - 4usize];
+        ["Offset of field: Codepoints::ptr"][::core::mem::offset_of!(Codepoints, ptr) - 0usize];
+        ["Offset of field: Codepoints::len"][::core::mem::offset_of!(Codepoints, len) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of CodepointBuffer"][::std::mem::size_of::<CodepointBuffer>() - 12usize];
-        ["Alignment of CodepointBuffer"][::std::mem::align_of::<CodepointBuffer>() - 4usize];
+        ["Size of CodepointBuffer"][::core::mem::size_of::<CodepointBuffer>() - 12usize];
+        ["Alignment of CodepointBuffer"][::core::mem::align_of::<CodepointBuffer>() - 4usize];
         ["Offset of field: CodepointBuffer::ptr"]
-            [::std::mem::offset_of!(CodepointBuffer, ptr) - 0usize];
+            [::core::mem::offset_of!(CodepointBuffer, ptr) - 0usize];
         ["Offset of field: CodepointBuffer::cap"]
-            [::std::mem::offset_of!(CodepointBuffer, cap) - 4usize];
+            [::core::mem::offset_of!(CodepointBuffer, cap) - 4usize];
         ["Offset of field: CodepointBuffer::len"]
-            [::std::mem::offset_of!(CodepointBuffer, len) - 8usize];
+            [::core::mem::offset_of!(CodepointBuffer, len) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of AllocatorVtable"][::std::mem::size_of::<AllocatorVtable>() - 32usize];
-        ["Alignment of AllocatorVtable"][::std::mem::align_of::<AllocatorVtable>() - 4usize];
+        ["Size of AllocatorVtable"][::core::mem::size_of::<AllocatorVtable>() - 32usize];
+        ["Alignment of AllocatorVtable"][::core::mem::align_of::<AllocatorVtable>() - 4usize];
         ["Offset of field: AllocatorVtable::alloc"]
-            [::std::mem::offset_of!(AllocatorVtable, alloc) - 0usize];
+            [::core::mem::offset_of!(AllocatorVtable, alloc) - 0usize];
         ["Offset of field: AllocatorVtable::resize"]
-            [::std::mem::offset_of!(AllocatorVtable, resize) - 4usize];
+            [::core::mem::offset_of!(AllocatorVtable, resize) - 4usize];
         ["Offset of field: AllocatorVtable::remap"]
-            [::std::mem::offset_of!(AllocatorVtable, remap) - 8usize];
+            [::core::mem::offset_of!(AllocatorVtable, remap) - 8usize];
         ["Offset of field: AllocatorVtable::free"]
-            [::std::mem::offset_of!(AllocatorVtable, free) - 12usize];
+            [::core::mem::offset_of!(AllocatorVtable, free) - 12usize];
         ["Offset of field: AllocatorVtable::reserved"]
-            [::std::mem::offset_of!(AllocatorVtable, reserved) - 16usize];
+            [::core::mem::offset_of!(AllocatorVtable, reserved) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Allocator"][::std::mem::size_of::<Allocator>() - 8usize];
-        ["Alignment of Allocator"][::std::mem::align_of::<Allocator>() - 4usize];
-        ["Offset of field: Allocator::ctx"][::std::mem::offset_of!(Allocator, ctx) - 0usize];
-        ["Offset of field: Allocator::vtable"][::std::mem::offset_of!(Allocator, vtable) - 4usize];
+        ["Size of Allocator"][::core::mem::size_of::<Allocator>() - 8usize];
+        ["Alignment of Allocator"][::core::mem::align_of::<Allocator>() - 4usize];
+        ["Offset of field: Allocator::ctx"][::core::mem::offset_of!(Allocator, ctx) - 0usize];
+        ["Offset of field: Allocator::vtable"][::core::mem::offset_of!(Allocator, vtable) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ColorRgb"][::std::mem::size_of::<ColorRgb>() - 3usize];
-        ["Alignment of ColorRgb"][::std::mem::align_of::<ColorRgb>() - 1usize];
-        ["Offset of field: ColorRgb::r"][::std::mem::offset_of!(ColorRgb, r) - 0usize];
-        ["Offset of field: ColorRgb::g"][::std::mem::offset_of!(ColorRgb, g) - 1usize];
-        ["Offset of field: ColorRgb::b"][::std::mem::offset_of!(ColorRgb, b) - 2usize];
+        ["Size of ColorRgb"][::core::mem::size_of::<ColorRgb>() - 3usize];
+        ["Alignment of ColorRgb"][::core::mem::align_of::<ColorRgb>() - 1usize];
+        ["Offset of field: ColorRgb::r"][::core::mem::offset_of!(ColorRgb, r) - 0usize];
+        ["Offset of field: ColorRgb::g"][::core::mem::offset_of!(ColorRgb, g) - 1usize];
+        ["Offset of field: ColorRgb::b"][::core::mem::offset_of!(ColorRgb, b) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ColorPaletteMask"][::std::mem::size_of::<ColorPaletteMask>() - 32usize];
-        ["Alignment of ColorPaletteMask"][::std::mem::align_of::<ColorPaletteMask>() - 8usize];
+        ["Size of ColorPaletteMask"][::core::mem::size_of::<ColorPaletteMask>() - 32usize];
+        ["Alignment of ColorPaletteMask"][::core::mem::align_of::<ColorPaletteMask>() - 8usize];
         ["Offset of field: ColorPaletteMask::bits"]
-            [::std::mem::offset_of!(ColorPaletteMask, bits) - 0usize];
+            [::core::mem::offset_of!(ColorPaletteMask, bits) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ColorX11Entry"][::std::mem::size_of::<ColorX11Entry>() - 8usize];
-        ["Alignment of ColorX11Entry"][::std::mem::align_of::<ColorX11Entry>() - 4usize];
+        ["Size of ColorX11Entry"][::core::mem::size_of::<ColorX11Entry>() - 8usize];
+        ["Alignment of ColorX11Entry"][::core::mem::align_of::<ColorX11Entry>() - 4usize];
         ["Offset of field: ColorX11Entry::name"]
-            [::std::mem::offset_of!(ColorX11Entry, name) - 0usize];
+            [::core::mem::offset_of!(ColorX11Entry, name) - 0usize];
         ["Offset of field: ColorX11Entry::color"]
-            [::std::mem::offset_of!(ColorX11Entry, color) - 4usize];
+            [::core::mem::offset_of!(ColorX11Entry, color) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of DeviceAttributesPrimary"]
-            [::std::mem::size_of::<DeviceAttributesPrimary>() - 136usize];
+            [::core::mem::size_of::<DeviceAttributesPrimary>() - 136usize];
         ["Alignment of DeviceAttributesPrimary"]
-            [::std::mem::align_of::<DeviceAttributesPrimary>() - 4usize];
+            [::core::mem::align_of::<DeviceAttributesPrimary>() - 4usize];
         ["Offset of field: DeviceAttributesPrimary::conformance_level"]
-            [::std::mem::offset_of!(DeviceAttributesPrimary, conformance_level) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributesPrimary, conformance_level) - 0usize];
         ["Offset of field: DeviceAttributesPrimary::features"]
-            [::std::mem::offset_of!(DeviceAttributesPrimary, features) - 2usize];
+            [::core::mem::offset_of!(DeviceAttributesPrimary, features) - 2usize];
         ["Offset of field: DeviceAttributesPrimary::num_features"]
-            [::std::mem::offset_of!(DeviceAttributesPrimary, num_features) - 132usize];
+            [::core::mem::offset_of!(DeviceAttributesPrimary, num_features) - 132usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of DeviceAttributesSecondary"]
-            [::std::mem::size_of::<DeviceAttributesSecondary>() - 6usize];
+            [::core::mem::size_of::<DeviceAttributesSecondary>() - 6usize];
         ["Alignment of DeviceAttributesSecondary"]
-            [::std::mem::align_of::<DeviceAttributesSecondary>() - 2usize];
+            [::core::mem::align_of::<DeviceAttributesSecondary>() - 2usize];
         ["Offset of field: DeviceAttributesSecondary::device_type"]
-            [::std::mem::offset_of!(DeviceAttributesSecondary, device_type) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributesSecondary, device_type) - 0usize];
         ["Offset of field: DeviceAttributesSecondary::firmware_version"]
-            [::std::mem::offset_of!(DeviceAttributesSecondary, firmware_version) - 2usize];
+            [::core::mem::offset_of!(DeviceAttributesSecondary, firmware_version) - 2usize];
         ["Offset of field: DeviceAttributesSecondary::rom_cartridge"]
-            [::std::mem::offset_of!(DeviceAttributesSecondary, rom_cartridge) - 4usize];
+            [::core::mem::offset_of!(DeviceAttributesSecondary, rom_cartridge) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of DeviceAttributesTertiary"]
-            [::std::mem::size_of::<DeviceAttributesTertiary>() - 4usize];
+            [::core::mem::size_of::<DeviceAttributesTertiary>() - 4usize];
         ["Alignment of DeviceAttributesTertiary"]
-            [::std::mem::align_of::<DeviceAttributesTertiary>() - 4usize];
+            [::core::mem::align_of::<DeviceAttributesTertiary>() - 4usize];
         ["Offset of field: DeviceAttributesTertiary::unit_id"]
-            [::std::mem::offset_of!(DeviceAttributesTertiary, unit_id) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributesTertiary, unit_id) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of DeviceAttributes"][::std::mem::size_of::<DeviceAttributes>() - 148usize];
-        ["Alignment of DeviceAttributes"][::std::mem::align_of::<DeviceAttributes>() - 4usize];
+        ["Size of DeviceAttributes"][::core::mem::size_of::<DeviceAttributes>() - 148usize];
+        ["Alignment of DeviceAttributes"][::core::mem::align_of::<DeviceAttributes>() - 4usize];
         ["Offset of field: DeviceAttributes::primary"]
-            [::std::mem::offset_of!(DeviceAttributes, primary) - 0usize];
+            [::core::mem::offset_of!(DeviceAttributes, primary) - 0usize];
         ["Offset of field: DeviceAttributes::secondary"]
-            [::std::mem::offset_of!(DeviceAttributes, secondary) - 136usize];
+            [::core::mem::offset_of!(DeviceAttributes, secondary) - 136usize];
         ["Offset of field: DeviceAttributes::tertiary"]
-            [::std::mem::offset_of!(DeviceAttributes, tertiary) - 144usize];
+            [::core::mem::offset_of!(DeviceAttributes, tertiary) - 144usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Reader"][::std::mem::size_of::<Reader>() - 8usize];
-        ["Alignment of Reader"][::std::mem::align_of::<Reader>() - 4usize];
-        ["Offset of field: Reader::read"][::std::mem::offset_of!(Reader, read) - 0usize];
-        ["Offset of field: Reader::userdata"][::std::mem::offset_of!(Reader, userdata) - 4usize];
+        ["Size of Reader"][::core::mem::size_of::<Reader>() - 8usize];
+        ["Alignment of Reader"][::core::mem::align_of::<Reader>() - 4usize];
+        ["Offset of field: Reader::read"][::core::mem::offset_of!(Reader, read) - 0usize];
+        ["Offset of field: Reader::userdata"][::core::mem::offset_of!(Reader, userdata) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Writer"][::std::mem::size_of::<Writer>() - 8usize];
-        ["Alignment of Writer"][::std::mem::align_of::<Writer>() - 4usize];
-        ["Offset of field: Writer::write"][::std::mem::offset_of!(Writer, write) - 0usize];
-        ["Offset of field: Writer::userdata"][::std::mem::offset_of!(Writer, userdata) - 4usize];
+        ["Size of Writer"][::core::mem::size_of::<Writer>() - 8usize];
+        ["Alignment of Writer"][::core::mem::align_of::<Writer>() - 4usize];
+        ["Offset of field: Writer::write"][::core::mem::offset_of!(Writer, write) - 0usize];
+        ["Offset of field: Writer::userdata"][::core::mem::offset_of!(Writer, userdata) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of MimeReader"][::std::mem::size_of::<MimeReader>() - 8usize];
-        ["Alignment of MimeReader"][::std::mem::align_of::<MimeReader>() - 4usize];
-        ["Offset of field: MimeReader::read"][::std::mem::offset_of!(MimeReader, read) - 0usize];
+        ["Size of MimeReader"][::core::mem::size_of::<MimeReader>() - 8usize];
+        ["Alignment of MimeReader"][::core::mem::align_of::<MimeReader>() - 4usize];
+        ["Offset of field: MimeReader::read"][::core::mem::offset_of!(MimeReader, read) - 0usize];
         ["Offset of field: MimeReader::userdata"]
-            [::std::mem::offset_of!(MimeReader, userdata) - 4usize];
+            [::core::mem::offset_of!(MimeReader, userdata) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of CellsView"][::std::mem::size_of::<CellsView>() - 8usize];
-        ["Alignment of CellsView"][::std::mem::align_of::<CellsView>() - 4usize];
-        ["Offset of field: CellsView::ptr"][::std::mem::offset_of!(CellsView, ptr) - 0usize];
-        ["Offset of field: CellsView::len"][::std::mem::offset_of!(CellsView, len) - 4usize];
+        ["Size of CellsView"][::core::mem::size_of::<CellsView>() - 8usize];
+        ["Alignment of CellsView"][::core::mem::align_of::<CellsView>() - 4usize];
+        ["Offset of field: CellsView::ptr"][::core::mem::offset_of!(CellsView, ptr) - 0usize];
+        ["Offset of field: CellsView::len"][::core::mem::offset_of!(CellsView, len) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of StyleColorValue"][::std::mem::size_of::<StyleColorValue>() - 3usize];
-        ["Alignment of StyleColorValue"][::std::mem::align_of::<StyleColorValue>() - 1usize];
+        ["Size of StyleColorValue"][::core::mem::size_of::<StyleColorValue>() - 3usize];
+        ["Alignment of StyleColorValue"][::core::mem::align_of::<StyleColorValue>() - 1usize];
         ["Offset of field: StyleColorValue::palette"]
-            [::std::mem::offset_of!(StyleColorValue, palette) - 0usize];
+            [::core::mem::offset_of!(StyleColorValue, palette) - 0usize];
         ["Offset of field: StyleColorValue::rgb"]
-            [::std::mem::offset_of!(StyleColorValue, rgb) - 0usize];
+            [::core::mem::offset_of!(StyleColorValue, rgb) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of StyleColor"][::std::mem::size_of::<StyleColor>() - 4usize];
-        ["Alignment of StyleColor"][::std::mem::align_of::<StyleColor>() - 1usize];
-        ["Offset of field: StyleColor::tag"][::std::mem::offset_of!(StyleColor, tag) - 0usize];
-        ["Offset of field: StyleColor::value"][::std::mem::offset_of!(StyleColor, value) - 1usize];
+        ["Size of StyleColor"][::core::mem::size_of::<StyleColor>() - 4usize];
+        ["Alignment of StyleColor"][::core::mem::align_of::<StyleColor>() - 1usize];
+        ["Offset of field: StyleColor::tag"][::core::mem::offset_of!(StyleColor, tag) - 0usize];
+        ["Offset of field: StyleColor::value"][::core::mem::offset_of!(StyleColor, value) - 1usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Style"][::std::mem::size_of::<Style>() - 16usize];
-        ["Alignment of Style"][::std::mem::align_of::<Style>() - 2usize];
-        ["Offset of field: Style::fg_color"][::std::mem::offset_of!(Style, fg_color) - 0usize];
-        ["Offset of field: Style::bg_color"][::std::mem::offset_of!(Style, bg_color) - 4usize];
+        ["Size of Style"][::core::mem::size_of::<Style>() - 16usize];
+        ["Alignment of Style"][::core::mem::align_of::<Style>() - 2usize];
+        ["Offset of field: Style::fg_color"][::core::mem::offset_of!(Style, fg_color) - 0usize];
+        ["Offset of field: Style::bg_color"][::core::mem::offset_of!(Style, bg_color) - 4usize];
         ["Offset of field: Style::underline_color"]
-            [::std::mem::offset_of!(Style, underline_color) - 8usize];
-        ["Offset of field: Style::flags"][::std::mem::offset_of!(Style, flags) - 12usize];
-        ["Offset of field: Style::reserved"][::std::mem::offset_of!(Style, reserved) - 14usize];
+            [::core::mem::offset_of!(Style, underline_color) - 8usize];
+        ["Offset of field: Style::flags"][::core::mem::offset_of!(Style, flags) - 12usize];
+        ["Offset of field: Style::reserved"][::core::mem::offset_of!(Style, reserved) - 14usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of GridRef"][::std::mem::size_of::<GridRef>() - 8usize];
-        ["Alignment of GridRef"][::std::mem::align_of::<GridRef>() - 4usize];
-        ["Offset of field: GridRef::node"][::std::mem::offset_of!(GridRef, node) - 0usize];
-        ["Offset of field: GridRef::x"][::std::mem::offset_of!(GridRef, x) - 4usize];
-        ["Offset of field: GridRef::y"][::std::mem::offset_of!(GridRef, y) - 6usize];
+        ["Size of GridRef"][::core::mem::size_of::<GridRef>() - 8usize];
+        ["Alignment of GridRef"][::core::mem::align_of::<GridRef>() - 4usize];
+        ["Offset of field: GridRef::node"][::core::mem::offset_of!(GridRef, node) - 0usize];
+        ["Offset of field: GridRef::x"][::core::mem::offset_of!(GridRef, x) - 4usize];
+        ["Offset of field: GridRef::y"][::core::mem::offset_of!(GridRef, y) - 6usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of PointCoordinate"][::std::mem::size_of::<PointCoordinate>() - 8usize];
-        ["Alignment of PointCoordinate"][::std::mem::align_of::<PointCoordinate>() - 4usize];
+        ["Size of PointCoordinate"][::core::mem::size_of::<PointCoordinate>() - 8usize];
+        ["Alignment of PointCoordinate"][::core::mem::align_of::<PointCoordinate>() - 4usize];
         ["Offset of field: PointCoordinate::x"]
-            [::std::mem::offset_of!(PointCoordinate, x) - 0usize];
+            [::core::mem::offset_of!(PointCoordinate, x) - 0usize];
         ["Offset of field: PointCoordinate::y"]
-            [::std::mem::offset_of!(PointCoordinate, y) - 4usize];
+            [::core::mem::offset_of!(PointCoordinate, y) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of PointValue"][::std::mem::size_of::<PointValue>() - 16usize];
-        ["Alignment of PointValue"][::std::mem::align_of::<PointValue>() - 8usize];
+        ["Size of PointValue"][::core::mem::size_of::<PointValue>() - 16usize];
+        ["Alignment of PointValue"][::core::mem::align_of::<PointValue>() - 8usize];
         ["Offset of field: PointValue::coordinate"]
-            [::std::mem::offset_of!(PointValue, coordinate) - 0usize];
+            [::core::mem::offset_of!(PointValue, coordinate) - 0usize];
         ["Offset of field: PointValue::_padding"]
-            [::std::mem::offset_of!(PointValue, _padding) - 0usize];
+            [::core::mem::offset_of!(PointValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Point"][::std::mem::size_of::<Point>() - 24usize];
-        ["Alignment of Point"][::std::mem::align_of::<Point>() - 8usize];
-        ["Offset of field: Point::tag"][::std::mem::offset_of!(Point, tag) - 0usize];
-        ["Offset of field: Point::value"][::std::mem::offset_of!(Point, value) - 8usize];
+        ["Size of Point"][::core::mem::size_of::<Point>() - 24usize];
+        ["Alignment of Point"][::core::mem::align_of::<Point>() - 8usize];
+        ["Offset of field: Point::tag"][::core::mem::offset_of!(Point, tag) - 0usize];
+        ["Offset of field: Point::value"][::core::mem::offset_of!(Point, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Selection"][::std::mem::size_of::<Selection>() - 20usize];
-        ["Alignment of Selection"][::std::mem::align_of::<Selection>() - 4usize];
-        ["Offset of field: Selection::start"][::std::mem::offset_of!(Selection, start) - 0usize];
-        ["Offset of field: Selection::end"][::std::mem::offset_of!(Selection, end) - 8usize];
+        ["Size of Selection"][::core::mem::size_of::<Selection>() - 20usize];
+        ["Alignment of Selection"][::core::mem::align_of::<Selection>() - 4usize];
+        ["Offset of field: Selection::start"][::core::mem::offset_of!(Selection, start) - 0usize];
+        ["Offset of field: Selection::end"][::core::mem::offset_of!(Selection, end) - 8usize];
         ["Offset of field: Selection::rectangle"]
-            [::std::mem::offset_of!(Selection, rectangle) - 16usize];
+            [::core::mem::offset_of!(Selection, rectangle) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SelectionBuffer"][::std::mem::size_of::<SelectionBuffer>() - 12usize];
-        ["Alignment of SelectionBuffer"][::std::mem::align_of::<SelectionBuffer>() - 4usize];
+        ["Size of SelectionBuffer"][::core::mem::size_of::<SelectionBuffer>() - 12usize];
+        ["Alignment of SelectionBuffer"][::core::mem::align_of::<SelectionBuffer>() - 4usize];
         ["Offset of field: SelectionBuffer::ptr"]
-            [::std::mem::offset_of!(SelectionBuffer, ptr) - 0usize];
+            [::core::mem::offset_of!(SelectionBuffer, ptr) - 0usize];
         ["Offset of field: SelectionBuffer::cap"]
-            [::std::mem::offset_of!(SelectionBuffer, cap) - 4usize];
+            [::core::mem::offset_of!(SelectionBuffer, cap) - 4usize];
         ["Offset of field: SelectionBuffer::len"]
-            [::std::mem::offset_of!(SelectionBuffer, len) - 8usize];
+            [::core::mem::offset_of!(SelectionBuffer, len) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSelectWordOptions"]
-            [::std::mem::size_of::<TerminalSelectWordOptions>() - 20usize];
+            [::core::mem::size_of::<TerminalSelectWordOptions>() - 20usize];
         ["Alignment of TerminalSelectWordOptions"]
-            [::std::mem::align_of::<TerminalSelectWordOptions>() - 4usize];
+            [::core::mem::align_of::<TerminalSelectWordOptions>() - 4usize];
         ["Offset of field: TerminalSelectWordOptions::size"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, size) - 0usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, size) - 0usize];
         ["Offset of field: TerminalSelectWordOptions::ref_"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, ref_) - 4usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, ref_) - 4usize];
         ["Offset of field: TerminalSelectWordOptions::boundary_codepoints"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints) - 12usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints) - 12usize];
         ["Offset of field: TerminalSelectWordOptions::boundary_codepoints_len"]
-            [::std::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints_len) - 16usize];
+            [::core::mem::offset_of!(TerminalSelectWordOptions, boundary_codepoints_len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSelectWordBetweenOptions"]
-            [::std::mem::size_of::<TerminalSelectWordBetweenOptions>() - 28usize];
+            [::core::mem::size_of::<TerminalSelectWordBetweenOptions>() - 28usize];
         ["Alignment of TerminalSelectWordBetweenOptions"]
-            [::std::mem::align_of::<TerminalSelectWordBetweenOptions>() - 4usize];
+            [::core::mem::align_of::<TerminalSelectWordBetweenOptions>() - 4usize];
         ["Offset of field: TerminalSelectWordBetweenOptions::size"]
-            [::std::mem::offset_of!(TerminalSelectWordBetweenOptions, size) - 0usize];
+            [::core::mem::offset_of!(TerminalSelectWordBetweenOptions, size) - 0usize];
         ["Offset of field: TerminalSelectWordBetweenOptions::start"]
-            [::std::mem::offset_of!(TerminalSelectWordBetweenOptions, start) - 4usize];
+            [::core::mem::offset_of!(TerminalSelectWordBetweenOptions, start) - 4usize];
         ["Offset of field: TerminalSelectWordBetweenOptions::end"]
-            [::std::mem::offset_of!(TerminalSelectWordBetweenOptions, end) - 12usize];
-        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints"][::std::mem::offset_of!(
+            [::core::mem::offset_of!(TerminalSelectWordBetweenOptions, end) - 12usize];
+        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints"][::core::mem::offset_of!(
             TerminalSelectWordBetweenOptions,
             boundary_codepoints
         ) - 20usize];
-        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints_len"][::std::mem::offset_of!(
+        ["Offset of field: TerminalSelectWordBetweenOptions::boundary_codepoints_len"][::core::mem::offset_of!(
             TerminalSelectWordBetweenOptions,
             boundary_codepoints_len
         ) - 24usize];
@@ -1300,589 +1303,592 @@ mod layout_1 {
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSelectLineOptions"]
-            [::std::mem::size_of::<TerminalSelectLineOptions>() - 24usize];
+            [::core::mem::size_of::<TerminalSelectLineOptions>() - 24usize];
         ["Alignment of TerminalSelectLineOptions"]
-            [::std::mem::align_of::<TerminalSelectLineOptions>() - 4usize];
+            [::core::mem::align_of::<TerminalSelectLineOptions>() - 4usize];
         ["Offset of field: TerminalSelectLineOptions::size"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, size) - 0usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, size) - 0usize];
         ["Offset of field: TerminalSelectLineOptions::ref_"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, ref_) - 4usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, ref_) - 4usize];
         ["Offset of field: TerminalSelectLineOptions::whitespace"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, whitespace) - 12usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, whitespace) - 12usize];
         ["Offset of field: TerminalSelectLineOptions::whitespace_len"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, whitespace_len) - 16usize];
-        ["Offset of field: TerminalSelectLineOptions::semantic_prompt_boundary"]
-            [::std::mem::offset_of!(TerminalSelectLineOptions, semantic_prompt_boundary) - 20usize];
+            [::core::mem::offset_of!(TerminalSelectLineOptions, whitespace_len) - 16usize];
+        ["Offset of field: TerminalSelectLineOptions::semantic_prompt_boundary"][::core::mem::offset_of!(
+            TerminalSelectLineOptions,
+            semantic_prompt_boundary
+        ) - 20usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of SelectionGestureBehaviors"]
-            [::std::mem::size_of::<SelectionGestureBehaviors>() - 12usize];
+            [::core::mem::size_of::<SelectionGestureBehaviors>() - 12usize];
         ["Alignment of SelectionGestureBehaviors"]
-            [::std::mem::align_of::<SelectionGestureBehaviors>() - 4usize];
+            [::core::mem::align_of::<SelectionGestureBehaviors>() - 4usize];
         ["Offset of field: SelectionGestureBehaviors::single_click"]
-            [::std::mem::offset_of!(SelectionGestureBehaviors, single_click) - 0usize];
+            [::core::mem::offset_of!(SelectionGestureBehaviors, single_click) - 0usize];
         ["Offset of field: SelectionGestureBehaviors::double_click"]
-            [::std::mem::offset_of!(SelectionGestureBehaviors, double_click) - 4usize];
+            [::core::mem::offset_of!(SelectionGestureBehaviors, double_click) - 4usize];
         ["Offset of field: SelectionGestureBehaviors::triple_click"]
-            [::std::mem::offset_of!(SelectionGestureBehaviors, triple_click) - 8usize];
+            [::core::mem::offset_of!(SelectionGestureBehaviors, triple_click) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of SelectionGestureGeometry"]
-            [::std::mem::size_of::<SelectionGestureGeometry>() - 16usize];
+            [::core::mem::size_of::<SelectionGestureGeometry>() - 16usize];
         ["Alignment of SelectionGestureGeometry"]
-            [::std::mem::align_of::<SelectionGestureGeometry>() - 4usize];
+            [::core::mem::align_of::<SelectionGestureGeometry>() - 4usize];
         ["Offset of field: SelectionGestureGeometry::columns"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, columns) - 0usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, columns) - 0usize];
         ["Offset of field: SelectionGestureGeometry::cell_width"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, cell_width) - 4usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, cell_width) - 4usize];
         ["Offset of field: SelectionGestureGeometry::padding_left"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, padding_left) - 8usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, padding_left) - 8usize];
         ["Offset of field: SelectionGestureGeometry::screen_height"]
-            [::std::mem::offset_of!(SelectionGestureGeometry, screen_height) - 12usize];
+            [::core::mem::offset_of!(SelectionGestureGeometry, screen_height) - 12usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SizeReportSize"][::std::mem::size_of::<SizeReportSize>() - 12usize];
-        ["Alignment of SizeReportSize"][::std::mem::align_of::<SizeReportSize>() - 4usize];
+        ["Size of SizeReportSize"][::core::mem::size_of::<SizeReportSize>() - 12usize];
+        ["Alignment of SizeReportSize"][::core::mem::align_of::<SizeReportSize>() - 4usize];
         ["Offset of field: SizeReportSize::rows"]
-            [::std::mem::offset_of!(SizeReportSize, rows) - 0usize];
+            [::core::mem::offset_of!(SizeReportSize, rows) - 0usize];
         ["Offset of field: SizeReportSize::columns"]
-            [::std::mem::offset_of!(SizeReportSize, columns) - 2usize];
+            [::core::mem::offset_of!(SizeReportSize, columns) - 2usize];
         ["Offset of field: SizeReportSize::cell_width"]
-            [::std::mem::offset_of!(SizeReportSize, cell_width) - 4usize];
+            [::core::mem::offset_of!(SizeReportSize, cell_width) - 4usize];
         ["Offset of field: SizeReportSize::cell_height"]
-            [::std::mem::offset_of!(SizeReportSize, cell_height) - 8usize];
+            [::core::mem::offset_of!(SizeReportSize, cell_height) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of KittyGraphicsPlacementRenderInfo"]
-            [::std::mem::size_of::<KittyGraphicsPlacementRenderInfo>() - 48usize];
+            [::core::mem::size_of::<KittyGraphicsPlacementRenderInfo>() - 48usize];
         ["Alignment of KittyGraphicsPlacementRenderInfo"]
-            [::std::mem::align_of::<KittyGraphicsPlacementRenderInfo>() - 4usize];
+            [::core::mem::align_of::<KittyGraphicsPlacementRenderInfo>() - 4usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::size"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, size) - 0usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, size) - 0usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::pixel_width"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_width) - 4usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_width) - 4usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::pixel_height"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_height) - 8usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, pixel_height) - 8usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::grid_cols"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_cols) - 12usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_cols) - 12usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::grid_rows"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_rows) - 16usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, grid_rows) - 16usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::viewport_col"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_col) - 20usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_col) - 20usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::viewport_row"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_row) - 24usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_row) - 24usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::viewport_visible"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_visible) - 28usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, viewport_visible) - 28usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_x"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_x) - 32usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_x) - 32usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_y"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_y) - 36usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_y) - 36usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_width"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_width) - 40usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_width) - 40usize];
         ["Offset of field: KittyGraphicsPlacementRenderInfo::source_height"]
-            [::std::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_height) - 44usize];
+            [::core::mem::offset_of!(KittyGraphicsPlacementRenderInfo, source_height) - 44usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalScrollViewportValue"]
-            [::std::mem::size_of::<TerminalScrollViewportValue>() - 16usize];
+            [::core::mem::size_of::<TerminalScrollViewportValue>() - 16usize];
         ["Alignment of TerminalScrollViewportValue"]
-            [::std::mem::align_of::<TerminalScrollViewportValue>() - 8usize];
+            [::core::mem::align_of::<TerminalScrollViewportValue>() - 8usize];
         ["Offset of field: TerminalScrollViewportValue::delta"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, delta) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, delta) - 0usize];
         ["Offset of field: TerminalScrollViewportValue::row"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, row) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, row) - 0usize];
         ["Offset of field: TerminalScrollViewportValue::delta_prompt"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, delta_prompt) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, delta_prompt) - 0usize];
         ["Offset of field: TerminalScrollViewportValue::_padding"]
-            [::std::mem::offset_of!(TerminalScrollViewportValue, _padding) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewportValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalScrollViewport"]
-            [::std::mem::size_of::<TerminalScrollViewport>() - 24usize];
+            [::core::mem::size_of::<TerminalScrollViewport>() - 24usize];
         ["Alignment of TerminalScrollViewport"]
-            [::std::mem::align_of::<TerminalScrollViewport>() - 8usize];
+            [::core::mem::align_of::<TerminalScrollViewport>() - 8usize];
         ["Offset of field: TerminalScrollViewport::tag"]
-            [::std::mem::offset_of!(TerminalScrollViewport, tag) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollViewport, tag) - 0usize];
         ["Offset of field: TerminalScrollViewport::value"]
-            [::std::mem::offset_of!(TerminalScrollViewport, value) - 8usize];
+            [::core::mem::offset_of!(TerminalScrollViewport, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalWriteStop"][::std::mem::size_of::<TerminalWriteStop>() - 28usize];
-        ["Alignment of TerminalWriteStop"][::std::mem::align_of::<TerminalWriteStop>() - 4usize];
+        ["Size of TerminalWriteStop"][::core::mem::size_of::<TerminalWriteStop>() - 28usize];
+        ["Alignment of TerminalWriteStop"][::core::mem::align_of::<TerminalWriteStop>() - 4usize];
         ["Offset of field: TerminalWriteStop::size"]
-            [::std::mem::offset_of!(TerminalWriteStop, size) - 0usize];
+            [::core::mem::offset_of!(TerminalWriteStop, size) - 0usize];
         ["Offset of field: TerminalWriteStop::consumed"]
-            [::std::mem::offset_of!(TerminalWriteStop, consumed) - 4usize];
+            [::core::mem::offset_of!(TerminalWriteStop, consumed) - 4usize];
         ["Offset of field: TerminalWriteStop::reached"]
-            [::std::mem::offset_of!(TerminalWriteStop, reached) - 8usize];
+            [::core::mem::offset_of!(TerminalWriteStop, reached) - 8usize];
         ["Offset of field: TerminalWriteStop::kind"]
-            [::std::mem::offset_of!(TerminalWriteStop, kind) - 12usize];
+            [::core::mem::offset_of!(TerminalWriteStop, kind) - 12usize];
         ["Offset of field: TerminalWriteStop::introducer"]
-            [::std::mem::offset_of!(TerminalWriteStop, introducer) - 16usize];
+            [::core::mem::offset_of!(TerminalWriteStop, introducer) - 16usize];
         ["Offset of field: TerminalWriteStop::end"]
-            [::std::mem::offset_of!(TerminalWriteStop, end) - 20usize];
+            [::core::mem::offset_of!(TerminalWriteStop, end) - 20usize];
         ["Offset of field: TerminalWriteStop::byte"]
-            [::std::mem::offset_of!(TerminalWriteStop, byte) - 24usize];
+            [::core::mem::offset_of!(TerminalWriteStop, byte) - 24usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalScrollbar"][::std::mem::size_of::<TerminalScrollbar>() - 24usize];
-        ["Alignment of TerminalScrollbar"][::std::mem::align_of::<TerminalScrollbar>() - 8usize];
+        ["Size of TerminalScrollbar"][::core::mem::size_of::<TerminalScrollbar>() - 24usize];
+        ["Alignment of TerminalScrollbar"][::core::mem::align_of::<TerminalScrollbar>() - 8usize];
         ["Offset of field: TerminalScrollbar::total"]
-            [::std::mem::offset_of!(TerminalScrollbar, total) - 0usize];
+            [::core::mem::offset_of!(TerminalScrollbar, total) - 0usize];
         ["Offset of field: TerminalScrollbar::offset"]
-            [::std::mem::offset_of!(TerminalScrollbar, offset) - 8usize];
+            [::core::mem::offset_of!(TerminalScrollbar, offset) - 8usize];
         ["Offset of field: TerminalScrollbar::len"]
-            [::std::mem::offset_of!(TerminalScrollbar, len) - 16usize];
+            [::core::mem::offset_of!(TerminalScrollbar, len) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalMemoryUsage"][::std::mem::size_of::<TerminalMemoryUsage>() - 104usize];
+        ["Size of TerminalMemoryUsage"][::core::mem::size_of::<TerminalMemoryUsage>() - 104usize];
         ["Alignment of TerminalMemoryUsage"]
-            [::std::mem::align_of::<TerminalMemoryUsage>() - 8usize];
+            [::core::mem::align_of::<TerminalMemoryUsage>() - 8usize];
         ["Offset of field: TerminalMemoryUsage::size"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, size) - 0usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, size) - 0usize];
         ["Offset of field: TerminalMemoryUsage::compression_supported"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, compression_supported) - 4usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, compression_supported) - 4usize];
         ["Offset of field: TerminalMemoryUsage::primary_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_pages) - 8usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_pages) - 8usize];
         ["Offset of field: TerminalMemoryUsage::primary_virtual_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_virtual_bytes) - 16usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_virtual_bytes) - 16usize];
         ["Offset of field: TerminalMemoryUsage::primary_resident_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_resident_bytes) - 24usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_resident_bytes) - 24usize];
         ["Offset of field: TerminalMemoryUsage::primary_compressed_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_compressed_pages) - 32usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_compressed_pages) - 32usize];
         ["Offset of field: TerminalMemoryUsage::primary_compressed_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_compressed_bytes) - 40usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_compressed_bytes) - 40usize];
         ["Offset of field: TerminalMemoryUsage::primary_image_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, primary_image_bytes) - 48usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, primary_image_bytes) - 48usize];
         ["Offset of field: TerminalMemoryUsage::alternate_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_pages) - 56usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_pages) - 56usize];
         ["Offset of field: TerminalMemoryUsage::alternate_virtual_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_virtual_bytes) - 64usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_virtual_bytes) - 64usize];
         ["Offset of field: TerminalMemoryUsage::alternate_resident_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_resident_bytes) - 72usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_resident_bytes) - 72usize];
         ["Offset of field: TerminalMemoryUsage::alternate_compressed_pages"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_pages) - 80usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_pages) - 80usize];
         ["Offset of field: TerminalMemoryUsage::alternate_compressed_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_bytes) - 88usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_compressed_bytes) - 88usize];
         ["Offset of field: TerminalMemoryUsage::alternate_image_bytes"]
-            [::std::mem::offset_of!(TerminalMemoryUsage, alternate_image_bytes) - 96usize];
+            [::core::mem::offset_of!(TerminalMemoryUsage, alternate_image_bytes) - 96usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownStringSequence"]
-            [::std::mem::size_of::<TerminalUnknownStringSequence>() - 12usize];
+            [::core::mem::size_of::<TerminalUnknownStringSequence>() - 12usize];
         ["Alignment of TerminalUnknownStringSequence"]
-            [::std::mem::align_of::<TerminalUnknownStringSequence>() - 4usize];
+            [::core::mem::align_of::<TerminalUnknownStringSequence>() - 4usize];
         ["Offset of field: TerminalUnknownStringSequence::truncated"]
-            [::std::mem::offset_of!(TerminalUnknownStringSequence, truncated) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownStringSequence, truncated) - 0usize];
         ["Offset of field: TerminalUnknownStringSequence::content"]
-            [::std::mem::offset_of!(TerminalUnknownStringSequence, content) - 4usize];
+            [::core::mem::offset_of!(TerminalUnknownStringSequence, content) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownOscSequence"]
-            [::std::mem::size_of::<TerminalUnknownOscSequence>() - 16usize];
+            [::core::mem::size_of::<TerminalUnknownOscSequence>() - 16usize];
         ["Alignment of TerminalUnknownOscSequence"]
-            [::std::mem::align_of::<TerminalUnknownOscSequence>() - 4usize];
+            [::core::mem::align_of::<TerminalUnknownOscSequence>() - 4usize];
         ["Offset of field: TerminalUnknownOscSequence::truncated"]
-            [::std::mem::offset_of!(TerminalUnknownOscSequence, truncated) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownOscSequence, truncated) - 0usize];
         ["Offset of field: TerminalUnknownOscSequence::content"]
-            [::std::mem::offset_of!(TerminalUnknownOscSequence, content) - 4usize];
+            [::core::mem::offset_of!(TerminalUnknownOscSequence, content) - 4usize];
         ["Offset of field: TerminalUnknownOscSequence::terminator"]
-            [::std::mem::offset_of!(TerminalUnknownOscSequence, terminator) - 12usize];
+            [::core::mem::offset_of!(TerminalUnknownOscSequence, terminator) - 12usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownSequenceValue"]
-            [::std::mem::size_of::<TerminalUnknownSequenceValue>() - 128usize];
+            [::core::mem::size_of::<TerminalUnknownSequenceValue>() - 128usize];
         ["Alignment of TerminalUnknownSequenceValue"]
-            [::std::mem::align_of::<TerminalUnknownSequenceValue>() - 8usize];
+            [::core::mem::align_of::<TerminalUnknownSequenceValue>() - 8usize];
         ["Offset of field: TerminalUnknownSequenceValue::apc"]
-            [::std::mem::offset_of!(TerminalUnknownSequenceValue, apc) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequenceValue, apc) - 0usize];
         ["Offset of field: TerminalUnknownSequenceValue::osc"]
-            [::std::mem::offset_of!(TerminalUnknownSequenceValue, osc) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequenceValue, osc) - 0usize];
         ["Offset of field: TerminalUnknownSequenceValue::_padding"]
-            [::std::mem::offset_of!(TerminalUnknownSequenceValue, _padding) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequenceValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalUnknownSequence"]
-            [::std::mem::size_of::<TerminalUnknownSequence>() - 136usize];
+            [::core::mem::size_of::<TerminalUnknownSequence>() - 136usize];
         ["Alignment of TerminalUnknownSequence"]
-            [::std::mem::align_of::<TerminalUnknownSequence>() - 8usize];
+            [::core::mem::align_of::<TerminalUnknownSequence>() - 8usize];
         ["Offset of field: TerminalUnknownSequence::tag"]
-            [::std::mem::offset_of!(TerminalUnknownSequence, tag) - 0usize];
+            [::core::mem::offset_of!(TerminalUnknownSequence, tag) - 0usize];
         ["Offset of field: TerminalUnknownSequence::value"]
-            [::std::mem::offset_of!(TerminalUnknownSequence, value) - 8usize];
+            [::core::mem::offset_of!(TerminalUnknownSequence, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardContent"][::std::mem::size_of::<ClipboardContent>() - 16usize];
-        ["Alignment of ClipboardContent"][::std::mem::align_of::<ClipboardContent>() - 4usize];
+        ["Size of ClipboardContent"][::core::mem::size_of::<ClipboardContent>() - 16usize];
+        ["Alignment of ClipboardContent"][::core::mem::align_of::<ClipboardContent>() - 4usize];
         ["Offset of field: ClipboardContent::mime"]
-            [::std::mem::offset_of!(ClipboardContent, mime) - 0usize];
+            [::core::mem::offset_of!(ClipboardContent, mime) - 0usize];
         ["Offset of field: ClipboardContent::data"]
-            [::std::mem::offset_of!(ClipboardContent, data) - 8usize];
+            [::core::mem::offset_of!(ClipboardContent, data) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardWriteReply"][::std::mem::size_of::<ClipboardWriteReply>() - 12usize];
+        ["Size of ClipboardWriteReply"][::core::mem::size_of::<ClipboardWriteReply>() - 12usize];
         ["Alignment of ClipboardWriteReply"]
-            [::std::mem::align_of::<ClipboardWriteReply>() - 4usize];
+            [::core::mem::align_of::<ClipboardWriteReply>() - 4usize];
         ["Offset of field: ClipboardWriteReply::size"]
-            [::std::mem::offset_of!(ClipboardWriteReply, size) - 0usize];
+            [::core::mem::offset_of!(ClipboardWriteReply, size) - 0usize];
         ["Offset of field: ClipboardWriteReply::result"]
-            [::std::mem::offset_of!(ClipboardWriteReply, result) - 4usize];
+            [::core::mem::offset_of!(ClipboardWriteReply, result) - 4usize];
         ["Offset of field: ClipboardWriteReply::remember"]
-            [::std::mem::offset_of!(ClipboardWriteReply, remember) - 8usize];
+            [::core::mem::offset_of!(ClipboardWriteReply, remember) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardWrite"][::std::mem::size_of::<ClipboardWrite>() - 32usize];
-        ["Alignment of ClipboardWrite"][::std::mem::align_of::<ClipboardWrite>() - 4usize];
+        ["Size of ClipboardWrite"][::core::mem::size_of::<ClipboardWrite>() - 32usize];
+        ["Alignment of ClipboardWrite"][::core::mem::align_of::<ClipboardWrite>() - 4usize];
         ["Offset of field: ClipboardWrite::location"]
-            [::std::mem::offset_of!(ClipboardWrite, location) - 0usize];
+            [::core::mem::offset_of!(ClipboardWrite, location) - 0usize];
         ["Offset of field: ClipboardWrite::contents"]
-            [::std::mem::offset_of!(ClipboardWrite, contents) - 4usize];
+            [::core::mem::offset_of!(ClipboardWrite, contents) - 4usize];
         ["Offset of field: ClipboardWrite::contents_len"]
-            [::std::mem::offset_of!(ClipboardWrite, contents_len) - 8usize];
+            [::core::mem::offset_of!(ClipboardWrite, contents_len) - 8usize];
         ["Offset of field: ClipboardWrite::name"]
-            [::std::mem::offset_of!(ClipboardWrite, name) - 12usize];
+            [::core::mem::offset_of!(ClipboardWrite, name) - 12usize];
         ["Offset of field: ClipboardWrite::granted"]
-            [::std::mem::offset_of!(ClipboardWrite, granted) - 20usize];
+            [::core::mem::offset_of!(ClipboardWrite, granted) - 20usize];
         ["Offset of field: ClipboardWrite::can_remember"]
-            [::std::mem::offset_of!(ClipboardWrite, can_remember) - 21usize];
+            [::core::mem::offset_of!(ClipboardWrite, can_remember) - 21usize];
         ["Offset of field: ClipboardWrite::ctx"]
-            [::std::mem::offset_of!(ClipboardWrite, ctx) - 24usize];
+            [::core::mem::offset_of!(ClipboardWrite, ctx) - 24usize];
         ["Offset of field: ClipboardWrite::reply"]
-            [::std::mem::offset_of!(ClipboardWrite, reply) - 28usize];
+            [::core::mem::offset_of!(ClipboardWrite, reply) - 28usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardReadReply"][::std::mem::size_of::<ClipboardReadReply>() - 28usize];
-        ["Alignment of ClipboardReadReply"][::std::mem::align_of::<ClipboardReadReply>() - 4usize];
+        ["Size of ClipboardReadReply"][::core::mem::size_of::<ClipboardReadReply>() - 28usize];
+        ["Alignment of ClipboardReadReply"][::core::mem::align_of::<ClipboardReadReply>() - 4usize];
         ["Offset of field: ClipboardReadReply::size"]
-            [::std::mem::offset_of!(ClipboardReadReply, size) - 0usize];
+            [::core::mem::offset_of!(ClipboardReadReply, size) - 0usize];
         ["Offset of field: ClipboardReadReply::result"]
-            [::std::mem::offset_of!(ClipboardReadReply, result) - 4usize];
+            [::core::mem::offset_of!(ClipboardReadReply, result) - 4usize];
         ["Offset of field: ClipboardReadReply::contents"]
-            [::std::mem::offset_of!(ClipboardReadReply, contents) - 8usize];
+            [::core::mem::offset_of!(ClipboardReadReply, contents) - 8usize];
         ["Offset of field: ClipboardReadReply::contents_len"]
-            [::std::mem::offset_of!(ClipboardReadReply, contents_len) - 12usize];
+            [::core::mem::offset_of!(ClipboardReadReply, contents_len) - 12usize];
         ["Offset of field: ClipboardReadReply::available"]
-            [::std::mem::offset_of!(ClipboardReadReply, available) - 16usize];
+            [::core::mem::offset_of!(ClipboardReadReply, available) - 16usize];
         ["Offset of field: ClipboardReadReply::available_len"]
-            [::std::mem::offset_of!(ClipboardReadReply, available_len) - 20usize];
+            [::core::mem::offset_of!(ClipboardReadReply, available_len) - 20usize];
         ["Offset of field: ClipboardReadReply::remember"]
-            [::std::mem::offset_of!(ClipboardReadReply, remember) - 24usize];
+            [::core::mem::offset_of!(ClipboardReadReply, remember) - 24usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of ClipboardRead"][::std::mem::size_of::<ClipboardRead>() - 36usize];
-        ["Alignment of ClipboardRead"][::std::mem::align_of::<ClipboardRead>() - 4usize];
+        ["Size of ClipboardRead"][::core::mem::size_of::<ClipboardRead>() - 36usize];
+        ["Alignment of ClipboardRead"][::core::mem::align_of::<ClipboardRead>() - 4usize];
         ["Offset of field: ClipboardRead::location"]
-            [::std::mem::offset_of!(ClipboardRead, location) - 0usize];
+            [::core::mem::offset_of!(ClipboardRead, location) - 0usize];
         ["Offset of field: ClipboardRead::mimes"]
-            [::std::mem::offset_of!(ClipboardRead, mimes) - 4usize];
+            [::core::mem::offset_of!(ClipboardRead, mimes) - 4usize];
         ["Offset of field: ClipboardRead::mimes_len"]
-            [::std::mem::offset_of!(ClipboardRead, mimes_len) - 8usize];
+            [::core::mem::offset_of!(ClipboardRead, mimes_len) - 8usize];
         ["Offset of field: ClipboardRead::list"]
-            [::std::mem::offset_of!(ClipboardRead, list) - 12usize];
+            [::core::mem::offset_of!(ClipboardRead, list) - 12usize];
         ["Offset of field: ClipboardRead::name"]
-            [::std::mem::offset_of!(ClipboardRead, name) - 16usize];
+            [::core::mem::offset_of!(ClipboardRead, name) - 16usize];
         ["Offset of field: ClipboardRead::granted"]
-            [::std::mem::offset_of!(ClipboardRead, granted) - 24usize];
+            [::core::mem::offset_of!(ClipboardRead, granted) - 24usize];
         ["Offset of field: ClipboardRead::can_remember"]
-            [::std::mem::offset_of!(ClipboardRead, can_remember) - 25usize];
+            [::core::mem::offset_of!(ClipboardRead, can_remember) - 25usize];
         ["Offset of field: ClipboardRead::ctx"]
-            [::std::mem::offset_of!(ClipboardRead, ctx) - 28usize];
+            [::core::mem::offset_of!(ClipboardRead, ctx) - 28usize];
         ["Offset of field: ClipboardRead::reply"]
-            [::std::mem::offset_of!(ClipboardRead, reply) - 32usize];
+            [::core::mem::offset_of!(ClipboardRead, reply) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalDesktopNotification"]
-            [::std::mem::size_of::<TerminalDesktopNotification>() - 16usize];
+            [::core::mem::size_of::<TerminalDesktopNotification>() - 16usize];
         ["Alignment of TerminalDesktopNotification"]
-            [::std::mem::align_of::<TerminalDesktopNotification>() - 4usize];
+            [::core::mem::align_of::<TerminalDesktopNotification>() - 4usize];
         ["Offset of field: TerminalDesktopNotification::title"]
-            [::std::mem::offset_of!(TerminalDesktopNotification, title) - 0usize];
+            [::core::mem::offset_of!(TerminalDesktopNotification, title) - 0usize];
         ["Offset of field: TerminalDesktopNotification::body"]
-            [::std::mem::offset_of!(TerminalDesktopNotification, body) - 8usize];
+            [::core::mem::offset_of!(TerminalDesktopNotification, body) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalProgressReport"]
-            [::std::mem::size_of::<TerminalProgressReport>() - 8usize];
+            [::core::mem::size_of::<TerminalProgressReport>() - 8usize];
         ["Alignment of TerminalProgressReport"]
-            [::std::mem::align_of::<TerminalProgressReport>() - 4usize];
+            [::core::mem::align_of::<TerminalProgressReport>() - 4usize];
         ["Offset of field: TerminalProgressReport::state"]
-            [::std::mem::offset_of!(TerminalProgressReport, state) - 0usize];
+            [::core::mem::offset_of!(TerminalProgressReport, state) - 0usize];
         ["Offset of field: TerminalProgressReport::progress"]
-            [::std::mem::offset_of!(TerminalProgressReport, progress) - 4usize];
+            [::core::mem::offset_of!(TerminalProgressReport, progress) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalProgramStatus"][::std::mem::size_of::<TerminalProgramStatus>() - 44usize];
+        ["Size of TerminalProgramStatus"]
+            [::core::mem::size_of::<TerminalProgramStatus>() - 44usize];
         ["Alignment of TerminalProgramStatus"]
-            [::std::mem::align_of::<TerminalProgramStatus>() - 4usize];
+            [::core::mem::align_of::<TerminalProgramStatus>() - 4usize];
         ["Offset of field: TerminalProgramStatus::state"]
-            [::std::mem::offset_of!(TerminalProgramStatus, state) - 0usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, state) - 0usize];
         ["Offset of field: TerminalProgramStatus::kind"]
-            [::std::mem::offset_of!(TerminalProgramStatus, kind) - 4usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, kind) - 4usize];
         ["Offset of field: TerminalProgramStatus::progress"]
-            [::std::mem::offset_of!(TerminalProgramStatus, progress) - 8usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, progress) - 8usize];
         ["Offset of field: TerminalProgramStatus::id"]
-            [::std::mem::offset_of!(TerminalProgramStatus, id) - 12usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, id) - 12usize];
         ["Offset of field: TerminalProgramStatus::app"]
-            [::std::mem::offset_of!(TerminalProgramStatus, app) - 20usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, app) - 20usize];
         ["Offset of field: TerminalProgramStatus::title"]
-            [::std::mem::offset_of!(TerminalProgramStatus, title) - 28usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, title) - 28usize];
         ["Offset of field: TerminalProgramStatus::message"]
-            [::std::mem::offset_of!(TerminalProgramStatus, message) - 36usize];
+            [::core::mem::offset_of!(TerminalProgramStatus, message) - 36usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalSemanticPrompt"]
-            [::std::mem::size_of::<TerminalSemanticPrompt>() - 32usize];
+            [::core::mem::size_of::<TerminalSemanticPrompt>() - 32usize];
         ["Alignment of TerminalSemanticPrompt"]
-            [::std::mem::align_of::<TerminalSemanticPrompt>() - 4usize];
+            [::core::mem::align_of::<TerminalSemanticPrompt>() - 4usize];
         ["Offset of field: TerminalSemanticPrompt::kind"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, kind) - 0usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, kind) - 0usize];
         ["Offset of field: TerminalSemanticPrompt::prompt_kind"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, prompt_kind) - 4usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, prompt_kind) - 4usize];
         ["Offset of field: TerminalSemanticPrompt::has_exit_code"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, has_exit_code) - 8usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, has_exit_code) - 8usize];
         ["Offset of field: TerminalSemanticPrompt::exit_code"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, exit_code) - 12usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, exit_code) - 12usize];
         ["Offset of field: TerminalSemanticPrompt::command"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, command) - 16usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, command) - 16usize];
         ["Offset of field: TerminalSemanticPrompt::error"]
-            [::std::mem::offset_of!(TerminalSemanticPrompt, error) - 24usize];
+            [::core::mem::offset_of!(TerminalSemanticPrompt, error) - 24usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalResizeWindowGrid"]
-            [::std::mem::size_of::<TerminalResizeWindowGrid>() - 4usize];
+            [::core::mem::size_of::<TerminalResizeWindowGrid>() - 4usize];
         ["Alignment of TerminalResizeWindowGrid"]
-            [::std::mem::align_of::<TerminalResizeWindowGrid>() - 2usize];
+            [::core::mem::align_of::<TerminalResizeWindowGrid>() - 2usize];
         ["Offset of field: TerminalResizeWindowGrid::rows"]
-            [::std::mem::offset_of!(TerminalResizeWindowGrid, rows) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindowGrid, rows) - 0usize];
         ["Offset of field: TerminalResizeWindowGrid::columns"]
-            [::std::mem::offset_of!(TerminalResizeWindowGrid, columns) - 2usize];
+            [::core::mem::offset_of!(TerminalResizeWindowGrid, columns) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of TerminalResizeWindowValue"]
-            [::std::mem::size_of::<TerminalResizeWindowValue>() - 16usize];
+            [::core::mem::size_of::<TerminalResizeWindowValue>() - 16usize];
         ["Alignment of TerminalResizeWindowValue"]
-            [::std::mem::align_of::<TerminalResizeWindowValue>() - 8usize];
+            [::core::mem::align_of::<TerminalResizeWindowValue>() - 8usize];
         ["Offset of field: TerminalResizeWindowValue::grid"]
-            [::std::mem::offset_of!(TerminalResizeWindowValue, grid) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindowValue, grid) - 0usize];
         ["Offset of field: TerminalResizeWindowValue::_padding"]
-            [::std::mem::offset_of!(TerminalResizeWindowValue, _padding) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindowValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalResizeWindow"][::std::mem::size_of::<TerminalResizeWindow>() - 24usize];
+        ["Size of TerminalResizeWindow"][::core::mem::size_of::<TerminalResizeWindow>() - 24usize];
         ["Alignment of TerminalResizeWindow"]
-            [::std::mem::align_of::<TerminalResizeWindow>() - 8usize];
+            [::core::mem::align_of::<TerminalResizeWindow>() - 8usize];
         ["Offset of field: TerminalResizeWindow::tag"]
-            [::std::mem::offset_of!(TerminalResizeWindow, tag) - 0usize];
+            [::core::mem::offset_of!(TerminalResizeWindow, tag) - 0usize];
         ["Offset of field: TerminalResizeWindow::value"]
-            [::std::mem::offset_of!(TerminalResizeWindow, value) - 8usize];
+            [::core::mem::offset_of!(TerminalResizeWindow, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of TerminalModeConfig"][::std::mem::size_of::<TerminalModeConfig>() - 4usize];
-        ["Alignment of TerminalModeConfig"][::std::mem::align_of::<TerminalModeConfig>() - 2usize];
+        ["Size of TerminalModeConfig"][::core::mem::size_of::<TerminalModeConfig>() - 4usize];
+        ["Alignment of TerminalModeConfig"][::core::mem::align_of::<TerminalModeConfig>() - 2usize];
         ["Offset of field: TerminalModeConfig::mode"]
-            [::std::mem::offset_of!(TerminalModeConfig, mode) - 0usize];
+            [::core::mem::offset_of!(TerminalModeConfig, mode) - 0usize];
         ["Offset of field: TerminalModeConfig::value"]
-            [::std::mem::offset_of!(TerminalModeConfig, value) - 2usize];
+            [::core::mem::offset_of!(TerminalModeConfig, value) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateOverscan"][::std::mem::size_of::<RenderStateOverscan>() - 4usize];
+        ["Size of RenderStateOverscan"][::core::mem::size_of::<RenderStateOverscan>() - 4usize];
         ["Alignment of RenderStateOverscan"]
-            [::std::mem::align_of::<RenderStateOverscan>() - 2usize];
+            [::core::mem::align_of::<RenderStateOverscan>() - 2usize];
         ["Offset of field: RenderStateOverscan::above"]
-            [::std::mem::offset_of!(RenderStateOverscan, above) - 0usize];
+            [::core::mem::offset_of!(RenderStateOverscan, above) - 0usize];
         ["Offset of field: RenderStateOverscan::below"]
-            [::std::mem::offset_of!(RenderStateOverscan, below) - 2usize];
+            [::core::mem::offset_of!(RenderStateOverscan, below) - 2usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateRowId"][::std::mem::size_of::<RenderStateRowId>() - 16usize];
-        ["Alignment of RenderStateRowId"][::std::mem::align_of::<RenderStateRowId>() - 8usize];
+        ["Size of RenderStateRowId"][::core::mem::size_of::<RenderStateRowId>() - 16usize];
+        ["Alignment of RenderStateRowId"][::core::mem::align_of::<RenderStateRowId>() - 8usize];
         ["Offset of field: RenderStateRowId::bits"]
-            [::std::mem::offset_of!(RenderStateRowId, bits) - 0usize];
+            [::core::mem::offset_of!(RenderStateRowId, bits) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
         ["Size of RenderStateRowSelection"]
-            [::std::mem::size_of::<RenderStateRowSelection>() - 8usize];
+            [::core::mem::size_of::<RenderStateRowSelection>() - 8usize];
         ["Alignment of RenderStateRowSelection"]
-            [::std::mem::align_of::<RenderStateRowSelection>() - 4usize];
+            [::core::mem::align_of::<RenderStateRowSelection>() - 4usize];
         ["Offset of field: RenderStateRowSelection::size"]
-            [::std::mem::offset_of!(RenderStateRowSelection, size) - 0usize];
+            [::core::mem::offset_of!(RenderStateRowSelection, size) - 0usize];
         ["Offset of field: RenderStateRowSelection::start_x"]
-            [::std::mem::offset_of!(RenderStateRowSelection, start_x) - 4usize];
+            [::core::mem::offset_of!(RenderStateRowSelection, start_x) - 4usize];
         ["Offset of field: RenderStateRowSelection::end_x"]
-            [::std::mem::offset_of!(RenderStateRowSelection, end_x) - 6usize];
+            [::core::mem::offset_of!(RenderStateRowSelection, end_x) - 6usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateCursor"][::std::mem::size_of::<RenderStateCursor>() - 20usize];
-        ["Alignment of RenderStateCursor"][::std::mem::align_of::<RenderStateCursor>() - 4usize];
+        ["Size of RenderStateCursor"][::core::mem::size_of::<RenderStateCursor>() - 20usize];
+        ["Alignment of RenderStateCursor"][::core::mem::align_of::<RenderStateCursor>() - 4usize];
         ["Offset of field: RenderStateCursor::size"]
-            [::std::mem::offset_of!(RenderStateCursor, size) - 0usize];
+            [::core::mem::offset_of!(RenderStateCursor, size) - 0usize];
         ["Offset of field: RenderStateCursor::viewport_has_value"]
-            [::std::mem::offset_of!(RenderStateCursor, viewport_has_value) - 4usize];
+            [::core::mem::offset_of!(RenderStateCursor, viewport_has_value) - 4usize];
         ["Offset of field: RenderStateCursor::viewport_x"]
-            [::std::mem::offset_of!(RenderStateCursor, viewport_x) - 6usize];
+            [::core::mem::offset_of!(RenderStateCursor, viewport_x) - 6usize];
         ["Offset of field: RenderStateCursor::viewport_y"]
-            [::std::mem::offset_of!(RenderStateCursor, viewport_y) - 8usize];
+            [::core::mem::offset_of!(RenderStateCursor, viewport_y) - 8usize];
         ["Offset of field: RenderStateCursor::wide_tail"]
-            [::std::mem::offset_of!(RenderStateCursor, wide_tail) - 10usize];
+            [::core::mem::offset_of!(RenderStateCursor, wide_tail) - 10usize];
         ["Offset of field: RenderStateCursor::visible"]
-            [::std::mem::offset_of!(RenderStateCursor, visible) - 11usize];
+            [::core::mem::offset_of!(RenderStateCursor, visible) - 11usize];
         ["Offset of field: RenderStateCursor::blinking"]
-            [::std::mem::offset_of!(RenderStateCursor, blinking) - 12usize];
+            [::core::mem::offset_of!(RenderStateCursor, blinking) - 12usize];
         ["Offset of field: RenderStateCursor::password_input"]
-            [::std::mem::offset_of!(RenderStateCursor, password_input) - 13usize];
+            [::core::mem::offset_of!(RenderStateCursor, password_input) - 13usize];
         ["Offset of field: RenderStateCursor::visual_style"]
-            [::std::mem::offset_of!(RenderStateCursor, visual_style) - 16usize];
+            [::core::mem::offset_of!(RenderStateCursor, visual_style) - 16usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of RenderStateColors"][::std::mem::size_of::<RenderStateColors>() - 784usize];
-        ["Alignment of RenderStateColors"][::std::mem::align_of::<RenderStateColors>() - 4usize];
+        ["Size of RenderStateColors"][::core::mem::size_of::<RenderStateColors>() - 784usize];
+        ["Alignment of RenderStateColors"][::core::mem::align_of::<RenderStateColors>() - 4usize];
         ["Offset of field: RenderStateColors::size"]
-            [::std::mem::offset_of!(RenderStateColors, size) - 0usize];
+            [::core::mem::offset_of!(RenderStateColors, size) - 0usize];
         ["Offset of field: RenderStateColors::background"]
-            [::std::mem::offset_of!(RenderStateColors, background) - 4usize];
+            [::core::mem::offset_of!(RenderStateColors, background) - 4usize];
         ["Offset of field: RenderStateColors::foreground"]
-            [::std::mem::offset_of!(RenderStateColors, foreground) - 7usize];
+            [::core::mem::offset_of!(RenderStateColors, foreground) - 7usize];
         ["Offset of field: RenderStateColors::cursor"]
-            [::std::mem::offset_of!(RenderStateColors, cursor) - 10usize];
+            [::core::mem::offset_of!(RenderStateColors, cursor) - 10usize];
         ["Offset of field: RenderStateColors::cursor_has_value"]
-            [::std::mem::offset_of!(RenderStateColors, cursor_has_value) - 13usize];
+            [::core::mem::offset_of!(RenderStateColors, cursor_has_value) - 13usize];
         ["Offset of field: RenderStateColors::palette"]
-            [::std::mem::offset_of!(RenderStateColors, palette) - 14usize];
+            [::core::mem::offset_of!(RenderStateColors, palette) - 14usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SgrUnknown"][::std::mem::size_of::<SgrUnknown>() - 16usize];
-        ["Alignment of SgrUnknown"][::std::mem::align_of::<SgrUnknown>() - 4usize];
+        ["Size of SgrUnknown"][::core::mem::size_of::<SgrUnknown>() - 16usize];
+        ["Alignment of SgrUnknown"][::core::mem::align_of::<SgrUnknown>() - 4usize];
         ["Offset of field: SgrUnknown::full_ptr"]
-            [::std::mem::offset_of!(SgrUnknown, full_ptr) - 0usize];
+            [::core::mem::offset_of!(SgrUnknown, full_ptr) - 0usize];
         ["Offset of field: SgrUnknown::full_len"]
-            [::std::mem::offset_of!(SgrUnknown, full_len) - 4usize];
+            [::core::mem::offset_of!(SgrUnknown, full_len) - 4usize];
         ["Offset of field: SgrUnknown::partial_ptr"]
-            [::std::mem::offset_of!(SgrUnknown, partial_ptr) - 8usize];
+            [::core::mem::offset_of!(SgrUnknown, partial_ptr) - 8usize];
         ["Offset of field: SgrUnknown::partial_len"]
-            [::std::mem::offset_of!(SgrUnknown, partial_len) - 12usize];
+            [::core::mem::offset_of!(SgrUnknown, partial_len) - 12usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SgrAttributeValue"][::std::mem::size_of::<SgrAttributeValue>() - 64usize];
-        ["Alignment of SgrAttributeValue"][::std::mem::align_of::<SgrAttributeValue>() - 8usize];
+        ["Size of SgrAttributeValue"][::core::mem::size_of::<SgrAttributeValue>() - 64usize];
+        ["Alignment of SgrAttributeValue"][::core::mem::align_of::<SgrAttributeValue>() - 8usize];
         ["Offset of field: SgrAttributeValue::unknown"]
-            [::std::mem::offset_of!(SgrAttributeValue, unknown) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, unknown) - 0usize];
         ["Offset of field: SgrAttributeValue::underline"]
-            [::std::mem::offset_of!(SgrAttributeValue, underline) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, underline) - 0usize];
         ["Offset of field: SgrAttributeValue::underline_color"]
-            [::std::mem::offset_of!(SgrAttributeValue, underline_color) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, underline_color) - 0usize];
         ["Offset of field: SgrAttributeValue::underline_color_256"]
-            [::std::mem::offset_of!(SgrAttributeValue, underline_color_256) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, underline_color_256) - 0usize];
         ["Offset of field: SgrAttributeValue::direct_color_fg"]
-            [::std::mem::offset_of!(SgrAttributeValue, direct_color_fg) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, direct_color_fg) - 0usize];
         ["Offset of field: SgrAttributeValue::direct_color_bg"]
-            [::std::mem::offset_of!(SgrAttributeValue, direct_color_bg) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, direct_color_bg) - 0usize];
         ["Offset of field: SgrAttributeValue::bg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, bg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::fg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, fg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, fg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::bright_bg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, bright_bg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bright_bg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::bright_fg_8"]
-            [::std::mem::offset_of!(SgrAttributeValue, bright_fg_8) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bright_fg_8) - 0usize];
         ["Offset of field: SgrAttributeValue::bg_256"]
-            [::std::mem::offset_of!(SgrAttributeValue, bg_256) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, bg_256) - 0usize];
         ["Offset of field: SgrAttributeValue::fg_256"]
-            [::std::mem::offset_of!(SgrAttributeValue, fg_256) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, fg_256) - 0usize];
         ["Offset of field: SgrAttributeValue::_padding"]
-            [::std::mem::offset_of!(SgrAttributeValue, _padding) - 0usize];
+            [::core::mem::offset_of!(SgrAttributeValue, _padding) - 0usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SgrAttribute"][::std::mem::size_of::<SgrAttribute>() - 72usize];
-        ["Alignment of SgrAttribute"][::std::mem::align_of::<SgrAttribute>() - 8usize];
-        ["Offset of field: SgrAttribute::tag"][::std::mem::offset_of!(SgrAttribute, tag) - 0usize];
+        ["Size of SgrAttribute"][::core::mem::size_of::<SgrAttribute>() - 72usize];
+        ["Alignment of SgrAttribute"][::core::mem::align_of::<SgrAttribute>() - 8usize];
+        ["Offset of field: SgrAttribute::tag"][::core::mem::offset_of!(SgrAttribute, tag) - 0usize];
         ["Offset of field: SgrAttribute::value"]
-            [::std::mem::offset_of!(SgrAttribute, value) - 8usize];
+            [::core::mem::offset_of!(SgrAttribute, value) - 8usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of SysImage"][::std::mem::size_of::<SysImage>() - 16usize];
-        ["Alignment of SysImage"][::std::mem::align_of::<SysImage>() - 4usize];
-        ["Offset of field: SysImage::width"][::std::mem::offset_of!(SysImage, width) - 0usize];
-        ["Offset of field: SysImage::height"][::std::mem::offset_of!(SysImage, height) - 4usize];
-        ["Offset of field: SysImage::data"][::std::mem::offset_of!(SysImage, data) - 8usize];
+        ["Size of SysImage"][::core::mem::size_of::<SysImage>() - 16usize];
+        ["Alignment of SysImage"][::core::mem::align_of::<SysImage>() - 4usize];
+        ["Offset of field: SysImage::width"][::core::mem::offset_of!(SysImage, width) - 0usize];
+        ["Offset of field: SysImage::height"][::core::mem::offset_of!(SysImage, height) - 4usize];
+        ["Offset of field: SysImage::data"][::core::mem::offset_of!(SysImage, data) - 8usize];
         ["Offset of field: SysImage::data_len"]
-            [::std::mem::offset_of!(SysImage, data_len) - 12usize];
+            [::core::mem::offset_of!(SysImage, data_len) - 12usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of MousePosition"][::std::mem::size_of::<MousePosition>() - 8usize];
-        ["Alignment of MousePosition"][::std::mem::align_of::<MousePosition>() - 4usize];
-        ["Offset of field: MousePosition::x"][::std::mem::offset_of!(MousePosition, x) - 0usize];
-        ["Offset of field: MousePosition::y"][::std::mem::offset_of!(MousePosition, y) - 4usize];
+        ["Size of MousePosition"][::core::mem::size_of::<MousePosition>() - 8usize];
+        ["Alignment of MousePosition"][::core::mem::align_of::<MousePosition>() - 4usize];
+        ["Offset of field: MousePosition::x"][::core::mem::offset_of!(MousePosition, x) - 0usize];
+        ["Offset of field: MousePosition::y"][::core::mem::offset_of!(MousePosition, y) - 4usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of MouseEncoderSize"][::std::mem::size_of::<MouseEncoderSize>() - 36usize];
-        ["Alignment of MouseEncoderSize"][::std::mem::align_of::<MouseEncoderSize>() - 4usize];
+        ["Size of MouseEncoderSize"][::core::mem::size_of::<MouseEncoderSize>() - 36usize];
+        ["Alignment of MouseEncoderSize"][::core::mem::align_of::<MouseEncoderSize>() - 4usize];
         ["Offset of field: MouseEncoderSize::size"]
-            [::std::mem::offset_of!(MouseEncoderSize, size) - 0usize];
+            [::core::mem::offset_of!(MouseEncoderSize, size) - 0usize];
         ["Offset of field: MouseEncoderSize::screen_width"]
-            [::std::mem::offset_of!(MouseEncoderSize, screen_width) - 4usize];
+            [::core::mem::offset_of!(MouseEncoderSize, screen_width) - 4usize];
         ["Offset of field: MouseEncoderSize::screen_height"]
-            [::std::mem::offset_of!(MouseEncoderSize, screen_height) - 8usize];
+            [::core::mem::offset_of!(MouseEncoderSize, screen_height) - 8usize];
         ["Offset of field: MouseEncoderSize::cell_width"]
-            [::std::mem::offset_of!(MouseEncoderSize, cell_width) - 12usize];
+            [::core::mem::offset_of!(MouseEncoderSize, cell_width) - 12usize];
         ["Offset of field: MouseEncoderSize::cell_height"]
-            [::std::mem::offset_of!(MouseEncoderSize, cell_height) - 16usize];
+            [::core::mem::offset_of!(MouseEncoderSize, cell_height) - 16usize];
         ["Offset of field: MouseEncoderSize::padding_top"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_top) - 20usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_top) - 20usize];
         ["Offset of field: MouseEncoderSize::padding_bottom"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_bottom) - 24usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_bottom) - 24usize];
         ["Offset of field: MouseEncoderSize::padding_right"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_right) - 28usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_right) - 28usize];
         ["Offset of field: MouseEncoderSize::padding_left"]
-            [::std::mem::offset_of!(MouseEncoderSize, padding_left) - 32usize];
+            [::core::mem::offset_of!(MouseEncoderSize, padding_left) - 32usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
-        ["Size of Paste"][::std::mem::size_of::<Paste>() - 32usize];
-        ["Alignment of Paste"][::std::mem::align_of::<Paste>() - 4usize];
-        ["Offset of field: Paste::size"][::std::mem::offset_of!(Paste, size) - 0usize];
-        ["Offset of field: Paste::location"][::std::mem::offset_of!(Paste, location) - 4usize];
-        ["Offset of field: Paste::source"][::std::mem::offset_of!(Paste, source) - 8usize];
-        ["Offset of field: Paste::mimes"][::std::mem::offset_of!(Paste, mimes) - 12usize];
-        ["Offset of field: Paste::mimes_len"][::std::mem::offset_of!(Paste, mimes_len) - 16usize];
-        ["Offset of field: Paste::reader"][::std::mem::offset_of!(Paste, reader) - 20usize];
+        ["Size of Paste"][::core::mem::size_of::<Paste>() - 32usize];
+        ["Alignment of Paste"][::core::mem::align_of::<Paste>() - 4usize];
+        ["Offset of field: Paste::size"][::core::mem::offset_of!(Paste, size) - 0usize];
+        ["Offset of field: Paste::location"][::core::mem::offset_of!(Paste, location) - 4usize];
+        ["Offset of field: Paste::source"][::core::mem::offset_of!(Paste, source) - 8usize];
+        ["Offset of field: Paste::mimes"][::core::mem::offset_of!(Paste, mimes) - 12usize];
+        ["Offset of field: Paste::mimes_len"][::core::mem::offset_of!(Paste, mimes_len) - 16usize];
+        ["Offset of field: Paste::reader"][::core::mem::offset_of!(Paste, reader) - 20usize];
         ["Offset of field: Paste::allow_unsafe"]
-            [::std::mem::offset_of!(Paste, allow_unsafe) - 28usize];
+            [::core::mem::offset_of!(Paste, allow_unsafe) - 28usize];
     };
 }
