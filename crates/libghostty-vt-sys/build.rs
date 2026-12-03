@@ -96,6 +96,7 @@ fn main() {
 
     println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_CPU");
     println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_OPTIMIZE");
+    println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_SIMD");
     println!("cargo:rerun-if-env-changed=GHOSTTY_SOURCE_DIR");
     println!("cargo:rerun-if-env-changed=GHOSTTY_ZIG_SYSTEM_DIR");
     println!("cargo:rerun-if-env-changed=ZIG");
@@ -165,6 +166,7 @@ fn build_vendored(link_mode: LinkMode, target: &str) {
     let zig_global_cache_dir = out_dir.join("zig-global-cache");
 
     let optimize = zig_optimize_mode();
+    let simd = zig_simd_enabled();
     let cpu = env::var("LIBGHOSTTY_VT_SYS_CPU").unwrap_or_else(|_| "baseline".to_owned());
     assert!(
         !cpu.is_empty(),
@@ -207,6 +209,7 @@ fn build_vendored(link_mode: LinkMode, target: &str) {
         .arg("build")
         .arg("-Demit-lib-vt=true")
         .arg(format!("-Doptimize={optimize}"))
+        .arg(format!("-Dsimd={simd}"))
         // Cargo artifacts may run on older CPUs than the build host. Without
         // an explicit CPU model, Zig may emit host-specific instructions that
         // make distributed binaries fail with an illegal instruction. Users
@@ -430,6 +433,24 @@ fn zig_optimize_mode() -> &'static str {
     match env::var("OPT_LEVEL").as_deref() {
         Ok("s") | Ok("z") => "ReleaseSmall",
         _ => "ReleaseFast",
+    }
+}
+
+/// Decide whether to build Ghostty's SIMD-accelerated code paths.
+///
+/// Ghostty exposes this as `zig build -Dsimd=...`. Valgrind builds should turn
+/// it off so the generated library uses scalar fallbacks instead of pulling in
+/// the C++ highway/simdutf implementation block.
+fn zig_simd_enabled() -> bool {
+    match env::var("LIBGHOSTTY_VT_SYS_SIMD") {
+        Ok(value) => match value.as_str() {
+            "1" | "true" | "True" | "TRUE" => true,
+            "0" | "false" | "False" | "FALSE" => false,
+            other => {
+                panic!("LIBGHOSTTY_VT_SYS_SIMD must be one of true, false, 1, 0 (got '{other}')")
+            }
+        },
+        Err(_) => true,
     }
 }
 
