@@ -30,6 +30,7 @@
 use std::{marker::PhantomData, mem::MaybeUninit, ptr::NonNull};
 
 use crate::{
+    alloc::Object,
     error::{Error, Result, from_optional_result_uninit, from_result, from_result_with_len},
     ffi,
     point::{self, Point},
@@ -39,7 +40,7 @@ use crate::{
 };
 
 /// Methods related to [grid references](crate::grid_ref).
-impl Terminal<'_> {
+impl<'alloc> Terminal<'alloc> {
     /// Resolve a point in the terminal grid to a grid reference.
     ///
     /// Resolves the given point (which can be in active, viewport, screen,
@@ -82,7 +83,8 @@ impl Terminal<'_> {
     ///
     /// If the tracked grid reference outlives this terminal, the handle remains
     /// valid, but it will always return `false` or `Ok(None)`.
-    pub fn track_grid_ref(&self, point: Point) -> Result<TrackedGridRef> {
+    /// The tracked reference uses this terminal's allocator.
+    pub fn track_grid_ref(&self, point: Point) -> Result<TrackedGridRef<'alloc>> {
         crate::sys::GATE.freeze();
 
         let mut raw: ffi::TrackedGridRef = std::ptr::null_mut();
@@ -91,7 +93,9 @@ impl Terminal<'_> {
         };
         from_result(result)?;
 
-        let inner = NonNull::new(raw).ok_or(Error::InvalidValue)?;
+        // Upstream retains the terminal's allocator to free the handle even
+        // after the terminal is gone. Preserve that allocator's lifetime.
+        let inner = Object::new(raw)?;
         Ok(TrackedGridRef::new(inner, self.inner.ptr))
     }
 
@@ -271,19 +275,31 @@ impl GridRef<'_> {
 ///
 /// If the tracked grid reference outlives the terminal it is created from,
 /// it remains valid, but all APIs return either `false` or `Ok(None)`.
+/// It uses the allocator of the terminal it was created from.
+///
+/// ```compile_fail,E0597
+/// use libghostty_vt::{alloc::Allocator, point::{Point, Coordinate}, Terminal};
+///
+/// let tracked = {
+///     let allocator = Allocator::GLOBAL;
+///     let terminal = Terminal::new_in(&allocator, 80, 24).unwrap();
+///     terminal.track_grid_ref(Point::Active(Coordinate { x: 0, y: 0 })).unwrap()
+/// }; // The allocator cannot be dropped while `tracked` still needs it.
+/// drop(tracked);
+/// ```
 ///
 /// Each tracked reference adds bookkeeping to terminal mutations. Use them
 /// sparingly for long-lived anchors such as selections, search state, marks,
 /// or application-side bookmarks.
 #[derive(Debug)]
-pub struct TrackedGridRef {
-    inner: NonNull<ffi::TrackedGridRefImpl>,
+pub struct TrackedGridRef<'alloc> {
+    inner: Object<'alloc, ffi::TrackedGridRefImpl>,
     terminal: NonNull<ffi::TerminalImpl>,
 }
 
-impl TrackedGridRef {
+impl<'alloc> TrackedGridRef<'alloc> {
     pub(crate) fn new(
-        inner: NonNull<ffi::TrackedGridRefImpl>,
+        inner: Object<'alloc, ffi::TrackedGridRefImpl>,
         terminal: NonNull<ffi::TerminalImpl>,
     ) -> Self {
         Self { inner, terminal }
@@ -296,7 +312,7 @@ impl TrackedGridRef {
     #[must_use]
     pub fn has_value(&self) -> bool {
         crate::sys::GATE.freeze();
-        unsafe { ffi::ghostty_tracked_grid_ref_has_value(self.inner.as_ptr()) }
+        unsafe { ffi::ghostty_tracked_grid_ref_has_value(self.inner.as_raw()) }
     }
 
     /// Snapshot a tracked grid reference into a regular [`GridRef`].
@@ -319,7 +335,7 @@ impl TrackedGridRef {
 
         let mut grid_ref = MaybeUninit::zeroed();
         let result = unsafe {
-            ffi::ghostty_tracked_grid_ref_snapshot(self.inner.as_ptr(), grid_ref.as_mut_ptr())
+            ffi::ghostty_tracked_grid_ref_snapshot(self.inner.as_raw(), grid_ref.as_mut_ptr())
         };
 
         from_optional_result_uninit(result, grid_ref).map(|value| {
@@ -354,7 +370,7 @@ impl TrackedGridRef {
         let mut point = MaybeUninit::<ffi::PointCoordinate>::zeroed();
         let result = unsafe {
             ffi::ghostty_tracked_grid_ref_point(
-                self.inner.as_ptr(),
+                self.inner.as_raw(),
                 space.into_raw(),
                 point.as_mut_ptr(),
             )
@@ -382,7 +398,7 @@ impl TrackedGridRef {
         // on the Rust side.
         let result = unsafe {
             ffi::ghostty_tracked_grid_ref_set(
-                self.inner.as_ptr(),
+                self.inner.as_raw(),
                 terminal.inner.as_raw(),
                 point.into(),
             )
@@ -392,9 +408,9 @@ impl TrackedGridRef {
     }
 }
 
-impl Drop for TrackedGridRef {
+impl Drop for TrackedGridRef<'_> {
     fn drop(&mut self) {
         crate::sys::GATE.freeze();
-        unsafe { ffi::ghostty_tracked_grid_ref_free(self.inner.as_ptr()) }
+        unsafe { ffi::ghostty_tracked_grid_ref_free(self.inner.as_raw()) }
     }
 }
