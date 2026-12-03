@@ -275,8 +275,7 @@ impl GridRef<'_> {
 ///
 /// If the tracked grid reference outlives the terminal it is created from,
 /// it remains valid, but all APIs return either `false` or `Ok(None)`.
-/// It must still be dropped before the terminal's allocator, which frees
-/// the handle even after the terminal is gone.
+/// It uses the allocator of the terminal it was created from.
 ///
 /// ```compile_fail,E0597
 /// use libghostty_vt::{alloc::Allocator, point::{Point, Coordinate}, Terminal};
