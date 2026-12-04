@@ -256,8 +256,9 @@ fn build_vendored(link_mode: LinkMode, target: &str) {
     // Pass -Dtarget only for non-iOS cross targets; native builds let zig
     // auto-detect the host. iOS builds run host-native inside the xcframework
     // emit, so they must not pass -Dtarget or a global --sysroot.
-    if target != host && ios_platform.is_none() {
-        let zig_target = zig_target(target);
+    if ios_platform.is_none()
+        && let Some(zig_target) = explicit_zig_target(target, &host)
+    {
         build.arg(format!("-Dtarget={zig_target}"));
     }
 
@@ -324,6 +325,8 @@ fn build_vendored(link_mode: LinkMode, target: &str) {
 fn emit_static_link_lib(target: &str) {
     if target.contains("windows") {
         println!("cargo:rustc-link-lib=static:+verbatim={WINDOWS_STATIC_LIB_FILE}");
+        // Zig's std calls Rtl* and Nt* functions that only ntdll exports.
+        println!("cargo:rustc-link-lib=dylib=ntdll");
     } else {
         println!("cargo:rustc-link-lib=static=ghostty-vt");
     }
@@ -574,6 +577,22 @@ fn copy_dir_all(src: &Path, dst: &Path) {
                 .unwrap_or_else(|error| panic!("failed to copy {}: {error}", from.display()));
         }
     }
+}
+
+/// The `-Dtarget` to pass, or `None` to let Zig build for the host.
+///
+/// Zig cannot compile the bundled C++ (simdutf, highway) against a cross MSVC
+/// SDK, so an MSVC cross build from a non-Windows host builds the GNU archive,
+/// which lld-link takes (Microsoft link.exe rejects its COMDATs, LNK1143).
+fn explicit_zig_target(target: &str, host: &str) -> Option<String> {
+    if target == host {
+        return None;
+    }
+    if target.ends_with("windows-msvc") && !host.contains("windows") {
+        let arch = target.split('-').next().expect("TARGET has an arch");
+        return Some(format!("{arch}-windows-gnu"));
+    }
+    Some(zig_target(target))
 }
 
 fn zig_target(target: &str) -> String {
