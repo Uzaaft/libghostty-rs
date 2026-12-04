@@ -3555,7 +3555,7 @@ mod tests {
 
         // A kind added upstream later has no Rust value. That the trampoline
         // then skips the closure is checked by the miri mock in
-        // `miri_soundness::resize_window_skips_unknown_tags`.
+        // `soundness_tests::resize_window_skips_unknown_tags`.
         raw.tag = ffi::TerminalResizeWindowTag::GRID + 1;
         // SAFETY: Ditto; an unknown tag makes `from_raw` read nothing else.
         assert_eq!(unsafe { ResizeWindow::from_raw(&raw const raw) }, None);
@@ -3613,7 +3613,7 @@ mod tests {
 
         // A kind added upstream later has no Rust value either. That the
         // trampoline then skips the closure is checked by the miri mock in
-        // `miri_soundness::unknown_sequence_skips_unknown_tags_and_terminators`.
+        // `soundness_tests::unknown_sequence_skips_unknown_tags_and_terminators`.
         raw.tag = ffi::TerminalUnknownSequenceTag::OSC + 1;
         // SAFETY: Ditto; an unknown tag makes `from_raw` read nothing else.
         assert_eq!(unsafe { UnknownSequence::from_raw(&raw const raw) }, None);
@@ -3623,25 +3623,22 @@ mod tests {
 /// Soundness regression tests for
 /// <https://github.com/Uzaaft/libghostty-rs/issues/74>.
 ///
-/// These tests are gated on `cfg(miri)` because they construct the exact
-/// shapes the C API produces and feed them into the safe wrappers, which was
-/// UB before the wrappers stopped building slices and `&str` from unvalidated
-/// FFI input. The module also holds tests that need the mock C API to produce
-/// shapes real libghostty can't yet (e.g. unknown upstream tags). Run with:
+/// The clipboard regressions also run natively. The unknown-tag tests need
+/// the Miri boundary to produce shapes real libghostty can't yet, including
+/// partially initialized unions and unknown upstream tags. Run with:
 ///
 /// ```sh
-/// cargo +nightly miri test -p libghostty-vt miri_soundness
+/// cargo +nightly miri test -p libghostty-vt soundness_tests::
 /// ```
-#[cfg(all(test, miri))]
-mod miri_soundness {
+#[cfg(test)]
+mod soundness_tests {
     use super::*;
-    use crate::Terminal;
-    use std::num::NonZeroU16;
 
     /// Upstream may add resize request kinds without an ABI break, and asks
     /// callbacks to ignore tags they don't handle. The trampoline must skip
     /// the closure for such a tag rather than abort (e.g. by `expect`ing the
     /// conversion inside `extern "C"`), while still delivering known tags.
+    #[cfg(miri)]
     #[test]
     fn resize_window_skips_unknown_tags() {
         #[derive(Default)]
@@ -3684,6 +3681,7 @@ mod miri_soundness {
     /// without a payload) undefined. The trampoline must read only the tag
     /// and then the field it names, and skip the closure for a kind or
     /// terminator it doesn't know, while still delivering known ones.
+    #[cfg(miri)]
     #[test]
     fn unknown_sequence_skips_unknown_tags_and_terminators() {
         #[derive(Default)]
@@ -3751,7 +3749,7 @@ mod miri_soundness {
             ..ffi::ClipboardWrite::default()
         };
         // SAFETY: `raw` outlives the borrow, matching the callback contract.
-        let write = unsafe { ClipboardWrite::from_raw(&raw) };
+        let write = unsafe { ClipboardWrite::from_raw(&raw const raw) };
         assert_eq!(write.contents().count(), 0);
     }
 
