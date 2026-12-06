@@ -193,6 +193,32 @@
 
         cargoArtifacts = craneLib.buildDepsOnly commonArgs;
 
+        # Native builds now consume upstream's Nix library through pkg-config.
+        # Override that library, not just the vendored build-script variable,
+        # so neither scalar builds nor Valgrind reuse a SIMD-enabled archive.
+        ghosttyNonSimd = ghosttySourceLib.override {simd = false;};
+        nonSimdArgs = commonArgs // {
+          pname = "libghostty-vt-non-simd";
+          buildInputs = map (input:
+            if input == ghosttyLib then ghosttyNonSimd else input)
+          commonArgs.buildInputs;
+        };
+        nonSimdCargoArtifacts = craneLib.buildDepsOnly nonSimdArgs;
+
+        # Separate artifacts keep both Rust and Zig in Debug mode. Optimized
+        # code can use instructions Valgrind cannot decode even without SIMD.
+        ciValgrindArgs = nonSimdArgs // {
+          pname = "libghostty-rs-ci-valgrind";
+          cargoExtraArgs = "${commonArgs.cargoExtraArgs} -p libghostty-vt";
+          CARGO_PROFILE = "";
+          buildInputs = map (input:
+            if input == ghosttyNonSimd
+            then ghosttyNonSimd.override {optimize = "Debug";}
+            else input)
+          nonSimdArgs.buildInputs;
+        };
+        ciValgrindCargoArtifacts = craneLib.buildDepsOnly ciValgrindArgs;
+
         application = craneLib.buildPackage (
           commonArgs
           // {
@@ -200,11 +226,35 @@
           }
         );
 
+        libghosttyVtNonSimd = craneLib.buildPackage (
+          nonSimdArgs // {cargoArtifacts = nonSimdCargoArtifacts;}
+        );
+
+        ciValgrind = craneLib.mkCargoDerivation (
+          ciValgrindArgs // {
+            cargoArtifacts = ciValgrindCargoArtifacts;
+            buildPhaseCargoCommand = "";
+            checkPhaseCargoCommand = "cargo valgrind test ${ciValgrindArgs.cargoExtraArgs} -- --test-threads=1";
+            doCheck = true;
+            doInstallCargoArtifacts = false;
+            nativeBuildInputs = commonArgs.nativeBuildInputs ++ [
+              pkgs.cargo-valgrind
+              pkgs.valgrind
+            ];
+            installPhaseCommand = "mkdir -p $out";
+          }
+        );
+
         mdbookkit = pkgs.callPackage ./nix/mdbookkit.nix { };
       in {
-        packages.default = application;
+        packages = {
+          default = application;
+          libghostty-vt-non-simd = libghosttyVtNonSimd;
+        };
 
-        checks = {
+        checks = pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          ci-valgrind = ciValgrind;
+        } // {
           default = application;
 
           cargo-check = craneLib.mkCargoDerivation (
@@ -354,6 +404,7 @@
             pkgs.cmake
             pkgs.ninja
           ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            pkgs.valgrind
             pkgs.libx11
             pkgs.libxcursor
             pkgs.libxrandr
@@ -362,6 +413,8 @@
             pkgs.libGL
             pkgs.libxkbcommon
             pkgs.wayland
+          ] ++ pkgs.lib.optionals (system == "x86_64-linux") [
+            pkgs.cargo-valgrind
           ];
 
           shellHook = ''
