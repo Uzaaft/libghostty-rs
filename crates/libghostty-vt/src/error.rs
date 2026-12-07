@@ -33,6 +33,15 @@ pub enum Error {
     Unsupported,
 }
 
+// Used in `crate::value` as a hypergeneric way to handle both infallible
+// and fallible conversions for AutoGetters and AutoSetters.
+// Is this cursed? Yes.
+impl From<std::convert::Infallible> for Error {
+    fn from(nope: std::convert::Infallible) -> Self {
+        nope
+    }
+}
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

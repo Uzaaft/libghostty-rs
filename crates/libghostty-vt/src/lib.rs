@@ -143,6 +143,7 @@ pub mod snapshot;
 pub mod style;
 pub mod sys;
 pub mod unicode;
+pub mod value;
 
 #[doc(inline)]
 pub use crate::{error::Error, render::RenderState, terminal::Terminal};

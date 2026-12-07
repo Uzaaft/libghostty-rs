@@ -22,82 +22,75 @@ use std::{ffi::CStr, mem::MaybeUninit, slice};
 
 use crate::{Terminal, error::Result, ffi};
 
-/// Methods related to [colors](crate::color).
-impl Terminal<'_> {
-    /// The effective foreground color (override or default).
-    pub fn fg_color(&self) -> Result<Option<Rgb>> {
-        self.get_optional::<ffi::ColorRgb>(ffi::TerminalData::COLOR_FOREGROUND)
-            .map(|v| v.map(Into::into))
-    }
-    /// The default foreground color (ignoring any OSC override).
-    pub fn default_fg_color(&self) -> Result<Option<Rgb>> {
-        self.get_optional::<ffi::ColorRgb>(ffi::TerminalData::COLOR_FOREGROUND_DEFAULT)
-            .map(|v| v.map(Into::into))
-    }
-    /// Set the default foreground color.
-    pub fn set_default_fg_color(&mut self, v: Option<Rgb>) -> Result<&mut Self> {
-        self.set_optional(
-            ffi::TerminalOption::COLOR_FOREGROUND,
-            v.map(ffi::ColorRgb::from).as_ref(),
-        )?;
-        Ok(self)
-    }
+crate::value::keys! {
+    /// Methods related to [colors](crate::color).
+    impl<'alloc, 't> Terminal<'alloc> {
+        tags get = TerminalData, set = TerminalOption;
 
-    /// The effective background color (override or default).
-    pub fn bg_color(&self) -> Result<Option<Rgb>> {
-        self.get_optional::<ffi::ColorRgb>(ffi::TerminalData::COLOR_BACKGROUND)
-            .map(|v| v.map(Into::into))
-    }
-    /// The default background color (ignoring any OSC override).
-    pub fn default_bg_color(&self) -> Result<Option<Rgb>> {
-        self.get_optional::<ffi::ColorRgb>(ffi::TerminalData::COLOR_BACKGROUND_DEFAULT)
-            .map(|v| v.map(Into::into))
-    }
-    /// Set the default background color.
-    pub fn set_default_bg_color(&mut self, v: Option<Rgb>) -> Result<&mut Self> {
-        self.set_optional(
-            ffi::TerminalOption::COLOR_BACKGROUND,
-            v.map(ffi::ColorRgb::from).as_ref(),
-        )?;
-        Ok(self)
-    }
-
-    /// The effective cursor color (override or default).
-    pub fn cursor_color(&self) -> Result<Option<Rgb>> {
-        self.get_optional::<ffi::ColorRgb>(ffi::TerminalData::COLOR_CURSOR)
-            .map(|v| v.map(Into::into))
-    }
-    /// The default cursor color (ignoring any OSC override).
-    pub fn default_cursor_color(&self) -> Result<Option<Rgb>> {
-        self.get_optional::<ffi::ColorRgb>(ffi::TerminalData::COLOR_CURSOR_DEFAULT)
-            .map(|v| v.map(Into::into))
-    }
-    /// Set the default cursor color.
-    pub fn set_default_cursor_color(&mut self, v: Option<Rgb>) -> Result<&mut Self> {
-        self.set_optional(
-            ffi::TerminalOption::COLOR_CURSOR,
-            v.map(ffi::ColorRgb::from).as_ref(),
-        )?;
-        Ok(self)
-    }
-
-    /// The current 256-color palette.
-    pub fn color_palette(&self) -> Result<Palette> {
-        self.get::<RawPalette>(ffi::TerminalData::COLOR_PALETTE)
-            .map(Palette::from)
-    }
-    /// The default 256-color palette (ignoring any OSC overrides).
-    pub fn default_color_palette(&self) -> Result<Palette> {
-        self.get::<RawPalette>(ffi::TerminalData::COLOR_PALETTE_DEFAULT)
-            .map(Palette::from)
-    }
-    /// Set the default 256-color palette.
-    pub fn set_default_color_palette(&mut self, v: Option<Palette>) -> Result<&mut Self> {
-        self.set_optional::<RawPalette>(
-            ffi::TerminalOption::COLOR_PALETTE,
-            v.map(std::convert::Into::into).as_ref(),
-        )?;
-        Ok(self)
+        FgColor: Rgb = ffi::ColorRgb {
+            get {
+                /// The effective foreground color (override or default).
+                COLOR_FOREGROUND as fg_color (optional)
+            }
+        }
+        DefaultFgColor: Rgb = ffi::ColorRgb {
+            get {
+                /// The default foreground color (ignoring any OSC overrides).
+                COLOR_FOREGROUND_DEFAULT as default_fg_color (optional)
+            }
+            set {
+                /// Set the default foreground color.
+                COLOR_FOREGROUND as set_default_fg_color
+            }
+        }
+        BgColor: Rgb = ffi::ColorRgb {
+            get {
+                /// The effective background color (override or default).
+                COLOR_BACKGROUND as bg_color (optional)
+            }
+        }
+        DefaultBgColor: Rgb = ffi::ColorRgb {
+            get {
+                /// The default background color (ignoring any OSC overrides).
+                COLOR_BACKGROUND_DEFAULT as default_bg_color (optional)
+            }
+            set {
+                /// Set the default background color.
+                COLOR_BACKGROUND as set_default_bg_color
+            }
+        }
+        CursorColor: Rgb = ffi::ColorRgb {
+            get {
+                /// The effective cursor color (override or default).
+                COLOR_CURSOR as cursor_color (optional)
+            }
+        }
+        DefaultCursorColor: Rgb = ffi::ColorRgb {
+            get {
+                /// The default cursor color (ignoring any OSC overrides).
+                COLOR_CURSOR_DEFAULT as default_cursor_color (optional)
+            }
+            set {
+                /// Set the default cursor color.
+                COLOR_CURSOR as set_default_cursor_color
+            }
+        }
+        ColorPalette: Palette = RawPalette {
+            get {
+                /// The current 256-color palette.
+                COLOR_PALETTE as color_palette
+            }
+        }
+        DefaultColorPalette: Palette = RawPalette {
+            get {
+                /// The default 256-color palette (ignoring any OSC overrides).
+                COLOR_PALETTE_DEFAULT as default_color_palette
+            }
+            set {
+                /// Set the default 256-color palette.
+                COLOR_PALETTE as set_default_color_palette
+            }
+        }
     }
 }
 
