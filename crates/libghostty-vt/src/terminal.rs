@@ -515,12 +515,12 @@ mod keys {
                     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
                     /// let mut terminal = Terminal::new(80, 24)?;
                     ///
-                    /// // Most titles are plain strings, which pass straight in.
-                    /// terminal.set_title("vim — main.rs")?;
+                    /// // Most titles are plain strings.
+                    /// terminal.set_title("vim — main.rs".as_bytes())?;
                     /// assert_eq!(terminal.title()?, "vim — main.rs".as_bytes());
                     ///
                     /// // Titles are bytes, not UTF-8 strings: this one is Latin-1.
-                    /// terminal.set_title(b"caf\xe9")?;
+                    /// terminal.set_title(&b"caf\xe9"[..])?;
                     /// assert_eq!(terminal.title()?, b"caf\xe9");
                     ///
                     /// // So the bytes `title` returns can be set again unchanged.
@@ -528,8 +528,8 @@ mod keys {
                     /// other.set_title(terminal.title()?)?;
                     /// assert_eq!(other.title()?, b"caf\xe9");
                     ///
-                    /// // An empty title clears it.
-                    /// terminal.set_title("")?;
+                    /// // An empty title or `None` clears it.
+                    /// terminal.set_title(None)?;
                     /// assert!(terminal.title()?.is_empty());
                     /// # Ok(())
                     /// # }
@@ -573,17 +573,17 @@ mod keys {
                     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
                     /// let mut terminal = Terminal::new(80, 24)?;
                     ///
-                    /// // Most paths are plain strings, which pass straight in.
-                    /// terminal.set_pwd("/home/user/src")?;
+                    /// // Most paths are plain strings.
+                    /// terminal.set_pwd("/home/user/src".as_bytes())?;
                     /// assert_eq!(terminal.pwd()?, "/home/user/src".as_bytes());
                     ///
                     /// // The pwd is stored as-is: neither parsed as a URI nor required to be
                     /// // UTF-8.
-                    /// terminal.set_pwd(b"/home/caf\xe9")?;
+                    /// terminal.set_pwd(&b"/home/caf\xe9"[..])?;
                     /// assert_eq!(terminal.pwd()?, b"/home/caf\xe9");
                     ///
-                    /// // An empty pwd clears it.
-                    /// terminal.set_pwd("")?;
+                    /// // An empty or `None` pwd clears it.
+                    /// terminal.set_pwd(None)?;
                     /// assert!(terminal.pwd()?.is_empty());
                     /// # Ok(())
                     /// # }
@@ -1670,7 +1670,7 @@ mod tests {
         assert_eq!(
             pty_output(
                 |terminal| {
-                    terminal.set_terminfo_name("xterm-256color").unwrap();
+                    terminal.set_terminfo_name(&b"xterm-256color"[..]).unwrap();
                 },
                 query
             ),
@@ -1681,7 +1681,7 @@ mod tests {
         assert_eq!(
             pty_output(
                 |terminal| {
-                    terminal.set_terminfo_name(b"x\xff").unwrap();
+                    terminal.set_terminfo_name(&b"x\xff"[..]).unwrap();
                 },
                 query
             ),
@@ -1691,8 +1691,8 @@ mod tests {
         assert_eq!(
             pty_output(
                 |terminal| {
-                    terminal.set_terminfo_name("xterm-256color").unwrap();
-                    terminal.set_terminfo_name("").unwrap();
+                    terminal.set_terminfo_name(&b"xterm-256color"[..]).unwrap();
+                    terminal.set_terminfo_name(&b""[..]).unwrap();
                 },
                 query
             ),
@@ -1701,7 +1701,7 @@ mod tests {
 
         let mut terminal = Terminal::new(8, 2).expect("terminal should initialize");
         assert!(matches!(
-            terminal.set_terminfo_name("x".repeat(129)),
+            terminal.set_terminfo_name("x".repeat(129).as_bytes()),
             Err(Error::InvalidValue)
         ));
     }
@@ -1734,12 +1734,12 @@ mod tests {
             bg_color: StyleColor::Palette(PaletteIndex(42)),
             ..default
         };
-        assert_eq!(terminal.cursor_style().unwrap(), expected);
+        assert_eq!(terminal.cursor_visual_style().unwrap(), expected);
         assert!(!expected.is_default());
 
         terminal.vt_write(b"\x1b[0;2;5;8;53;4:5m");
         assert_eq!(
-            terminal.cursor_style().unwrap(),
+            terminal.cursor_visual_style().unwrap(),
             Style {
                 faint: true,
                 blink: true,
@@ -1750,7 +1750,7 @@ mod tests {
             }
         );
         terminal.vt_write(b"\x1b[0m");
-        assert_eq!(terminal.cursor_style().unwrap(), default);
+        assert_eq!(terminal.cursor_visual_style().unwrap(), default);
     }
 
     #[test]
@@ -1759,9 +1759,9 @@ mod tests {
         let mut render_state = RenderState::new().expect("render state should initialize");
 
         terminal
-            .set_default_cursor_style(Some(CursorStyle::Underline))
+            .set_default_cursor_style(CursorStyle::Underline)
             .expect("default cursor style should update")
-            .set_default_cursor_blink(Some(true))
+            .enable_default_cursor_blink(true)
             .expect("default cursor blink should update");
 
         terminal.vt_write(b"\x1b[0 q");
@@ -1787,9 +1787,9 @@ mod tests {
         let mut terminal = Terminal::new(80, 24).expect("terminal should initialize");
 
         terminal
-            .set_glyph_protocol_enabled(false)
+            .enable_glyph_protocol(false)
             .expect("glyph protocol should disable")
-            .set_glyph_protocol_enabled(true)
+            .enable_glyph_protocol(true)
             .expect("glyph protocol should enable");
     }
     // The next test reaches simdutf, which libghostty-vt DLLs on Windows
@@ -1815,6 +1815,8 @@ mod tests {
 
     #[test]
     fn mouse_shape_follows_osc_22() {
+        use crate::mouse;
+
         let mut terminal = Terminal::new(8, 3).unwrap();
         assert_eq!(terminal.mouse_shape().unwrap(), mouse::Shape::Text);
         // OSC 22 names the shape with its W3C cursor name.
@@ -2002,12 +2004,12 @@ mod tests {
         assert_eq!(request_checksum(&mut terminal), b"");
 
         terminal
-            .set_xt_checksum_report_enabled(true)
+            .enable_xt_checksum_report(true)
             .expect("enabling checksum reports should succeed");
         assert_eq!(request_checksum(&mut terminal), b"\x1bP7!~FEBA\x1b\\");
 
         terminal
-            .set_xt_checksum_report_enabled(false)
+            .enable_xt_checksum_report(false)
             .expect("disabling checksum reports should succeed");
         assert_eq!(request_checksum(&mut terminal), b"");
     }
@@ -2026,7 +2028,7 @@ mod tests {
         // the reply after enabling is still the negated DEC checksum.
         terminal.vt_write(b"\x1b[1#y");
         terminal
-            .set_xt_checksum_report_enabled(true)
+            .enable_xt_checksum_report(true)
             .expect("enabling checksum reports should succeed");
         assert_eq!(request_checksum(&mut terminal), b"\x1bP7!~FEBA\x1b\\");
 
@@ -2045,7 +2047,7 @@ mod tests {
             .expect("pty_write should be registered");
         terminal.vt_write(CHECKSUM_SCREEN);
         terminal
-            .set_xt_checksum_report_enabled(true)
+            .enable_xt_checksum_report(true)
             .expect("enabling checksum reports should succeed");
 
         // Without attributes: 0x41 + 0x42 + 0x43 = 0xC6, negated to 0xFF3A.
@@ -2091,7 +2093,7 @@ mod tests {
             .with_on_pty_write()
             .expect("pty_write should be registered");
         terminal
-            .set_xt_checksum_report_enabled(true)
+            .enable_xt_checksum_report(true)
             .expect("enabling checksum reports should succeed");
 
         // Row 2: column 1 is U+1D400 MATHEMATICAL BOLD CAPITAL A, written

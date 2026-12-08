@@ -35,7 +35,7 @@ pub trait Target<'alloc> {
             Some(v) => Some(S::cval(seed, v)?),
             None => None,
         };
-        let v = v.map_or(std::ptr::null(), |v| &raw const v);
+        let v = v.as_ref().map_or(std::ptr::null(), std::ptr::from_ref);
         unsafe { self.set_ptr::<S>(v) }
     }
 
