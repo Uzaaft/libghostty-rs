@@ -31,7 +31,7 @@ use crate::{
     alloc::Object,
     error::{Error, Result, from_optional_result_uninit, from_result},
     ffi,
-    value::{Getter, Setter, Source, Target, sealed},
+    value::{Getter, MultiSource, Setter, Source, Target, sealed},
 };
 
 #[doc(inline)]
@@ -47,8 +47,8 @@ pub struct Terminal<'alloc> {
 // This is a somewhat strange technique to ensure that this impl block
 // gets placed before all others. We want to make sure our users see the
 // most important functions (new, vt_write, ...) first, and since Rustdoc
-// orders impl blocks lexicographically, if we use an inner module that's
-// prefixed with `_`, it ensures that we'll always be placed first.
+// orders impl blocks in declaration order, if we use an inner module
+// placed before all other keys, it ensures that we'll always be placed first.
 //
 // I too wish there's a less cursed way to do this.
 mod _first {
@@ -332,6 +332,9 @@ mod _first {
     }
 }
 
+// Add the other keys after the first block.
+pub mod keys;
+
 impl sealed::Sealed for Terminal<'_> {}
 impl<'alloc> Source<'alloc> for Terminal<'alloc> {
     fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
@@ -350,6 +353,34 @@ impl<'alloc> Source<'alloc> for Terminal<'alloc> {
         }
     }
 }
+impl<'alloc> MultiSource<'alloc> for Terminal<'alloc> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: crate::value::MultiGetter<For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_terminal_get_multi(
+                self.inner.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
 impl<'alloc> Target<'alloc> for Terminal<'alloc> {
     unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
@@ -366,8 +397,6 @@ impl Drop for Terminal<'_> {
         unsafe { ffi::ghostty_terminal_free(self.inner.as_raw()) }
     }
 }
-
-mod keys;
 
 /// The shape of the cursor.
 ///
@@ -1364,7 +1393,7 @@ mod tests {
 
     #[test]
     fn tracked_grid_ref_survives_terminal_drop() {
-        let allocator = Allocator::GLOBAL;
+        let allocator = crate::alloc::Allocator::GLOBAL;
         let tracked = {
             let mut terminal = Terminal::new_in(&allocator, 5, 3)
                 .expect("terminal should initialize with custom allocator");

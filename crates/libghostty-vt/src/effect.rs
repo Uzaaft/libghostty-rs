@@ -250,7 +250,8 @@ macro_rules! effects {
                         match func {
                             Some(f) => f as *const ::core::ffi::c_void,
                             None => ::core::ptr::null(),
-                        }
+                        },
+                        $crate::value::sealed::Private,
                     )?;
                 }
                 ::core::result::Result::Ok(self)

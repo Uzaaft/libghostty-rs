@@ -170,7 +170,7 @@ async fn main() -> Result<()> {
     // cursor, styles, modes) but knows nothing about the pty or the window.
     let mut terminal = Terminal::new(cols, rows)?;
     terminal
-        .set_scrollback_max_lines(Some(1000))?
+        .set_scrollback_max_lines(1000)?
         .set_terminfo_name(TERM.as_bytes())?;
 
     // The terminal options don't include cell pixel dimensions, so
@@ -182,7 +182,7 @@ async fn main() -> Result<()> {
     terminal
         // Enable Kitty graphics by setting a storage limit.  Without this the
         // terminal rejects all image data.  64 MiB is a generous default.
-        .set_kitty_image_storage_limit(Some(64 * 1024 * 1024))?
+        .set_kitty_image_storage_limit(64 * 1024 * 1024)?
         // Allow images to be transmitted via file, temp file, and shared
         // memory mediums in addition to the default inline (direct) medium.
         // The temp file medium is restricted to the system temp directory.

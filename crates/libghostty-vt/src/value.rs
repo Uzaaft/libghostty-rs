@@ -49,6 +49,52 @@ pub trait Source<'alloc>: sealed::Sealed {
     }
 }
 
+/// A [`Source`] that supports reading from multiple keys in one batched operation.
+///
+/// In critical sections (such as rendering logic) batching reads can be used to
+/// improve performance order to avoid FFI overhead. However because the ergonomics
+/// of batched reads can be quite poor, we recommend using the normal [`Source::get`]
+/// and [`Source::get_optional`] methods when batching does not significantly
+/// increase performance.
+///
+/// If a source does not implement this trait, then it means there's no
+/// way to read data that's more efficient than going through each key one-by-one.
+pub trait MultiSource<'alloc>: Source<'alloc> {
+    /// Get the values of multiple keys in one single batched operation.
+    ///
+    /// Only succeeds if all fetches succeed.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use libghostty_vt::{
+    ///     Terminal,
+    ///     terminal::keys,
+    ///     value::MultiSource,
+    /// };
+    /// # use libghostty_vt::error::Result;
+    /// # fn main() -> Result<()> {
+    /// let mut terminal = Terminal::new(80, 24)?;
+    ///
+    /// // Resize to ensure we have pixel sizes as well
+    /// terminal.resize(69, 42, 12, 20)?;
+    ///
+    /// let (cols, rows, width_px, height_px) = terminal.get_multi::<
+    ///     (keys::Cols, keys::Rows, keys::WidthPx, keys::HeightPx),
+    /// >(Default::default())?;
+    ///
+    /// assert_eq!(cols, Some(69));
+    /// assert_eq!(rows, Some(42));
+    /// assert_eq!(width_px, Some(69 * 12));
+    /// assert_eq!(height_px, Some(42 * 20));
+    /// # Ok(()) }
+    ///
+    /// ```
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: MultiGetter<For<'alloc> = Self>;
+}
+
 /// A target of data that can be written using type-safe [keys](Key).
 ///
 /// This trait is usually implemented by opaque objects like [`crate::Terminal`]
@@ -108,7 +154,7 @@ pub trait Target<'alloc>: sealed::Sealed {
 /// used with [`Source`]s and [`Target`]s, but the [`Key`] trait is here
 /// to store common information between the subtraits.
 pub trait Key: sealed::Sealed {
-    /// The source of the data to be accessed.
+    /// The object whose fields are being accessed.
     ///
     /// The `'alloc` lifetime is here to avoid adding lifetimes to the
     /// key type itself.
@@ -137,6 +183,8 @@ pub trait Key: sealed::Sealed {
 /// This can only be implemented for keys whose `For` associated type
 /// implements [`Source`], in other words, keys for a C object whose
 /// data can be read from.
+///
+/// Methods are for internal use only and have been hidden.
 pub trait Getter<'alloc>: Key
 where
     Self::For<'alloc>: Source<'alloc>,
@@ -151,6 +199,7 @@ where
     /// Convert a C value into the corresponding Rust value.
     ///
     /// A borrow of the source is required for certain keys and their return values.
+    #[doc(hidden)] // impl detail
     fn from_cval<'src>(
         src: &'src Self::For<'alloc>,
         v: Self::CVal,
@@ -159,6 +208,7 @@ where
     /// Optionally initialize the C value with the given seed.
     ///
     /// Defaults to returning an uninitialized [`MaybeUninit`].
+    #[doc(hidden)] // impl detail
     fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
         MaybeUninit::uninit()
     }
@@ -169,6 +219,8 @@ where
 /// This can only be implemented for keys whose `For` associated type
 /// implements [`Target`], in other words, keys for a C object whose
 /// data can be written to.
+///
+/// Methods are for internal use only and have been hidden.
 pub trait Setter<'alloc>: Key
 where
     Self::For<'alloc>: Target<'alloc>,
@@ -181,6 +233,7 @@ where
     const TAG: std::ffi::c_int;
 
     /// Convert a Rust value into the corresponding C value.
+    #[doc(hidden)] // impl detail
     fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal>;
 }
 
@@ -380,7 +433,7 @@ macro_rules! keys {
     //
     // Case with custom lifetime
     (@methods $name:ident, $value:ty, $vlt:lifetime, {
-        $(get { $(#[$gm:meta])* $gtag:ident as $gfn:ident $(($greq:ident))? $(|$gv:ident $(,$src: ident)?| $gbody:expr)? })?
+        $(get { $(#[$gm:meta])* $gtag:ident as $gfn:ident $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
         $(set { $(#[$sm:meta])* $stag:ident as $sfn:ident $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
     }) => {
         $(
@@ -392,7 +445,7 @@ macro_rules! keys {
     };
     // Case without custom lifetime
     (@methods $name:ident, $value:ty, , {
-        $(get { $(#[$gm:meta])* $gtag:ident as $gfn:ident $(($greq:ident))? $(|$gv:ident| $gbody:expr)? })?
+        $(get { $(#[$gm:meta])* $gtag:ident as $gfn:ident $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
         $(set { $(#[$sm:meta])* $stag:ident as $sfn:ident $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
     }) => {
         $(
@@ -401,6 +454,31 @@ macro_rules! keys {
         $(
             $crate::value::keys!(@setter_method $name, $value, , $sfn, [$(#[$sm])*], [$($sreq)?]);
         )?
+    };
+
+    (@doc $source:ty, {
+        $(get { $(#[$gm:meta])* $gtag:ident as $gfn:ident $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
+        $(set { $(#[$sm:meta])* $stag:ident as $sfn:ident $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
+    }) => {
+        concat!(
+            "Key type for [`",
+            stringify!($source),
+            "`].\n\n",
+            $(
+            "Corresponding getter: [`",
+            stringify!($source),
+            "::",
+            stringify!($gfn),
+            "`]. ",
+            )?
+            $(
+            "Corresponding getter: [`",
+            stringify!($source),
+            "::",
+            stringify!($sfn),
+            "`]. ",
+            )?
+        )
     };
 
     // Finally, the main entrypoint that ties everything together:
@@ -414,7 +492,7 @@ macro_rules! keys {
         }
     ) => {
         $(
-            #[doc = concat!("Key type for [`", stringify!($source), "`].")]
+            #[doc = $crate::value::keys!(@doc $source, { $($body)* })]
             #[derive(Debug, Clone, Copy)]
             pub struct $name;
             impl $crate::value::sealed::Sealed for $name {}
@@ -428,3 +506,117 @@ macro_rules! keys {
     };
 }
 pub(crate) use keys;
+
+/// Trait for tuples of [`Getter`] keys.
+///
+/// Methods are for internal use only and have been hidden.
+pub trait MultiGetter {
+    /// The source of the data to be accessed.
+    ///
+    /// The `'alloc` lifetime is here to avoid adding lifetimes to the
+    /// key type itself.
+    type For<'alloc>;
+
+    /// Array of getter tags for this key tuple.
+    const TAGS: &'static [::std::ffi::c_int];
+    // const TAGS: [std::ffi::c_int; N];
+
+    /// Tuple of the types used to initialize C values, before they're
+    /// written to by the C library during fetching ([`Getter`]) or
+    /// received by the C library during updating ([`Setter`]).
+    ///
+    /// The vast majority of keys do not need a seed value, so most of
+    /// the seed types are `()`.
+    type Seeds;
+
+    /// Tuple of the types of the fields associated with the keys in the C API,
+    /// wrapped in [`MaybeUninit`]s.
+    type CVals;
+
+    /// `[*mut c_void; N]` for the impl's arity.
+    #[doc(hidden)] // impl detail
+    type OutPtrs: AsMut<[*mut ::core::ffi::c_void]>;
+
+    /// Tuple of the types of the fields associated with the keys in the Rust API.
+    ///
+    /// Since field data can borrow from the owning C object, there's
+    /// a `'src` lifetime marker to denote the borrow relationship.
+    type Values<'src>;
+
+    /// Optionally initialize the tuple of C values given a tuple of seeds,
+    /// delegating to each tuple member's [`Getter::init_cval`] implementation.
+    #[doc(hidden)] // impl detail
+    fn init_cvals(seeds: Self::Seeds) -> Self::CVals;
+
+    /// Convert a mutable tuple of (possibly uninitialized) C values
+    /// into an array of type-erased out pointers for the FFI call.
+    #[doc(hidden)] // impl detail
+    fn out_ptrs(raw: &mut Self::CVals) -> Self::OutPtrs;
+
+    /// Convert the tuple of C values back into Rust values.
+    #[doc(hidden)] // impl detail
+    fn from_cvals<'alloc, 'src>(
+        src: &'src Self::For<'alloc>,
+        raw: Self::CVals,
+    ) -> Result<Self::Values<'src>>;
+}
+
+/// We love macros in this household.
+macro_rules! impl_multi_getter {
+    ($N:literal; ($T0:ident, $i0:tt) $(, ($Tn:ident, $in:tt))* $(,)?) => {
+        impl<$T0 $(, $Tn)*> MultiGetter for ($T0, $($Tn,)*)
+        where
+            $T0: for<'alloc> Getter<'alloc>,
+            for<'alloc> $T0::For<'alloc>: Source<'alloc>,
+            $( $Tn: for<'alloc> Getter<'alloc, For<'alloc> = $T0::For<'alloc>>, )*
+        {
+            type For<'alloc> = $T0::For<'alloc>;
+            const TAGS: &'static [::core::ffi::c_int] = &[$T0::TAG, $($Tn::TAG),*];
+
+            type Seeds = ($T0::Seed, $($Tn::Seed,)*);
+            type CVals = (
+                ::core::mem::MaybeUninit::<$T0::CVal>,
+                $(::core::mem::MaybeUninit<$Tn::CVal>,)*
+            );
+            type OutPtrs = [*mut ::core::ffi::c_void; $N];
+            type Values<'src> = (
+                ::core::option::Option::<$T0::Value<'src>>,
+                $(::core::option::Option<$Tn::Value<'src>>,)*
+            );
+
+            fn init_cvals(seeds: Self::Seeds) -> Self::CVals {
+                ($T0::init_cval(seeds.$i0), $($Tn::init_cval(seeds.$in),)*)
+            }
+
+            fn out_ptrs(raw: &mut Self::CVals) -> Self::OutPtrs {
+                [(&raw mut raw.$i0).cast() $(, (&raw mut raw.$in).cast())*]
+            }
+
+            fn from_cvals<'alloc, 'src>(
+                src: &'src Self::For<'alloc>,
+                raw: Self::CVals,
+            ) -> $crate::error::Result<Self::Values<'src>> {
+                Ok((
+                    $T0::from_cval(src, unsafe { raw.$i0.assume_init() })?,
+                    $( $Tn::from_cval(src, unsafe { raw.$in.assume_init() })?, )*
+                ))
+            }
+        }
+    };
+}
+
+impl_multi_getter!(1; (T0, 0));
+impl_multi_getter!(2; (T0, 0), (T1, 1));
+impl_multi_getter!(3; (T0, 0), (T1, 1), (T2, 2));
+impl_multi_getter!(4; (T0, 0), (T1, 1), (T2, 2), (T3, 3));
+impl_multi_getter!(5; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4));
+impl_multi_getter!(6; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5));
+impl_multi_getter!(7; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5), (T6, 6));
+impl_multi_getter!(8; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5), (T6, 6), (T7, 7));
+impl_multi_getter!(9; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5), (T6, 6), (T7, 7), (T8, 8));
+impl_multi_getter!(10; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5), (T6, 6), (T7, 7), (T8, 8), (T9, 9));
+impl_multi_getter!(11; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5), (T6, 6), (T7, 7), (T8, 8), (T9, 9), (T10, 10));
+impl_multi_getter!(12; (T0, 0), (T1, 1), (T2, 2), (T3, 3), (T4, 4), (T5, 5), (T6, 6), (T7, 7), (T8, 8), (T9, 9), (T10, 10), (T11, 11));
+// The standard library stops at arity 12.
+// If you need more, please stop and examine yourself and
+// ask yourself: "How's my life gone so terribly wrong!?"
