@@ -171,7 +171,7 @@ async fn main() -> Result<()> {
     let mut terminal = Terminal::new(cols, rows)?;
     terminal
         .set_scrollback_max_lines(Some(1000))?
-        .set_terminfo_name(TERM)?;
+        .set_terminfo_name(TERM.as_bytes())?;
 
     // The terminal options don't include cell pixel dimensions, so
     // issue an initial resize to set them.  Kitty image sizes depend on
@@ -186,9 +186,9 @@ async fn main() -> Result<()> {
         // Allow images to be transmitted via file, temp file, and shared
         // memory mediums in addition to the default inline (direct) medium.
         // The temp file medium is restricted to the system temp directory.
-        .set_kitty_image_from_file_allowed(true)?
-        .set_kitty_image_temp_file_dir(Some(&std::env::temp_dir()))?
-        .set_kitty_image_from_shared_mem_allowed(true)?;
+        .allow_kitty_image_from_file(true)?
+        .set_kitty_image_temp_file_dir(&*std::env::temp_dir())?
+        .allow_kitty_image_from_shared_mem(true)?;
 
     // Register effects so the terminal can respond to VT queries (device
     // attributes, mode reports, size queries, etc.) that programs like
