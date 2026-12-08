@@ -144,7 +144,8 @@ pub mod style;
 pub mod sys;
 pub mod unicode;
 // TODO: Find a way to expose this publicly
-pub(crate) mod value;
+// pub(crate) mod value;
+pub mod value;
 
 #[doc(inline)]
 pub use crate::{error::Error, render::RenderState, terminal::Terminal};

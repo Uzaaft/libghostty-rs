@@ -87,7 +87,7 @@ impl<'alloc> Terminal<'alloc> {
         let effs = (&raw const **effs).cast::<std::ffi::c_void>();
 
         // SAFETY: Userdata doesn't really have a defined type, so we can pass in whatever
-        unsafe { self.set_ptr::<Userdata>(effs)? };
+        unsafe { self.set_ptr::<Userdata>(effs, value::sealed::Private)? };
 
         Ok(Effects {
             terminal: self,
@@ -160,7 +160,7 @@ macro_rules! effects {
         impl $crate::terminal::Terminal<'_> {
             fn unregister_effects(&mut self) -> ::core::result::Result<(), $crate::error::Error> {
                 // SAFETY: Effects are designed to be unset.
-                unsafe { $(self.set_ptr::<keys::$trait>(::core::ptr::null())?;)* }
+                unsafe { $(self.set_ptr::<keys::$trait>(::core::ptr::null(), $crate::value::sealed::Private)?;)* }
                 Ok(())
             }
         }

@@ -31,7 +31,7 @@ use crate::{
     alloc::Object,
     error::{Error, Result, from_optional_result_uninit, from_result},
     ffi,
-    value::{Getter, Setter, Source, Target},
+    value::{Getter, Setter, Source, Target, sealed},
 };
 
 #[doc(inline)]
@@ -332,6 +332,7 @@ mod _first {
     }
 }
 
+impl sealed::Sealed for Terminal<'_> {}
 impl<'alloc> Source<'alloc> for Terminal<'alloc> {
     fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
@@ -350,7 +351,7 @@ impl<'alloc> Source<'alloc> for Terminal<'alloc> {
     }
 }
 impl<'alloc> Target<'alloc> for Terminal<'alloc> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal) -> Result<()>
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
         S: Setter<'alloc, For<'alloc> = Self>,
     {
