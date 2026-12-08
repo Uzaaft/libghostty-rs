@@ -81,6 +81,8 @@ pub(crate) mod terminal_keys {
                     /// [`Terminal::vt_write`] or [`Terminal::reset`]).
                     ///
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_GRAPHICS as kitty_graphics |v, src| Ok(Some(super::Graphics {
                         inner: Ref::new(v)?,
                         terminal: src.inner.as_raw(),
@@ -94,6 +96,8 @@ pub(crate) mod terminal_keys {
                     /// A value of zero means the Kitty graphics protocol is disabled.
                     ///
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_IMAGE_STORAGE_LIMIT as kitty_image_storage_limit
                 }
                 set {
@@ -107,6 +111,8 @@ pub(crate) mod terminal_keys {
                     /// limit.
                     ///
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_IMAGE_STORAGE_LIMIT as set_kitty_image_storage_limit
                 }
             }
@@ -116,6 +122,8 @@ pub(crate) mod terminal_keys {
                     /// active screen.
                     ///
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_IMAGE_MEDIUM_FILE as is_kitty_image_from_file_allowed
                 }
                 set {
@@ -134,6 +142,8 @@ pub(crate) mod terminal_keys {
                     ///
                     /// Returns a borrowed path, valid until the next mutating terminal call
                     /// (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_IMAGE_MEDIUM_TEMP_FILE as kitty_image_temp_file_dir (optional) |v| {
                         // If not disabled at build time yet the string is empty,
                         // then the medium itself is disabled. Return None in this case.
@@ -180,6 +190,8 @@ pub(crate) mod terminal_keys {
                     /// on the active screen.
                     ///
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_IMAGE_MEDIUM_SHARED_MEM as is_kitty_image_from_shared_mem_allowed
                 }
                 set {
@@ -197,7 +209,6 @@ pub(crate) mod terminal_keys {
                     /// This prevents malicious input from causing unbounded memory allocation.
                     /// A `None` value removes all overrides, reverting to the built-in defaults.
                     APC_MAX_BYTES_KITTY as set_kitty_apc_max_bytes
-
                 }
             }
         }
