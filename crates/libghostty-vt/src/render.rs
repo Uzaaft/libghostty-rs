@@ -1476,7 +1476,7 @@ impl CellIteration<'_, '_> {
 
     /// The resolved background color of the cell.
     ///
-    /// Flattens the three possible sources: [`Cell::bg_color_rgb`],
+    /// Flattens the three possible sources: [`Cell::bg_rgb_color`],
     /// [`Cell::bg_color_palette`] (looked up in the palette), or the
     /// style's [`bg_color`][Style::bg_color].
     ///
@@ -2390,7 +2390,8 @@ mod tests {
 
     #[test]
     fn cell_get_multi_matches_scalar_getters() {
-        use crate::screen::{CellContentTag, CellSemanticContent, CellWide, cell};
+        use crate::screen::{CellContentTag, CellSemanticContent, CellWide, keys};
+        use crate::value::MultiSource;
 
         let mut terminal = Terminal::new(8, 1).unwrap();
         // Keep styling and hyperlink flags independent to catch swapped outputs.
@@ -2416,37 +2417,41 @@ mod tests {
                 semantic,
                 duplicate,
             ) = cell
-                .get_multi((
-                    cell::HasHyperlink,
-                    cell::Codepoint,
-                    cell::ContentTag,
-                    cell::HasStyling,
-                    cell::Wide,
-                    cell::StyleId,
-                    cell::HasText,
-                    cell::Protected,
-                    cell::SemanticContent,
-                    cell::Codepoint,
-                ))
+                .get_multi::<(
+                    keys::HasHyperlink,
+                    keys::Codepoint,
+                    keys::ContentTag,
+                    keys::HasStyling,
+                    keys::Wide,
+                    keys::StyleId,
+                    keys::HasText,
+                    keys::Protected,
+                    keys::SemanticContent,
+                    keys::Codepoint,
+                )>(Default::default())
                 .unwrap();
             assert_eq!(
                 (
                     codepoint, tag, wide, text, styling, style, hyperlink, protected, semantic
                 ),
                 (
-                    cell.codepoint().unwrap(),
-                    cell.content_tag().unwrap(),
-                    cell.wide().unwrap(),
-                    cell.has_text().unwrap(),
-                    cell.has_styling().unwrap(),
-                    cell.style_id().unwrap(),
-                    cell.has_hyperlink().unwrap(),
-                    cell.is_protected().unwrap(),
-                    cell.semantic_content().unwrap()
+                    Some(cell.codepoint().unwrap()),
+                    Some(cell.content_tag().unwrap()),
+                    Some(cell.wide().unwrap()),
+                    Some(cell.has_text().unwrap()),
+                    Some(cell.has_styling().unwrap()),
+                    Some(cell.style_id().unwrap()),
+                    Some(cell.has_hyperlink().unwrap()),
+                    Some(cell.is_protected().unwrap()),
+                    Some(cell.semantic_content().unwrap())
                 )
             );
             assert_eq!(duplicate, codepoint);
-            assert_eq!(cell.get_multi((cell::Codepoint,)).unwrap(), (codepoint,));
+            assert_eq!(
+                cell.get_multi::<(keys::Codepoint,)>(Default::default())
+                    .unwrap(),
+                (codepoint,)
+            );
         }
         // Independent expectations catch a shared error in a typed key used
         // by both the named getter and the batch path.
@@ -2484,7 +2489,8 @@ mod tests {
         use crate::{
             color::{PaletteIndex, Rgb},
             point::{Coordinate, Point},
-            screen::{CellContentTag, cell},
+            screen::{CellContentTag, keys},
+            value::MultiSource,
         };
 
         let mut terminal = Terminal::new(2, 1).unwrap();
@@ -2492,22 +2498,24 @@ mod tests {
         terminal.vt_write(b"\x1b[48;5;173m\x1b[2K");
         let cell = terminal.grid_ref(point).unwrap().cell().unwrap();
         let (palette, tag) = cell
-            .get_multi((cell::ColorPalette, cell::ContentTag))
+            .get_multi::<(keys::BgColorPalette, keys::ContentTag)>(Default::default())
             .unwrap();
-        assert_eq!(tag, CellContentTag::BgColorPalette);
-        assert_eq!(palette, PaletteIndex(173));
+        assert_eq!(tag, Some(CellContentTag::BgColorPalette));
+        assert_eq!(palette, Some(PaletteIndex(173)));
 
         terminal.vt_write(b"\x1b[48;2;18;52;86m\x1b[2K");
         let cell = terminal.grid_ref(point).unwrap().cell().unwrap();
-        let (tag, rgb) = cell.get_multi((cell::ContentTag, cell::ColorRgb)).unwrap();
-        assert_eq!(tag, CellContentTag::BgColorRgb);
+        let (tag, rgb) = cell
+            .get_multi::<(keys::ContentTag, keys::BgRgbColor)>(Default::default())
+            .unwrap();
+        assert_eq!(tag, Some(CellContentTag::BgColorRgb));
         assert_eq!(
             rgb,
-            Rgb {
+            Some(Rgb {
                 r: 18,
                 g: 52,
                 b: 86
-            }
+            })
         );
     }
 

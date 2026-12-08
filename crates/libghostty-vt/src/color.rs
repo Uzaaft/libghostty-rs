@@ -327,6 +327,12 @@ impl Palette {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PaletteIndex(pub ffi::ColorPaletteIndex);
 
+impl From<ffi::ColorPaletteIndex> for PaletteIndex {
+    fn from(v: ffi::ColorPaletteIndex) -> Self {
+        Self(v)
+    }
+}
+
 impl PaletteIndex {
     #![expect(missing_docs, reason = "self-explanatory")]
     pub const BLACK: PaletteIndex = PaletteIndex(ffi::COLOR_NAMED_BLACK);
