@@ -337,7 +337,7 @@ pub mod keys;
 
 impl sealed::Sealed for Terminal<'_> {}
 impl<'alloc> Source<'alloc> for Terminal<'alloc> {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
     where
         G: Getter<'alloc, For<'alloc> = Self>,
     {
@@ -354,7 +354,7 @@ impl<'alloc> Source<'alloc> for Terminal<'alloc> {
     }
 }
 impl<'alloc> MultiSource<'alloc> for Terminal<'alloc> {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
     where
         M: crate::value::MultiGetter<For<'alloc> = Self>,
     {

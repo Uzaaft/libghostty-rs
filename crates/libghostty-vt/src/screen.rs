@@ -30,7 +30,7 @@ pub struct Row(pub(crate) ffi::Row);
 
 impl value::sealed::Sealed for Row {}
 impl<'alloc> value::Source<'alloc> for Row {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
     where
         G: value::Getter<'alloc, For<'alloc> = Self>,
     {
@@ -46,7 +46,7 @@ impl<'alloc> value::Source<'alloc> for Row {
 }
 
 impl<'alloc> value::MultiSource<'alloc> for Row {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
     where
         M: value::MultiGetter<For<'alloc> = Self>,
     {
@@ -83,7 +83,7 @@ pub struct Cell(pub(crate) ffi::Cell);
 
 impl value::sealed::Sealed for Cell {}
 impl<'alloc> value::Source<'alloc> for Cell {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
     where
         G: value::Getter<'alloc, For<'alloc> = Self>,
     {
@@ -97,9 +97,8 @@ impl<'alloc> value::Source<'alloc> for Cell {
         }
     }
 }
-
 impl<'alloc> value::MultiSource<'alloc> for Cell {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
     where
         M: value::MultiGetter<For<'alloc> = Self>,
     {

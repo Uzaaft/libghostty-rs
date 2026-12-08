@@ -51,7 +51,7 @@ impl value::Key for Userdata {
     type For<'alloc> = Terminal<'alloc>;
     type Seed = ();
     type CVal = std::ffi::c_void;
-    type Value<'src> = std::ffi::c_void;
+    type Value<'src, 'alloc> = std::ffi::c_void;
 }
 impl value::AutoSetter for Userdata {
     const TAG: std::ffi::c_int = ffi::TerminalOption::USERDATA;
@@ -172,7 +172,7 @@ macro_rules! effects {
                 type For<'alloc> = $crate::Terminal<'alloc>;
                 type Seed = ();
                 type CVal = ::core::ffi::c_void;
-                type Value<'src> = ::core::ffi::c_void;
+                type Value<'src, 'alloc> = ::core::ffi::c_void;
             }
             impl $crate::value::AutoSetter for $trait {
                 const TAG: ::core::ffi::c_int = $crate::ffi::TerminalOption::$opt;

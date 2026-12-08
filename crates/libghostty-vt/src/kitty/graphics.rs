@@ -21,6 +21,7 @@ use crate::{
     error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
     ffi,
     selection::Selection,
+    value,
 };
 
 /// Opaque reference to a Kitty graphics image storage.
@@ -304,128 +305,174 @@ impl Graphics<'_> {
     }
 }
 
-impl<'g> Image<'g> {
-    fn get<T>(&self, tag: ffi::KittyGraphicsImageData::Type) -> Result<T> {
+impl<'g> Image<'g> {}
+impl value::sealed::Sealed for Image<'_> {}
+impl<'g> value::Source<'g> for Image<'g> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'g>>>
+    where
+        G: value::Getter<'g, For<'g> = Self>,
+    {
         crate::sys::GATE.freeze();
-        let mut value = MaybeUninit::<T>::zeroed();
+        let mut value = G::init_cval(seed);
         let result = unsafe {
             ffi::ghostty_kitty_graphics_image_get(
                 self.inner.as_raw(),
-                tag,
+                G::TAG,
                 value.as_mut_ptr().cast(),
             )
         };
-        // Since we manually model every possible query, this should never fail.
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl<'g> value::MultiSource<'g> for Image<'g> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'g>>
+    where
+        M: value::MultiGetter<For<'g> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_image_get_multi(
+                self.inner.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &mut written,
+            )
+        };
         from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-    /// Like [`Image::get`], but for keys upstream documents as able to
-    /// return `NO_VALUE` for a valid image. That code means "no value right
-    /// now" rather than a failure, so it becomes `Ok(None)`. Every other
-    /// error, such as `INVALID_VALUE` for a bad handle, stays an `Err`.
-    fn get_optional<T>(&self, tag: ffi::KittyGraphicsImageData::Type) -> Result<Option<T>> {
-        crate::sys::GATE.freeze();
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_image_get(
-                self.inner.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        from_optional_result_uninit(result, value)
-    }
 
-    /// The image ID.
-    pub fn id(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::ID)
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
     }
-    /// The image number.
-    pub fn number(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::NUMBER)
-    }
-    /// Image width in pixels.
-    pub fn width(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::WIDTH)
-    }
-    /// Image height in pixels.
-    pub fn height(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::HEIGHT)
-    }
+}
 
-    /// A value that changes whenever this image's pixels may have changed.
-    ///
-    /// When a program sends the image or replaces it, and when an animation
-    /// moves to a new frame. Use it as part of your texture cache key. If it
-    /// matches the texture you have, you don't need to read the pixels again.
-    /// The render state reports the same value for each of its entries as
-    /// [`ImageIteration::image_generation`](crate::render::ImageIteration::image_generation).
-    ///
-    /// Don't use the image's size or data length to detect changes instead.
-    /// A program can send new pixels of the same size under the same ID.
-    ///
-    /// A value is never reused, not even by another image, another screen, or
-    /// another terminal. It is never 0 for a stored image, so you can use 0
-    /// to mean "no texture yet".
-    ///
-    /// One case doesn't change this value. When a program finishes sending an
-    /// image whose pixels were still on the way, the image keeps its value,
-    /// and [`Image::data`] starts returning the pixels. [`Image::generation`]
-    /// changes when that happens, so read [`Image::data`] again then.
-    pub fn generation(&self) -> Result<u64> {
-        self.get(ffi::KittyGraphicsImageData::GENERATION)
-    }
+/// Accessor keys for [`Image`].
+pub mod keys {
+    use crate::{error::Error, ffi, value};
 
-    /// Pixel format of the image.
-    pub fn format(&self) -> Result<ImageFormat> {
-        self.get::<ffi::KittyImageFormat::Type>(ffi::KittyGraphicsImageData::FORMAT)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
-    /// Compression of the image.
-    pub fn compression(&self) -> Result<Compression> {
-        self.get::<ffi::KittyImageCompression::Type>(ffi::KittyGraphicsImageData::COMPRESSION)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
+    value::keys! {
+        impl<'g> super::Image<'g> {
+            tags get = KittyGraphicsImageData, set = DoesntExist;
 
-    /// The image's pixel data.
-    ///
-    /// Valid as long as the underlying terminal and graphics storage
-    /// are not mutated.
-    ///
-    /// Returns `None` if the image's pixels have not arrived yet. The expected
-    /// size is still available through [`Image::expected_len`].
-    ///
-    /// The data is always fully decoded, uncompressed pixels in the format
-    /// reported by [`Image::format`]: zlib payloads are inflated and PNG
-    /// payloads are decoded to RGBA at transmission time, before the image
-    /// is stored. Consumers can upload this directly to the GPU without any
-    /// decode step.
-    ///
-    /// For an animated image (Kitty graphics animation, actions a=f/a=a) this
-    /// is the pixel data of the current animation frame. The image's
-    /// [generation](Image::generation) changes whenever the current frame
-    /// changes, so generation-keyed caches remain coherent.
-    pub fn data(&self) -> Result<Option<&'g [u8]>> {
-        self.get_optional::<ffi::String>(ffi::KittyGraphicsImageData::PIXELS)
-            .map(|pixels| {
-                pixels.map(|pixels| {
-                    // SAFETY: The pixels remain valid until the terminal is
-                    // mutated, and `'t` borrows the terminal immutably.
-                    unsafe { pixels.to_bytes() }
-                })
-            })
-    }
-
-    /// The size of the image's pixel data in bytes, which is
-    /// `width * height * bytes per pixel` for the reported format.
-    ///
-    /// This is available even before the pixels arrive, when [`Image::data`]
-    /// still returns `None`. In that case the image already counts this many
-    /// bytes against the storage limit. Once the pixels arrive, this equals
-    /// the length of [`Image::data`].
-    pub fn expected_len(&self) -> Result<usize> {
-        self.get(ffi::KittyGraphicsImageData::EXPECTED_LEN)
+            Id: u32 {
+                get {
+                    /// The image ID.
+                    ID as id
+                }
+            }
+            Number: u32 {
+                get {
+                    /// The image number.
+                    NUMBER as number
+                }
+            }
+            Width: u32 {
+                get {
+                    /// Image width in pixels.
+                    WIDTH as width
+                }
+            }
+            Height: u32 {
+                get {
+                    /// Image height in pixels.
+                    HEIGHT as height
+                }
+            }
+            Generation: u64 {
+                get {
+                    /// A value that changes whenever this image's pixels may have changed.
+                    ///
+                    /// When a program sends the image or replaces it, and when an animation
+                    /// moves to a new frame. Use it as part of your texture cache key. If it
+                    /// matches the texture you have, you don't need to read the pixels again.
+                    /// The render state reports the same value for each of its entries as
+                    /// [`ImageIteration::image_generation`](crate::render::ImageIteration::image_generation).
+                    ///
+                    /// Don't use the image's size or data length to detect changes instead.
+                    /// A program can send new pixels of the same size under the same ID.
+                    ///
+                    /// A value is never reused, not even by another image, another screen, or
+                    /// another terminal. It is never 0 for a stored image, so you can use 0
+                    /// to mean "no texture yet".
+                    ///
+                    /// One case doesn't change this value. When a program finishes sending an
+                    /// image whose pixels were still on the way, the image keeps its value,
+                    /// and [`Image::data`] starts returning the pixels. [`Image::generation`]
+                    /// changes when that happens, so read [`Image::data`] again then.
+                    ///
+                    /// [`Image::data`]: super::Image::data
+                    /// [`Image::generation`]: super::Image::generation
+                    GENERATION as generation
+                }
+            }
+            Format: super::ImageFormat = ffi::KittyImageFormat::Type {
+                get {
+                    /// Pixel format of the image.
+                    FORMAT as format |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Compression: super::Compression = ffi::KittyImageCompression::Type {
+                get {
+                    /// Compression of the image.
+                    COMPRESSION as compression |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Data: &'g [u8] = ffi::String {
+                get {
+                    /// The image's pixel data.
+                    ///
+                    /// Valid as long as the underlying terminal and graphics storage
+                    /// are not mutated.
+                    ///
+                    /// Returns `None` if the image's pixels have not arrived yet. The expected
+                    /// size is still available through [`Image::expected_len`].
+                    ///
+                    /// The data is always fully decoded, uncompressed pixels in the format
+                    /// reported by [`Image::format`]: zlib payloads are inflated and PNG
+                    /// payloads are decoded to RGBA at transmission time, before the image
+                    /// is stored. Consumers can upload this directly to the GPU without any
+                    /// decode step.
+                    ///
+                    /// For an animated image (Kitty graphics animation, actions a=f/a=a) this
+                    /// is the pixel data of the current animation frame. The image's
+                    /// [generation](super::Image::generation) changes whenever the current frame
+                    /// changes, so generation-keyed caches remain coherent.
+                    ///
+                    /// [`Image::format`]: super::Image::format
+                    /// [`Image::expected_len`]: super::Image::expected_len
+                    PIXELS as data (optional) |v| Ok(Some(unsafe {
+                        // SAFETY: The pixels remain valid until the terminal is
+                        // mutated, and `'t` borrows the terminal immutably.
+                        v.to_bytes()
+                    }))
+                }
+            }
+            ExpectedLen: usize {
+                get {
+                    /// The size of the image's pixel data in bytes, which is
+                    /// `width * height * bytes per pixel` for the reported format.
+                    ///
+                    /// This is available even before the pixels arrive, when [`Image::data`]
+                    /// still returns `None`. In that case the image already counts this many
+                    /// bytes against the storage limit. Once the pixels arrive, this equals
+                    /// the length of [`Image::data`].
+                    ///
+                    /// [`Image::data`]: super::Image::data
+                    EXPECTED_LEN as expected_len
+                }
+            }
+        }
     }
 }
 

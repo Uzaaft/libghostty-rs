@@ -579,15 +579,15 @@ impl Key for MemoryUsage {
     type For<'alloc> = Terminal<'alloc>;
     type Seed = ();
     type CVal = ffi::TerminalMemoryUsage;
-    type Value<'src> = super::MemoryUsage;
+    type Value<'src, 'alloc> = super::MemoryUsage;
 }
-impl Getter<'_> for MemoryUsage {
+impl<'alloc> Getter<'alloc> for MemoryUsage {
     const TAG: std::ffi::c_int = ffi::TerminalData::MEMORY_USAGE;
 
     fn from_cval<'src>(
         _: &'src Self::For<'_>,
         v: Self::CVal,
-    ) -> crate::error::Result<Option<Self::Value<'src>>> {
+    ) -> crate::error::Result<Option<Self::Value<'src, 'alloc>>> {
         super::MemoryUsage::from_raw(v).map(Some)
     }
     fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {

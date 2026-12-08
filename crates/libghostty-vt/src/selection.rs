@@ -235,7 +235,7 @@ pub(crate) mod terminal_keys {
         type For<'alloc> = Terminal<'alloc>;
         type Seed = ();
         type CVal = ffi::Selection;
-        type Value<'src> = super::Selection<'src>;
+        type Value<'src, 'alloc> = super::Selection<'src>;
     }
     impl<'alloc> value::Getter<'alloc> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
@@ -243,7 +243,7 @@ pub(crate) mod terminal_keys {
         fn from_cval<'src>(
             src: &'src Self::For<'alloc>,
             v: Self::CVal,
-        ) -> Result<Option<Self::Value<'src>>> {
+        ) -> Result<Option<Self::Value<'src, 'alloc>>> {
             Ok(Some(unsafe {
                 super::Selection::from_raw(src.inner.as_raw(), v)
             }))
@@ -252,7 +252,7 @@ pub(crate) mod terminal_keys {
     impl<'alloc> value::Setter<'alloc> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
 
-        fn cval(_: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+        fn cval(_: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
             Ok(v.inner)
         }
     }

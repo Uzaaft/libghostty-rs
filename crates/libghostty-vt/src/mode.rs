@@ -38,7 +38,7 @@ pub(crate) mod terminal_keys {
         type For<'alloc> = Terminal<'alloc>;
         type Seed = super::Mode;
         type CVal = ffi::TerminalModeConfig;
-        type Value<'t> = bool;
+        type Value<'src, 'alloc> = bool;
     }
     impl<'alloc> value::Getter<'alloc> for Mode {
         const TAG: std::ffi::c_int = ffi::TerminalData::MODE;
@@ -46,7 +46,7 @@ pub(crate) mod terminal_keys {
         fn from_cval<'src>(
             _: &'src Self::For<'alloc>,
             v: Self::CVal,
-        ) -> Result<Option<Self::Value<'src>>> {
+        ) -> Result<Option<Self::Value<'src, 'alloc>>> {
             Ok(Some(v.value))
         }
         fn init_cval(seed: Self::Seed) -> MaybeUninit<Self::CVal> {
@@ -56,10 +56,10 @@ pub(crate) mod terminal_keys {
             })
         }
     }
-    impl value::Setter<'_> for Mode {
+    impl<'alloc> value::Setter<'alloc> for Mode {
         const TAG: std::ffi::c_int = ffi::TerminalOption::MODE;
 
-        fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+        fn cval(seed: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
             Ok(ffi::TerminalModeConfig {
                 mode: seed.into(),
                 value: v,
@@ -77,11 +77,11 @@ pub(crate) mod terminal_keys {
         type For<'alloc> = Terminal<'alloc>;
         type Seed = super::Mode;
         type CVal = ffi::TerminalModeConfig;
-        type Value<'src> = bool;
+        type Value<'src, 'alloc> = bool;
     }
-    impl value::Setter<'_> for DefaultMode {
+    impl<'alloc> value::Setter<'alloc> for DefaultMode {
         const TAG: std::ffi::c_int = ffi::TerminalOption::MODE_DEFAULT;
-        fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+        fn cval(seed: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
             Ok(ffi::TerminalModeConfig {
                 mode: seed.into(),
                 value: v,
