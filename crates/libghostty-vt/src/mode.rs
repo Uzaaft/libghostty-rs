@@ -34,19 +34,18 @@ pub(crate) mod terminal_keys {
     #[derive(Clone, Copy, Debug)]
     pub struct Mode;
     impl value::sealed::Sealed for Mode {}
-    impl value::Key for Mode {
-        type For<'alloc> = Terminal<'alloc>;
+    impl<'alloc> value::Key<Terminal<'alloc>> for Mode {
         type Seed = super::Mode;
         type CVal = ffi::TerminalModeConfig;
-        type Value<'src, 'alloc> = bool;
+        type Value<'src> = bool;
     }
-    impl<'alloc> value::Getter<'alloc> for Mode {
+    impl<'alloc> value::Getter<Terminal<'alloc>> for Mode {
         const TAG: std::ffi::c_int = ffi::TerminalData::MODE;
 
         fn from_cval<'src>(
-            _: &'src Self::For<'alloc>,
+            _: &'src Terminal<'alloc>,
             v: Self::CVal,
-        ) -> Result<Option<Self::Value<'src, 'alloc>>> {
+        ) -> Result<Option<Self::Value<'src>>> {
             Ok(Some(v.value))
         }
         fn init_cval(seed: Self::Seed) -> MaybeUninit<Self::CVal> {
@@ -56,10 +55,10 @@ pub(crate) mod terminal_keys {
             })
         }
     }
-    impl<'alloc> value::Setter<'alloc> for Mode {
+    impl<'alloc> value::Setter<Terminal<'alloc>> for Mode {
         const TAG: std::ffi::c_int = ffi::TerminalOption::MODE;
 
-        fn cval(seed: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
+        fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(ffi::TerminalModeConfig {
                 mode: seed.into(),
                 value: v,
@@ -73,15 +72,14 @@ pub(crate) mod terminal_keys {
     #[derive(Clone, Copy, Debug)]
     pub struct DefaultMode;
     impl value::sealed::Sealed for DefaultMode {}
-    impl value::Key for DefaultMode {
-        type For<'alloc> = Terminal<'alloc>;
+    impl<'alloc> value::Key<Terminal<'alloc>> for DefaultMode {
         type Seed = super::Mode;
         type CVal = ffi::TerminalModeConfig;
-        type Value<'src, 'alloc> = bool;
+        type Value<'src> = bool;
     }
-    impl<'alloc> value::Setter<'alloc> for DefaultMode {
+    impl<'alloc> value::Setter<Terminal<'alloc>> for DefaultMode {
         const TAG: std::ffi::c_int = ffi::TerminalOption::MODE_DEFAULT;
-        fn cval(seed: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
+        fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(ffi::TerminalModeConfig {
                 mode: seed.into(),
                 value: v,

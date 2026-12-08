@@ -1,16 +1,15 @@
 //! Managing [render states](RenderState) of the terminal.
 
-use std::{convert::Into, marker::PhantomData, mem::MaybeUninit};
+use std::marker::PhantomData;
 
 use crate::{
     alloc::{Allocator, Object},
     color::Rgb,
-    error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
+    error::{Error, Result, from_optional_result_uninit, from_result},
     ffi,
-    screen::{Cell, Row},
-    style::Style,
+    screen::Cell,
     terminal::{CursorStyle, Terminal},
-    value,
+    value::{self, Source, Target},
 };
 
 /// Represents the state required to render a visible screen (a viewport) of
@@ -819,36 +818,13 @@ impl<'alloc> RenderState<'alloc> {
         Ok(Update { state: Some(self) })
     }
 
-    fn set<T>(&self, tag: ffi::RenderStateOption::Type, value: &T) -> Result<()> {
-        crate::sys::GATE.freeze();
-
-        let result = unsafe {
-            ffi::ghostty_render_state_set(self.0.as_raw(), tag, std::ptr::from_ref(value).cast())
-        };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)
-    }
-
-    /// Request [overscan](Self#overscan) rows above and below the viewport.
-    ///
-    /// The request takes effect on the next update and stays in effect until
-    /// it is changed. Both sides are zero by default, which captures only the
-    /// viewport. Expect a full redraw on the update after a change.
-    pub fn set_overscan(&mut self, request: Overscan) -> Result<&mut Self> {
-        let request = ffi::RenderStateOverscan {
-            above: request.above,
-            below: request.below,
-        };
-        self.set(ffi::RenderStateOption::OVERSCAN, &request)?;
-        Ok(self)
-    }
 }
 
 impl value::sealed::Sealed for RenderState<'_> {}
-impl<'alloc> value::Source<'alloc> for RenderState<'alloc> {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+impl value::Source for RenderState<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: value::Getter<'alloc, For<'alloc> = Self>,
+        G: value::Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -862,10 +838,10 @@ impl<'alloc> value::Source<'alloc> for RenderState<'alloc> {
         }
     }
 }
-impl<'alloc> value::MultiSource<'alloc> for RenderState<'alloc> {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+impl value::MultiSource for RenderState<'_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: value::MultiGetter<For<'alloc> = Self>,
+        M: value::MultiGetter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut values = M::init_cvals(seeds);
@@ -890,6 +866,17 @@ impl<'alloc> value::MultiSource<'alloc> for RenderState<'alloc> {
         M::from_cvals(self, values)
     }
 }
+impl value::Target for RenderState<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_render_state_set(self.0.as_raw(), S::TAG, v.cast())
+        })
+    }
+}
 
 /// Accessor keys for [`RenderState`].
 pub mod keys {
@@ -897,7 +884,7 @@ pub mod keys {
 
     value::keys! {
         impl<'alloc> super::RenderState<'alloc> {
-            tags get = RenderStateData, set = DoesntExist;
+            tags get = RenderStateData, set = RenderStateOption;
 
             OverscanRequest: super::Overscan = ffi::RenderStateOverscan {
                 get {
@@ -906,6 +893,15 @@ pub mod keys {
                     /// The next update uses this request. Both sides are zero if it was never
                     /// set.
                     OVERSCAN_REQUEST as overscan_request
+                }
+                set {
+                    /// Request [overscan](Self#overscan) rows above and below the viewport.
+                    ///
+                    /// The request takes effect on the next update and stays in effect until
+                    /// it is changed. Both sides are zero by default, which captures only the
+                    /// viewport; `None` restores that default. Expect a full redraw on the
+                    /// update after a change.
+                    OVERSCAN as set_overscan
                 }
             }
         }
@@ -946,134 +942,17 @@ impl Drop for Update<'_, '_> {
 }
 
 impl Snapshot<'_, '_> {
-    fn get<T>(&self, tag: ffi::RenderStateData::Type) -> Result<T> {
-        crate::sys::GATE.freeze();
-
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_render_state_get(self.0.0.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-
-    fn set<T>(&self, tag: ffi::RenderStateOption::Type, value: &T) -> Result<()> {
-        self.0.set(tag, value)
-    }
-
-    /// Get the current dirty state.
-    pub fn dirty(&self) -> Result<Dirty> {
-        self.get::<ffi::RenderStateDirty::Type>(ffi::RenderStateData::DIRTY)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
-
-    /// Get the viewport width.
-    pub fn cols(&self) -> Result<u16> {
-        self.get(ffi::RenderStateData::COLS)
-    }
-
-    /// Get the viewport height.
-    ///
-    /// This does not include [overscan](RenderState#overscan) rows.
-    pub fn rows(&self) -> Result<u16> {
-        self.get(ffi::RenderStateData::ROWS)
-    }
-
-    /// How many [overscan](RenderState#overscan) rows this update captured on
-    /// each side.
-    ///
-    /// This is never more than the [request](RenderState::overscan_request).
-    /// It is less when those rows don't exist: `above` is smaller near the top
-    /// of the scrollback, and `below` is zero while the viewport is scrolled
-    /// to the bottom.
-    pub fn overscan(&self) -> Result<Overscan> {
-        self.get::<ffi::RenderStateOverscan>(ffi::RenderStateData::OVERSCAN)
-            .map(|v| Overscan {
-                above: v.above,
-                below: v.below,
-            })
-    }
-
-    /// Get the cursor color that may have been explicitly set by the terminal state.
-    pub fn cursor_color(&self) -> Result<Option<Rgb>> {
-        let has_value = self.get(ffi::RenderStateData::COLOR_CURSOR_HAS_VALUE)?;
-        if has_value {
-            let color = self.get(ffi::RenderStateData::COLOR_CURSOR)?;
-            Ok(Some(color))
-        } else {
-            Ok(None)
-        }
-    }
-
-    /// Whether the cursor is currently visible based on terminal modes.
-    pub fn cursor_visible(&self) -> Result<bool> {
-        self.get(ffi::RenderStateData::CURSOR_VISIBLE)
-    }
-
-    /// Whether the cursor is currently blinking based on terminal modes.
-    pub fn cursor_blinking(&self) -> Result<bool> {
-        self.get(ffi::RenderStateData::CURSOR_BLINKING)
-    }
-
-    /// Whether the cursor is at a password input field.
-    pub fn cursor_password_input(&self) -> Result<bool> {
-        self.get(ffi::RenderStateData::CURSOR_PASSWORD_INPUT)
-    }
-
-    /// Get the visual style of the cursor.
-    pub fn cursor_visual_style(&self) -> Result<CursorStyle> {
-        self.get::<ffi::CursorStyle::Type>(ffi::RenderStateData::CURSOR_VISUAL_STYLE)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
-
     /// Get the relative position of the cursor and other information
     /// if it is currently visible within the viewport.
     pub fn cursor_viewport(&self) -> Result<Option<CursorViewport>> {
-        let has_value = self.get(ffi::RenderStateData::CURSOR_VIEWPORT_HAS_VALUE)?;
-        if has_value {
-            let x = self.get(ffi::RenderStateData::CURSOR_VIEWPORT_X)?;
-            let y = self.get(ffi::RenderStateData::CURSOR_VIEWPORT_Y)?;
-            let at_wide_tail = self.get(ffi::RenderStateData::CURSOR_VIEWPORT_WIDE_TAIL)?;
+        if self.get::<snapshot_keys::CursorViewportHasValue>(())? {
+            let x = self.get::<snapshot_keys::CursorViewportX>(())?;
+            let y = self.get::<snapshot_keys::CursorViewportY>(())?;
+            let at_wide_tail = self.get::<snapshot_keys::CursorViewportWideTail>(())?;
             Ok(Some(CursorViewport { x, y, at_wide_tail }))
         } else {
             Ok(None)
         }
-    }
-
-    /// All cursor state in one call.
-    ///
-    /// This is equivalent to the individual `cursor_*` getters, but needs a
-    /// single query instead of one per property.
-    pub fn cursor(&self) -> Result<Cursor> {
-        crate::sys::GATE.freeze();
-        let mut raw = ffi::sized!(ffi::RenderStateCursor);
-        from_result(unsafe {
-            ffi::ghostty_render_state_get(
-                self.0.0.as_raw(),
-                ffi::RenderStateData::CURSOR,
-                (&raw mut raw).cast(),
-            )
-        })?;
-        Ok(Cursor {
-            // The viewport fields are only meaningful when
-            // `viewport_has_value` is set. `then_some` still reads them, which
-            // is fine: `sized!` zero-initializes the struct, and libghostty
-            // leaves them alone when the cursor isn't in the viewport.
-            viewport: raw.viewport_has_value.then_some(CursorViewport {
-                x: raw.viewport_x,
-                y: raw.viewport_y,
-                at_wide_tail: raw.wide_tail,
-            }),
-            visible: raw.visible,
-            blinking: raw.blinking,
-            password_input: raw.password_input,
-            visual_style: raw
-                .visual_style
-                .try_into()
-                .map_err(|_| Error::Unsupported)?,
-        })
     }
 
     /// Mark all dirty render-state data as consumed.
@@ -1089,56 +968,283 @@ impl Snapshot<'_, '_> {
         from_result(unsafe { ffi::ghostty_render_state_clean(self.0.0.as_raw()) })
     }
 
-    /// Get the current color information from a render state.
-    pub fn colors(&self) -> Result<Colors> {
+    /// Set dirty state.
+    pub fn set_dirty(&self, dirty: Dirty) -> Result<()> {
+        // Takes `&self` so renderers can mark frames clean through a shared
+        // snapshot handle (interior mutability of dirty flags only).
+        self.set::<snapshot_keys::Dirty>((), dirty)
+    }
+}
+
+impl value::sealed::Sealed for Snapshot<'_, '_> {}
+impl value::Source for Snapshot<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
         crate::sys::GATE.freeze();
-        let mut colors = ffi::sized!(ffi::RenderStateColors);
+        let mut value = G::init_cval(seed);
         let result = unsafe {
-            ffi::ghostty_render_state_get(
+            ffi::ghostty_render_state_get(self.0.0.as_raw(), G::TAG, value.as_mut_ptr().cast())
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl value::MultiSource for Snapshot<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_render_state_get_multi(
                 self.0.0.as_raw(),
-                ffi::RenderStateData::COLORS,
-                (&raw mut colors).cast(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
             )
         };
         from_result(result)?;
 
-        Ok(Colors {
-            background: colors.background.into(),
-            foreground: colors.foreground.into(),
-            cursor: if colors.cursor_has_value {
-                Some(colors.cursor.into())
-            } else {
-                None
-            },
-            palette: colors.palette.map(Into::into),
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+impl value::Target for Snapshot<'_, '_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_render_state_set(self.0.0.as_raw(), S::TAG, v.cast())
         })
     }
+}
 
-    /// A value that changes whenever an update changes the placements that an
-    /// [`ImageIterator`] returns.
-    ///
-    /// If it matches the value from the last time you read the iterator, the
-    /// placements are the same and you don't need to read them again. See
-    /// [Knowing when images changed](RenderState#knowing-when-images-changed)
-    /// for an example and for exactly when the value changes.
-    ///
-    /// The value belongs to the whole list. To know when the pixels of a
-    /// single image changed, use [`ImageIteration::image_generation`].
-    ///
-    /// Only compare the value for equality, and only with the last value you
-    /// read from the same render state. It is always 0 when libghostty is
-    /// built without Kitty graphics support, which this crate's
-    /// `kitty-graphics` feature doesn't control.
-    pub fn image_placements_generation(&self) -> Result<u64> {
-        self.get(ffi::RenderStateData::IMAGE_PLACEMENTS_GENERATION)
+/// Accessor keys for [`Snapshot`].
+pub mod snapshot_keys {
+    use std::mem::MaybeUninit;
+
+    use crate::{
+        color::Rgb,
+        error::Error,
+        ffi,
+        terminal::CursorStyle,
+        value::{self, Getter, Key, sealed::Sealed},
+    };
+
+    value::keys! {
+        impl<'alloc, 's> super::Snapshot<'alloc, 's> {
+            tags get = RenderStateData, set = RenderStateOption;
+
+            Dirty: super::Dirty = ffi::RenderStateDirty::Type {
+                get {
+                    /// Get the current dirty state.
+                    DIRTY as dirty |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+                set {
+                    DIRTY (required) |v| Ok(v as ffi::RenderStateDirty::Type)
+                }
+            }
+            Cols: u16 {
+                get {
+                    /// Get the viewport width.
+                    COLS as cols
+                }
+            }
+            Rows: u16 {
+                get {
+                    /// Get the viewport height.
+                    ///
+                    /// This does not include [overscan](super::RenderState#overscan) rows.
+                    ROWS as rows
+                }
+            }
+            Overscan: super::Overscan = ffi::RenderStateOverscan {
+                get {
+                    /// How many [overscan](super::RenderState#overscan) rows this update captured on
+                    /// each side.
+                    ///
+                    /// This is never more than the [request](super::RenderState::overscan_request).
+                    /// It is less when those rows don't exist: `above` is smaller near the top
+                    /// of the scrollback, and `below` is zero while the viewport is scrolled
+                    /// to the bottom.
+                    OVERSCAN as overscan
+                }
+            }
+            CursorColor: Rgb = ffi::ColorRgb {
+                get {
+                    /// Get the cursor color that may have been explicitly set by the terminal state.
+                    COLOR_CURSOR as cursor_color (optional)
+                }
+            }
+            CursorVisible: bool {
+                get {
+                    /// Whether the cursor is currently visible based on terminal modes.
+                    CURSOR_VISIBLE as cursor_visible
+                }
+            }
+            CursorBlinking: bool {
+                get {
+                    /// Whether the cursor is currently blinking based on terminal modes.
+                    CURSOR_BLINKING as cursor_blinking
+                }
+            }
+            CursorPasswordInput: bool {
+                get {
+                    /// Whether the cursor is at a password input field.
+                    CURSOR_PASSWORD_INPUT as cursor_password_input
+                }
+            }
+            CursorVisualStyle: CursorStyle = ffi::CursorStyle::Type {
+                get {
+                    /// Get the visual style of the cursor.
+                    CURSOR_VISUAL_STYLE as cursor_visual_style |v| {
+                        v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                    }
+                }
+            }
+            ImagePlacementsGeneration: u64 {
+                get {
+                    /// A value that changes whenever an update changes the placements that an
+                    /// [`ImageIterator`](super::ImageIterator) returns.
+                    ///
+                    /// If it matches the value from the last time you read the iterator, the
+                    /// placements are the same and you don't need to read them again. See
+                    /// [Knowing when images changed](super::RenderState#knowing-when-images-changed)
+                    /// for an example and for exactly when the value changes.
+                    ///
+                    /// The value belongs to the whole list. To know when the pixels of a
+                    /// single image changed, use [`ImageIteration::image_generation`](super::ImageIteration::image_generation).
+                    ///
+                    /// Only compare the value for equality, and only with the last value you
+                    /// read from the same render state. It is always 0 when libghostty is
+                    /// built without Kitty graphics support, which this crate's
+                    /// `kitty-graphics` feature doesn't control.
+                    IMAGE_PLACEMENTS_GENERATION as image_placements_generation
+                }
+            }
+            (pub(super)) CursorViewportHasValue: bool {
+                get { CURSOR_VIEWPORT_HAS_VALUE }
+            }
+            (pub(super)) CursorViewportX: u16 {
+                get { CURSOR_VIEWPORT_X }
+            }
+            (pub(super)) CursorViewportY: u16 {
+                get { CURSOR_VIEWPORT_Y }
+            }
+            (pub(super)) CursorViewportWideTail: bool {
+                get { CURSOR_VIEWPORT_WIDE_TAIL }
+            }
+        }
     }
 
-    /// Set dirty state.
-    pub fn set_dirty(&self, dirty: Dirty) -> Result<()> {
-        self.set(
-            ffi::RenderStateOption::DIRTY,
-            &(dirty as ffi::RenderStateDirty::Type),
-        )
+    /// Key type for [`Snapshot<'alloc, 's>`](super::Snapshot).
+    ///
+    /// Corresponding getter: [`Snapshot::cursor`](super::Snapshot::cursor).
+    #[derive(Debug, Clone, Copy)]
+    pub struct Cursor;
+    impl Sealed for Cursor {}
+    impl<'alloc, 's> Key<super::Snapshot<'alloc, 's>> for Cursor {
+        type Seed = ();
+        type CVal = ffi::RenderStateCursor;
+        type Value<'src> = super::Cursor;
+    }
+    impl<'alloc, 's> Getter<super::Snapshot<'alloc, 's>> for Cursor {
+        const TAG: std::ffi::c_int = ffi::RenderStateData::CURSOR;
+
+        fn from_cval<'src>(
+            _: &'src super::Snapshot<'alloc, 's>,
+            raw: Self::CVal,
+        ) -> crate::error::Result<Option<Self::Value<'src>>> {
+            Ok(Some(super::Cursor {
+                // The viewport fields are only meaningful when
+                // `viewport_has_value` is set. `then_some` still reads them, which
+                // is fine: `sized!` zero-initializes the struct, and libghostty
+                // leaves them alone when the cursor isn't in the viewport.
+                viewport: raw.viewport_has_value.then_some(super::CursorViewport {
+                    x: raw.viewport_x,
+                    y: raw.viewport_y,
+                    at_wide_tail: raw.wide_tail,
+                }),
+                visible: raw.visible,
+                blinking: raw.blinking,
+                password_input: raw.password_input,
+                visual_style: raw
+                    .visual_style
+                    .try_into()
+                    .map_err(|_| Error::Unsupported)?,
+            }))
+        }
+
+        fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+            MaybeUninit::new(ffi::sized!(Self::CVal))
+        }
+    }
+
+    /// Key type for [`Snapshot<'alloc, 's>`](super::Snapshot).
+    ///
+    /// Corresponding getter: [`Snapshot::colors`](super::Snapshot::colors).
+    #[derive(Debug, Clone, Copy)]
+    pub struct Colors;
+    impl Sealed for Colors {}
+    impl<'alloc, 's> Key<super::Snapshot<'alloc, 's>> for Colors {
+        type Seed = ();
+        type CVal = ffi::RenderStateColors;
+        type Value<'src> = super::Colors;
+    }
+    impl<'alloc, 's> Getter<super::Snapshot<'alloc, 's>> for Colors {
+        const TAG: std::ffi::c_int = ffi::RenderStateData::COLORS;
+
+        fn from_cval<'src>(
+            _: &'src super::Snapshot<'alloc, 's>,
+            colors: Self::CVal,
+        ) -> crate::error::Result<Option<Self::Value<'src>>> {
+            Ok(Some(super::Colors {
+                background: colors.background.into(),
+                foreground: colors.foreground.into(),
+                cursor: if colors.cursor_has_value {
+                    Some(colors.cursor.into())
+                } else {
+                    None
+                },
+                palette: colors.palette.map(Into::into),
+            }))
+        }
+
+        fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+            MaybeUninit::new(ffi::sized!(Self::CVal))
+        }
+    }
+
+    impl<'alloc, 's> super::Snapshot<'alloc, 's> {
+        /// All cursor state in one call.
+        ///
+        /// This is equivalent to the individual `cursor_*` getters, but needs a
+        /// single query instead of one per property.
+        pub fn cursor(&self) -> crate::error::Result<super::Cursor> {
+            use crate::value::Source;
+            self.get::<Cursor>(())
+        }
+
+        /// Get the current color information from a render state.
+        pub fn colors(&self) -> crate::error::Result<super::Colors> {
+            use crate::value::Source;
+            self.get::<Colors>(())
+        }
     }
 }
 
@@ -1210,47 +1316,6 @@ impl Drop for RowIterator<'_> {
     }
 }
 
-impl<'s> RowIteration<'_, 's> {
-    /// The raw cell values for the current row, one per column.
-    ///
-    /// This is identical to querying [`CellIteration::raw_cell`] for each
-    /// cell, and is the bulk alternative to iterating cells one at a time.
-    ///
-    /// The values are only valid as long as the underlying render state is
-    /// not updated, so they borrow what the row iteration borrows (the
-    /// snapshot and the row iterator) rather than this row: the iteration may
-    /// keep advancing while they are in use.
-    ///
-    /// ```compile_fail,E0505
-    /// use libghostty_vt::{RenderState, Terminal, render::RowIterator};
-    /// let terminal = Terminal::new(8, 2).unwrap();
-    /// let mut state = RenderState::new().unwrap();
-    /// let snapshot = state.update(&terminal).unwrap();
-    /// let mut rows = RowIterator::new().unwrap();
-    /// let mut iteration = rows.update(&snapshot).unwrap();
-    /// let cells = iteration.next().unwrap().cells_raw().unwrap();
-    /// drop(snapshot); // The cells still borrow the snapshot.
-    /// cells.count();
-    /// ```
-    pub fn cells_raw(&self) -> Result<impl ExactSizeIterator<Item = Cell> + use<'s>> {
-        let view: ffi::CellsView = self.get(ffi::RenderStateRowData::CELLS_RAW)?;
-        // An empty row's view comes from an empty Zig slice, whose pointer
-        // need not be dereferenceable or aligned, so never build a slice
-        // from it.
-        let cells: &'s [ffi::Cell] = if view.len == 0 {
-            &[]
-        } else {
-            // SAFETY: libghostty keeps the view valid until the render state
-            // is updated, which the snapshot borrow `'s` rules out. The only
-            // writes possible meanwhile are to dirty flags (`set_dirty`,
-            // `clean`), which live outside the cells. Each element is the
-            // cell's `u64` value (`ffi::Cell`), which `Cell` wraps by value.
-            unsafe { std::slice::from_raw_parts(view.ptr, view.len) }
-        };
-        Ok(cells.iter().copied().map(Cell))
-    }
-}
-
 impl RowIteration<'_, '_> {
     /// Move a row iteration to the next row requiring a redraw.
     ///
@@ -1292,80 +1357,222 @@ impl RowIteration<'_, '_> {
         }
     }
 
-    fn get<T>(&self, tag: ffi::RenderStateRowData::Type) -> Result<T> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_row_get(self.iter.0.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-
-    fn set<T>(&self, tag: ffi::RenderStateRowOption::Type, value: &T) -> Result<()> {
-        let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_row_set(
-                self.iter.0.as_raw(),
-                tag,
-                std::ptr::from_ref(value).cast(),
-            )
-        };
-        from_result(result)
-    }
-
-    /// Whether the current row is dirty.
-    pub fn dirty(&self) -> Result<bool> {
-        self.get(ffi::RenderStateRowData::DIRTY)
-    }
-
-    /// The row's [identity](RenderState#row-identity) across updates.
-    ///
-    /// This works with or without [overscan](RenderState#overscan).
-    pub fn id(&self) -> Result<RowId> {
-        self.get::<ffi::RenderStateRowId>(ffi::RenderStateRowData::ID)
-            .map(|id| RowId(id.bits))
-    }
-
-    /// The row's position relative to the top of the viewport.
-    ///
-    /// Viewport rows are 0 through [`rows`](Snapshot::rows) - 1.
-    /// [Overscan](RenderState#overscan) rows above the viewport are negative,
-    /// and overscan rows below it start at [`rows`](Snapshot::rows). Without
-    /// overscan, this equals the position reported by [`Self::next_dirty`].
-    pub fn viewport_y(&self) -> Result<i32> {
-        self.get(ffi::RenderStateRowData::VIEWPORT_Y)
-    }
-
-    /// The raw row value.
-    pub fn raw_row(&self) -> Result<Row> {
-        self.get(ffi::RenderStateRowData::RAW).map(Row)
-    }
-
     /// Set dirty state for the current row.
     pub fn set_dirty(&self, dirty: bool) -> Result<()> {
-        self.set(ffi::RenderStateRowOption::DIRTY, &dirty)
+        // Takes `&self` because `RowIteration::next` yields `&Self` and dirty
+        // flags live outside cell data.
+        self.set::<row_keys::Dirty>((), dirty)
     }
+}
 
-    /// Row-local selected cell range.
-    pub fn selection(&self) -> Result<Option<RowSelection>> {
-        let mut value = ffi::sized!(ffi::RenderStateRowSelection);
+impl value::sealed::Sealed for RowIteration<'_, '_> {}
+impl value::Source for RowIteration<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
         let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_row_get(
-                self.iter.0.as_raw(),
-                ffi::RenderStateRowData::SELECTION,
-                std::ptr::from_mut(&mut value).cast(),
-            )
+            ffi::ghostty_render_state_row_get(self.iter.0.as_raw(), G::TAG, value.as_mut_ptr().cast())
         };
-        // Since we manually model every possible query, this should never fail.
-        // SAFETY: Value should be initialized after successful call.
-        match from_optional_result(result, value) {
-            Ok(Some(s)) => RowSelection::from_raw(s).map(Some),
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
             Ok(None) => Ok(None),
             Err(e) => Err(e),
+        }
+    }
+}
+impl value::MultiSource for RowIteration<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_render_state_row_get_multi(
+                self.iter.0.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+impl value::Target for RowIteration<'_, '_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_render_state_row_set(self.iter.0.as_raw(), S::TAG, v.cast())
+        })
+    }
+}
+
+/// Borrowed iterator over the raw [`Cell`] values of a row.
+///
+/// Returned by [`RowIteration::cells_raw`].
+#[derive(Clone, Debug)]
+pub struct CellsRaw<'s>(std::slice::Iter<'s, ffi::Cell>);
+
+impl Iterator for CellsRaw<'_> {
+    type Item = Cell;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.0.next().copied().map(Cell)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.0.size_hint()
+    }
+}
+
+impl DoubleEndedIterator for CellsRaw<'_> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        self.0.next_back().copied().map(Cell)
+    }
+}
+
+impl ExactSizeIterator for CellsRaw<'_> {}
+impl std::iter::FusedIterator for CellsRaw<'_> {}
+
+/// Accessor keys for [`RowIteration`].
+pub mod row_keys {
+    use std::mem::MaybeUninit;
+
+    use crate::{
+        ffi,
+        screen::Row,
+        value::{self, Getter, Key, sealed::Sealed},
+    };
+
+    value::keys! {
+        impl<'alloc, 's> super::RowIteration<'alloc, 's> {
+            tags get = RenderStateRowData, set = RenderStateRowOption;
+
+            CellsRaw: super::CellsRaw<'s> = ffi::CellsView {
+                get {
+                    /// The raw cell values for the current row, one per column.
+                    ///
+                    /// This is identical to querying [`CellIteration::raw_cell`](super::CellIteration::raw_cell) for each
+                    /// cell, and is the bulk alternative to iterating cells one at a time.
+                    ///
+                    /// The values are only valid as long as the underlying render state is
+                    /// not updated, so they borrow what the row iteration borrows (the
+                    /// snapshot and the row iterator) rather than this row: the iteration may
+                    /// keep advancing while they are in use.
+                    ///
+                    /// ```compile_fail,E0505
+                    /// use libghostty_vt::{RenderState, Terminal, render::RowIterator};
+                    /// let terminal = Terminal::new(8, 2).unwrap();
+                    /// let mut state = RenderState::new().unwrap();
+                    /// let snapshot = state.update(&terminal).unwrap();
+                    /// let mut rows = RowIterator::new().unwrap();
+                    /// let mut iteration = rows.update(&snapshot).unwrap();
+                    /// let cells = iteration.next().unwrap().cells_raw().unwrap();
+                    /// drop(snapshot); // The cells still borrow the snapshot.
+                    /// cells.count();
+                    /// ```
+                    CELLS_RAW as cells_raw |view| {
+                        // An empty row's view comes from an empty Zig slice, whose pointer
+                        // need not be dereferenceable or aligned, so never build a slice
+                        // from it.
+                        let cells: &'s [ffi::Cell] = if view.len == 0 {
+                            &[]
+                        } else {
+                            // SAFETY: libghostty keeps the view valid until the render state
+                            // is updated, which the snapshot borrow `'s` rules out. The only
+                            // writes possible meanwhile are to dirty flags (`set_dirty`,
+                            // `clean`), which live outside the cells. Each element is the
+                            // cell's `u64` value (`ffi::Cell`), which `Cell` wraps by value.
+                            unsafe { std::slice::from_raw_parts(view.ptr, view.len) }
+                        };
+                        Ok(Some(super::CellsRaw(cells.iter())))
+                    }
+                }
+            }
+            Dirty: bool {
+                get {
+                    /// Whether the current row is dirty.
+                    DIRTY as dirty
+                }
+                set {
+                    DIRTY (required)
+                }
+            }
+            Id: super::RowId = ffi::RenderStateRowId {
+                get {
+                    /// The row's [identity](super::RenderState#row-identity) across updates.
+                    ///
+                    /// This works with or without [overscan](super::RenderState#overscan).
+                    ID as id
+                }
+            }
+            ViewportY: i32 {
+                get {
+                    /// The row's position relative to the top of the viewport.
+                    ///
+                    /// Viewport rows are 0 through [`rows`](super::Snapshot::rows) - 1.
+                    /// [Overscan](super::RenderState#overscan) rows above the viewport are negative,
+                    /// and overscan rows below it start at [`rows`](super::Snapshot::rows). Without
+                    /// overscan, this equals the position reported by [`Self::next_dirty`].
+                    VIEWPORT_Y as viewport_y
+                }
+            }
+            RawRow: Row = ffi::Row {
+                get {
+                    /// The raw row value.
+                    RAW as raw_row
+                }
+            }
+        }
+    }
+
+    /// Key type for [`RowIteration<'alloc, 's>`](super::RowIteration).
+    ///
+    /// Corresponding getter: [`RowIteration::selection`](super::RowIteration::selection).
+    #[derive(Debug, Clone, Copy)]
+    pub struct Selection;
+    impl Sealed for Selection {}
+    impl<'alloc, 's> Key<super::RowIteration<'alloc, 's>> for Selection {
+        type Seed = ();
+        type CVal = ffi::RenderStateRowSelection;
+        type Value<'src> = super::RowSelection;
+    }
+    impl<'alloc, 's> Getter<super::RowIteration<'alloc, 's>> for Selection {
+        const TAG: std::ffi::c_int = ffi::RenderStateRowData::SELECTION;
+
+        fn from_cval<'src>(
+            _: &'src super::RowIteration<'alloc, 's>,
+            v: Self::CVal,
+        ) -> crate::error::Result<Option<Self::Value<'src>>> {
+            super::RowSelection::from_raw(v).map(Some)
+        }
+
+        fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+            MaybeUninit::new(ffi::sized!(Self::CVal))
+        }
+    }
+
+    impl super::RowIteration<'_, '_> {
+        /// Row-local selected cell range.
+        pub fn selection(&self) -> crate::error::Result<Option<super::RowSelection>> {
+            use crate::value::Source;
+            self.get_optional::<Selection>(())
         }
     }
 }
@@ -1472,75 +1679,6 @@ impl CellIteration<'_, '_> {
         from_result(result)
     }
 
-    fn get<T>(&self, tag: ffi::RenderStateRowCellsData::Type) -> Result<T> {
-        match self.get_optional(tag) {
-            Ok(Some(v)) => Ok(v),
-            // This should never happen.
-            Ok(None) => Err(Error::InvalidValue),
-            Err(e) => Err(e),
-        }
-    }
-
-    fn get_optional<T>(&self, tag: ffi::RenderStateRowCellsData::Type) -> Result<Option<T>> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_row_cells_get(
-                self.iter.0.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        from_optional_result_uninit(result, value)
-    }
-
-    /// The raw cell value.
-    pub fn raw_cell(&self) -> Result<Cell> {
-        self.get(ffi::RenderStateRowCellsData::RAW).map(Cell)
-    }
-
-    /// The style for the current cell.
-    pub fn style(&self) -> Result<Style> {
-        let mut value = ffi::Style::default();
-        let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_row_cells_get(
-                self.iter.0.as_raw(),
-                ffi::RenderStateRowCellsData::STYLE,
-                std::ptr::from_mut(&mut value).cast(),
-            )
-        };
-        from_result(result)?;
-        Style::try_from(value)
-    }
-
-    /// The resolved foreground color of the cell.
-    ///
-    /// Resolves palette indices through the palette. Bold color handling
-    /// is not applied; the caller should handle bold styling separately.
-    ///
-    /// Returns `None` if the cell has no explicit foreground color, in which
-    /// case the caller should use whatever default foreground color it want
-    /// (e.g. the terminal foreground).
-    pub fn fg_color(&self) -> Result<Option<Rgb>> {
-        let color = self.get_optional::<ffi::ColorRgb>(ffi::RenderStateRowCellsData::FG_COLOR)?;
-        Ok(color.map(std::convert::Into::into))
-    }
-
-    /// The resolved background color of the cell.
-    ///
-    /// Flattens the three possible sources: [`Cell::bg_rgb_color`],
-    /// [`Cell::bg_color_palette`] (looked up in the palette), or the
-    /// style's [`bg_color`][Style::bg_color].
-    ///
-    /// Returns `None` if the cell has no background color, in which case the
-    /// caller should use whatever default background color it wants
-    /// (e.g. the terminal background).
-    pub fn bg_color(&self) -> Result<Option<Rgb>> {
-        let color = self.get_optional::<ffi::ColorRgb>(ffi::RenderStateRowCellsData::BG_COLOR)?;
-        Ok(color.map(std::convert::Into::into))
-    }
-
     /// Get the grapheme codepoints.
     ///
     /// The base codepoint is placed first, followed by any extra codepoints.
@@ -1549,13 +1687,6 @@ impl CellIteration<'_, '_> {
         let mut graphemes = vec!['\0'; len];
         self.graphemes_buf(&mut graphemes)?;
         Ok(graphemes)
-    }
-
-    /// The total number of grapheme codepoints including the base codepoint.
-    ///
-    /// Returns 0 if the cell has no text.
-    pub fn graphemes_len(&self) -> Result<u32> {
-        self.get(ffi::RenderStateRowCellsData::GRAPHEMES_LEN)
     }
 
     /// Write grapheme codepoints into a caller-provided buffer.
@@ -1633,27 +1764,139 @@ impl CellIteration<'_, '_> {
             }
         }
     }
+}
 
-    /// Whether the cell is contained within the current selection.
-    ///
-    /// This returns true when the cell's column is within the current row's
-    /// row-local selection range, and false otherwise. Rendering policy for
-    /// selected cells (colors, inversion, etc.) is left to the caller.
-    ///
-    /// Renderers that can draw cells in spans may be more efficient calling
-    /// [`RowIteration::selection`] once per row and applying that range
-    /// directly, avoiding one C API call per cell for selection state.
-    pub fn is_selected(&self) -> Result<bool> {
-        self.get(ffi::RenderStateRowCellsData::SELECTED)
+impl value::sealed::Sealed for CellIteration<'_, '_> {}
+impl value::Source for CellIteration<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_render_state_row_cells_get(
+                self.iter.0.as_raw(),
+                G::TAG,
+                value.as_mut_ptr().cast(),
+            )
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
+}
+impl value::MultiSource for CellIteration<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
 
-    /// Whether the cell has any explicit styling.
-    ///
-    /// This is equivalent to querying the raw cell's [`Cell::has_styling`]
-    /// value, but avoids materializing the raw [`Cell`] for renderers that
-    /// only need to know whether fetching the full style is necessary.
-    pub fn has_styling(&self) -> Result<bool> {
-        self.get(ffi::RenderStateRowCellsData::HAS_STYLING)
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_render_state_row_cells_get_multi(
+                self.iter.0.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+
+/// Accessor keys for [`CellIteration`].
+pub mod cell_keys {
+    use crate::{color::Rgb, ffi, screen::Cell, value};
+
+    value::keys! {
+        impl<'alloc, 's> super::CellIteration<'alloc, 's> {
+            tags get = RenderStateRowCellsData, set = DoesntExist;
+
+            RawCell: Cell = ffi::Cell {
+                get {
+                    /// The raw cell value.
+                    RAW as raw_cell
+                }
+            }
+            Style: crate::style::Style = ffi::Style {
+                get {
+                    /// The style for the current cell.
+                    STYLE as style
+                }
+            }
+            FgColor: Rgb = ffi::ColorRgb {
+                get {
+                    /// The resolved foreground color of the cell.
+                    ///
+                    /// Resolves palette indices through the palette. Bold color handling
+                    /// is not applied; the caller should handle bold styling separately.
+                    ///
+                    /// Returns `None` if the cell has no explicit foreground color, in which
+                    /// case the caller should use whatever default foreground color it want
+                    /// (e.g. the terminal foreground).
+                    FG_COLOR as fg_color (optional)
+                }
+            }
+            BgColor: Rgb = ffi::ColorRgb {
+                get {
+                    /// The resolved background color of the cell.
+                    ///
+                    /// Flattens the three possible sources: [`Cell::bg_rgb_color`],
+                    /// [`Cell::bg_color_palette`] (looked up in the palette), or the
+                    /// style's [`bg_color`](crate::style::Style::bg_color).
+                    ///
+                    /// Returns `None` if the cell has no background color, in which case the
+                    /// caller should use whatever default background color it wants
+                    /// (e.g. the terminal background).
+                    BG_COLOR as bg_color (optional)
+                }
+            }
+            GraphemesLen: u32 {
+                get {
+                    /// The total number of grapheme codepoints including the base codepoint.
+                    ///
+                    /// Returns 0 if the cell has no text.
+                    GRAPHEMES_LEN as graphemes_len
+                }
+            }
+            Selected: bool {
+                get {
+                    /// Whether the cell is contained within the current selection.
+                    ///
+                    /// This returns true when the cell's column is within the current row's
+                    /// row-local selection range, and false otherwise. Rendering policy for
+                    /// selected cells (colors, inversion, etc.) is left to the caller.
+                    ///
+                    /// Renderers that can draw cells in spans may be more efficient calling
+                    /// [`RowIteration::selection`](super::RowIteration::selection) once per row and applying that range
+                    /// directly, avoiding one C API call per cell for selection state.
+                    SELECTED as is_selected
+                }
+            }
+            HasStyling: bool {
+                get {
+                    /// Whether the cell has any explicit styling.
+                    ///
+                    /// This is equivalent to querying the raw cell's [`Cell::has_styling`]
+                    /// value, but avoids materializing the raw [`Cell`] for renderers that
+                    /// only need to know whether fetching the full style is necessary.
+                    HAS_STYLING as has_styling
+                }
+            }
+        }
     }
 }
 
@@ -1768,215 +2011,232 @@ impl ImageIteration<'_, '_> {
             None
         }
     }
+}
 
-    fn get<T>(&self, tag: ffi::RenderStateImageData::Type) -> Result<T> {
-        let mut value = MaybeUninit::<T>::zeroed();
+impl value::sealed::Sealed for ImageIteration<'_, '_> {}
+impl value::Source for ImageIteration<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
         let result = unsafe {
-            crate::sys::GATE.freeze();
             ffi::ghostty_render_state_image_get(
                 self.iter.0.as_raw(),
-                tag,
+                G::TAG,
                 value.as_mut_ptr().cast(),
             )
         };
-        // Since we manually model every possible query, this only fails with
-        // `InvalidValue` when the iteration is not on a placement (before the
-        // first `next` or after the last one).
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
+}
 
-    /// Like [`Self::get`], for keys that only apply to one protocol.
-    /// Reading one for a placement from another protocol gives `Ok(None)`.
-    fn get_optional<T>(&self, tag: ffi::RenderStateImageData::Type) -> Result<Option<T>> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_image_get(
-                self.iter.0.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        from_optional_result_uninit(result, value)
-    }
+/// Accessor keys for [`ImageIteration`].
+pub mod image_keys {
+    use crate::{error::Error, ffi, value};
 
-    /// The protocol the image came from.
-    ///
-    /// New protocols may be added in later versions. Skip placements with a
-    /// protocol you don't support. A protocol that this crate doesn't know
-    /// yet gives [`Error::InvalidValue`].
-    pub fn protocol(&self) -> Result<ImageProtocol> {
-        self.get::<ffi::ImageProtocol::Type>(ffi::RenderStateImageData::PROTOCOL)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
+    value::keys! {
+        impl<'alloc, 's> super::ImageIteration<'alloc, 's> {
+            tags get = RenderStateImageData, set = DoesntExist;
 
-    /// The ID of the image to draw.
-    ///
-    /// IDs are only unique within one protocol, so look the image up in the
-    /// storage of its protocol. For Kitty graphics, use
-    // Only link to the `kitty` wrappers when the `kitty-graphics` feature
-    // provides them. Otherwise the link would be broken.
-    #[cfg_attr(
-        feature = "kitty-graphics",
-        doc = "[`Graphics::image`](crate::kitty::graphics::Graphics::image)."
-    )]
-    #[cfg_attr(not(feature = "kitty-graphics"), doc = "`Graphics::image`.")]
-    pub fn image_id(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::IMAGE_ID)
-    }
-
-    /// The generation of the image's contents.
-    ///
-    /// It changes whenever the image's pixels change, including when an
-    /// animation moves to a new frame. Use it as part of your texture cache
-    /// key, with the [protocol](Self::protocol) and [image ID](Self::image_id):
-    /// if it matches the texture you have, you don't need to read the pixels
-    /// again. For Kitty graphics, this is the same value as
-    // Only link to the `kitty` wrappers when the `kitty-graphics` feature
-    // provides them. Otherwise the link would be broken.
-    #[cfg_attr(
-        feature = "kitty-graphics",
-        doc = "[`Image::generation`](crate::kitty::graphics::Image::generation)."
-    )]
-    #[cfg_attr(not(feature = "kitty-graphics"), doc = "`Image::generation`.")]
-    ///
-    /// To know when the list of placements as a whole changed, use
-    /// [`Snapshot::image_placements_generation`].
-    pub fn image_generation(&self) -> Result<u64> {
-        self.get(ffi::RenderStateImageData::IMAGE_GENERATION)
-    }
-
-    /// The layer to draw the image in.
-    pub fn layer(&self) -> Result<ImageLayer> {
-        self.get::<ffi::ImageLayer::Type>(ffi::RenderStateImageData::LAYER)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
-
-    /// The z-index, which orders images within a [layer](Self::layer).
-    ///
-    /// Images with a lower z-index are drawn first. The value comes from the
-    /// image's protocol. For Kitty graphics, it is the z-index the program
-    /// asked for, and virtual placements are always -1.
-    pub fn z(&self) -> Result<i32> {
-        self.get(ffi::RenderStateImageData::Z)
-    }
-
-    /// The column of the top-left cell, where 0 is the leftmost column of the
-    /// viewport.
-    ///
-    /// Fixed and relative placements are reported at their full size, so they
-    /// can start to the left of the viewport, which gives a negative value.
-    /// Virtual placements never do. See
-    /// [Images partly outside the captured rows](RenderState#images-partly-outside-the-captured-rows).
-    pub fn viewport_col(&self) -> Result<i32> {
-        self.get(ffi::RenderStateImageData::VIEWPORT_COL)
-    }
-
-    /// The row of the top-left cell, where 0 is the top row of the viewport.
-    ///
-    /// A placement in an [overscan](RenderState#overscan) row above the
-    /// viewport has a negative row, the same as [`RowIteration::viewport_y`].
-    /// Fixed and relative placements are reported at their full size, so they
-    /// can also start above the first overscan row. Virtual placements are
-    /// always inside the captured rows. See
-    /// [Images partly outside the captured rows](RenderState#images-partly-outside-the-captured-rows).
-    pub fn viewport_row(&self) -> Result<i32> {
-        self.get(ffi::RenderStateImageData::VIEWPORT_ROW)
-    }
-
-    /// The number of columns of cells the placement covers.
-    pub fn grid_cols(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::GRID_COLS)
-    }
-
-    /// The number of rows of cells the placement covers.
-    pub fn grid_rows(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::GRID_ROWS)
-    }
-
-    /// How far the image starts from the left edge of the top-left cell, in
-    /// pixels.
-    ///
-    /// For a virtual placement, an image that is narrower than its cells is
-    /// centered, so this can be larger than a cell is wide. For fixed and
-    /// relative placements, this is the offset the program asked for, limited
-    /// to less than one cell.
-    pub fn cell_offset_x(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::CELL_OFFSET_X)
-    }
-
-    /// How far the image starts from the top edge of the top-left cell, in
-    /// pixels.
-    ///
-    /// For a virtual placement, an image that is shorter than its cells is
-    /// centered, so this can be larger than a cell is tall. For fixed and
-    /// relative placements, this is the offset the program asked for, limited
-    /// to less than one cell.
-    pub fn cell_offset_y(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::CELL_OFFSET_Y)
-    }
-
-    /// The width to draw the image at, in pixels.
-    pub fn pixel_width(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::PIXEL_WIDTH)
-    }
-
-    /// The height to draw the image at, in pixels.
-    pub fn pixel_height(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::PIXEL_HEIGHT)
-    }
-
-    /// The left edge of the part of the image to draw, in image pixels.
-    pub fn source_x(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::SOURCE_X)
-    }
-
-    /// The top edge of the part of the image to draw, in image pixels.
-    pub fn source_y(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::SOURCE_Y)
-    }
-
-    /// The width of the part of the image to draw, in image pixels.
-    ///
-    /// Scale it to [`Self::pixel_width`] when drawing.
-    pub fn source_width(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::SOURCE_WIDTH)
-    }
-
-    /// The height of the part of the image to draw, in image pixels.
-    ///
-    /// Scale it to [`Self::pixel_height`] when drawing.
-    pub fn source_height(&self) -> Result<u32> {
-        self.get(ffi::RenderStateImageData::SOURCE_HEIGHT)
-    }
-
-    /// Kitty graphics only: the placement ID, or 0 if there isn't one.
-    ///
-    /// For a virtual placement, this is the placement ID that the placeholder
-    /// cells ask for. Cells that don't ask for one show the image's virtual
-    /// placement, whichever it is, and report 0. For a fixed or relative
-    /// placement, this is the ID the program gave it, or 0 if it didn't give
-    /// one.
-    ///
-    /// Returns `None` if the placement is from another
-    /// [protocol](Self::protocol).
-    pub fn kitty_placement_id(&self) -> Result<Option<u32>> {
-        self.get_optional(ffi::RenderStateImageData::KITTY_PLACEMENT_ID)
-    }
-
-    /// Kitty graphics only: the kind of placement.
-    ///
-    /// Returns `None` if the placement is from another
-    /// [protocol](Self::protocol). New kinds may be added in later versions.
-    /// A kind that this crate doesn't know yet gives [`Error::InvalidValue`].
-    pub fn kitty_kind(&self) -> Result<Option<KittyPlacementKind>> {
-        self.get_optional::<ffi::RenderStateKittyPlacementKind::Type>(
-            ffi::RenderStateImageData::KITTY_KIND,
-        )?
-        .map(|v| v.try_into().map_err(|_| Error::Unsupported))
-        .transpose()
+            Protocol: super::ImageProtocol = ffi::ImageProtocol::Type {
+                get {
+                    /// The protocol the image came from.
+                    ///
+                    /// New protocols may be added in later versions. Skip placements with a
+                    /// protocol you don't support. A protocol that this crate doesn't know
+                    /// yet gives [`Error::InvalidValue`].
+                    PROTOCOL as protocol |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            ImageId: u32 {
+                get {
+                    /// The ID of the image to draw.
+                    ///
+                    /// IDs are only unique within one protocol, so look the image up in the
+                    /// storage of its protocol. For Kitty graphics, use
+                    // Only link to the `kitty` wrappers when the `kitty-graphics` feature
+                    // provides them. Otherwise the link would be broken.
+                    #[cfg_attr(
+                        feature = "kitty-graphics",
+                        doc = "[`Graphics::image`](crate::kitty::graphics::Graphics::image)."
+                    )]
+                    #[cfg_attr(not(feature = "kitty-graphics"), doc = "`Graphics::image`.")]
+                    IMAGE_ID as image_id
+                }
+            }
+            ImageGeneration: u64 {
+                get {
+                    /// The generation of the image's contents.
+                    ///
+                    /// It changes whenever the image's pixels change, including when an
+                    /// animation moves to a new frame. Use it as part of your texture cache
+                    /// key, with the [protocol](Self::protocol) and [image ID](Self::image_id):
+                    /// if it matches the texture you have, you don't need to read the pixels
+                    /// again. For Kitty graphics, this is the same value as
+                    // Only link to the `kitty` wrappers when the `kitty-graphics` feature
+                    // provides them. Otherwise the link would be broken.
+                    #[cfg_attr(
+                        feature = "kitty-graphics",
+                        doc = "[`Image::generation`](crate::kitty::graphics::Image::generation)."
+                    )]
+                    #[cfg_attr(not(feature = "kitty-graphics"), doc = "`Image::generation`.")]
+                    ///
+                    /// To know when the list of placements as a whole changed, use
+                    /// [`Snapshot::image_placements_generation`](super::Snapshot::image_placements_generation).
+                    IMAGE_GENERATION as image_generation
+                }
+            }
+            Layer: super::ImageLayer = ffi::ImageLayer::Type {
+                get {
+                    /// The layer to draw the image in.
+                    LAYER as layer |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Z: i32 {
+                get {
+                    /// The z-index, which orders images within a [layer](Self::layer).
+                    ///
+                    /// Images with a lower z-index are drawn first. The value comes from the
+                    /// image's protocol. For Kitty graphics, it is the z-index the program
+                    /// asked for, and virtual placements are always -1.
+                    Z as z
+                }
+            }
+            ViewportCol: i32 {
+                get {
+                    /// The column of the top-left cell, where 0 is the leftmost column of the
+                    /// viewport.
+                    ///
+                    /// Fixed and relative placements are reported at their full size, so they
+                    /// can start to the left of the viewport, which gives a negative value.
+                    /// Virtual placements never do. See
+                    /// [Images partly outside the captured rows](super::RenderState#images-partly-outside-the-captured-rows).
+                    VIEWPORT_COL as viewport_col
+                }
+            }
+            ViewportRow: i32 {
+                get {
+                    /// The row of the top-left cell, where 0 is the top row of the viewport.
+                    ///
+                    /// A placement in an [overscan](super::RenderState#overscan) row above the
+                    /// viewport has a negative row, the same as [`RowIteration::viewport_y`](super::RowIteration::viewport_y).
+                    /// Fixed and relative placements are reported at their full size, so they
+                    /// can also start above the first overscan row. Virtual placements are
+                    /// always inside the captured rows. See
+                    /// [Images partly outside the captured rows](super::RenderState#images-partly-outside-the-captured-rows).
+                    VIEWPORT_ROW as viewport_row
+                }
+            }
+            GridCols: u32 {
+                get {
+                    /// The number of columns of cells the placement covers.
+                    GRID_COLS as grid_cols
+                }
+            }
+            GridRows: u32 {
+                get {
+                    /// The number of rows of cells the placement covers.
+                    GRID_ROWS as grid_rows
+                }
+            }
+            CellOffsetX: u32 {
+                get {
+                    /// How far the image starts from the left edge of the top-left cell, in
+                    /// pixels.
+                    ///
+                    /// For a virtual placement, an image that is narrower than its cells is
+                    /// centered, so this can be larger than a cell is wide. For fixed and
+                    /// relative placements, this is the offset the program asked for, limited
+                    /// to less than one cell.
+                    CELL_OFFSET_X as cell_offset_x
+                }
+            }
+            CellOffsetY: u32 {
+                get {
+                    /// How far the image starts from the top edge of the top-left cell, in
+                    /// pixels.
+                    ///
+                    /// For a virtual placement, an image that is shorter than its cells is
+                    /// centered, so this can be larger than a cell is tall. For fixed and
+                    /// relative placements, this is the offset the program asked for, limited
+                    /// to less than one cell.
+                    CELL_OFFSET_Y as cell_offset_y
+                }
+            }
+            PixelWidth: u32 {
+                get {
+                    /// The width to draw the image at, in pixels.
+                    PIXEL_WIDTH as pixel_width
+                }
+            }
+            PixelHeight: u32 {
+                get {
+                    /// The height to draw the image at, in pixels.
+                    PIXEL_HEIGHT as pixel_height
+                }
+            }
+            SourceX: u32 {
+                get {
+                    /// The left edge of the part of the image to draw, in image pixels.
+                    SOURCE_X as source_x
+                }
+            }
+            SourceY: u32 {
+                get {
+                    /// The top edge of the part of the image to draw, in image pixels.
+                    SOURCE_Y as source_y
+                }
+            }
+            SourceWidth: u32 {
+                get {
+                    /// The width of the part of the image to draw, in image pixels.
+                    ///
+                    /// Scale it to [`Self::pixel_width`] when drawing.
+                    SOURCE_WIDTH as source_width
+                }
+            }
+            SourceHeight: u32 {
+                get {
+                    /// The height of the part of the image to draw, in image pixels.
+                    ///
+                    /// Scale it to [`Self::pixel_height`] when drawing.
+                    SOURCE_HEIGHT as source_height
+                }
+            }
+            KittyPlacementId: u32 {
+                get {
+                    /// Kitty graphics only: the placement ID, or 0 if there isn't one.
+                    ///
+                    /// For a virtual placement, this is the placement ID that the placeholder
+                    /// cells ask for. Cells that don't ask for one show the image's virtual
+                    /// placement, whichever it is, and report 0. For a fixed or relative
+                    /// placement, this is the ID the program gave it, or 0 if it didn't give
+                    /// one.
+                    ///
+                    /// Returns `None` if the placement is from another
+                    /// [protocol](Self::protocol).
+                    KITTY_PLACEMENT_ID as kitty_placement_id (optional)
+                }
+            }
+            KittyKind: super::KittyPlacementKind = ffi::RenderStateKittyPlacementKind::Type {
+                get {
+                    /// Kitty graphics only: the kind of placement.
+                    ///
+                    /// Returns `None` if the placement is from another
+                    /// [protocol](Self::protocol). New kinds may be added in later versions.
+                    /// A kind that this crate doesn't know yet gives [`Error::InvalidValue`].
+                    KITTY_KIND as kitty_kind (optional) |v| {
+                        v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2018,6 +2278,12 @@ pub struct Cursor {
 /// change between library versions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RowId([u64; 2]);
+
+impl From<ffi::RenderStateRowId> for RowId {
+    fn from(v: ffi::RenderStateRowId) -> Self {
+        Self(v.bits)
+    }
+}
 
 /// Render-state color information.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2128,6 +2394,15 @@ pub struct Overscan {
 
 impl From<ffi::RenderStateOverscan> for Overscan {
     fn from(v: ffi::RenderStateOverscan) -> Self {
+        Self {
+            above: v.above,
+            below: v.below,
+        }
+    }
+}
+
+impl From<Overscan> for ffi::RenderStateOverscan {
+    fn from(v: Overscan) -> Self {
         Self {
             above: v.above,
             below: v.below,

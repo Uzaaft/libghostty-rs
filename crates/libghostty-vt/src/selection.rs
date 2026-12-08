@@ -231,32 +231,31 @@ pub(crate) mod terminal_keys {
     #[derive(Debug, Clone, Copy)]
     pub struct Selection;
     impl value::sealed::Sealed for Selection {}
-    impl value::Key for Selection {
-        type For<'alloc> = Terminal<'alloc>;
+    impl<'alloc> value::Key<Terminal<'alloc>> for Selection {
         type Seed = ();
         type CVal = ffi::Selection;
-        type Value<'src, 'alloc> = super::Selection<'src>;
+        type Value<'src> = super::Selection<'src>;
     }
-    impl<'alloc> value::Getter<'alloc> for Selection {
+    impl<'alloc> value::Getter<Terminal<'alloc>> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
 
         fn from_cval<'src>(
-            src: &'src Self::For<'alloc>,
+            src: &'src Terminal<'alloc>,
             v: Self::CVal,
-        ) -> Result<Option<Self::Value<'src, 'alloc>>> {
+        ) -> Result<Option<Self::Value<'src>>> {
             Ok(Some(unsafe {
                 super::Selection::from_raw(src.inner.as_raw(), v)
             }))
         }
     }
-    impl<'alloc> value::Setter<'alloc> for Selection {
+    impl<'alloc> value::Setter<Terminal<'alloc>> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
 
-        fn cval(_: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
+        fn cval(_: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(v.inner)
         }
     }
-    impl<'alloc> value::OptionalSetter<'alloc> for Selection {}
+    impl<'alloc> value::OptionalSetter<Terminal<'alloc>> for Selection {}
 }
 
 /// Methods related to [selections](crate::selection).

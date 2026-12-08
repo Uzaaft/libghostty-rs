@@ -31,19 +31,19 @@ pub(crate) mod sealed {
 /// This trait is usually implemented by opaque objects like [`crate::Terminal`]
 /// responsible for issuing FFI calls and converting the return value into
 /// Rust-friendly types.
-pub trait Source<'alloc>: sealed::Sealed {
+pub trait Source: sealed::Sealed {
     /// Get an optional value from the source using the given [`Getter`] key.
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: Getter<'alloc, For<'alloc> = Self>;
+        G: Getter<Self>;
 
     /// Get a non-optional value from the source using the given [`Getter`] key.
     ///
     /// This is currently implemented by calling [`Self::get_optional`],
     /// and returning [`Error::InvalidValue`] when it is `None`.
-    fn get<G>(&self, seed: G::Seed) -> Result<G::Value<'_, 'alloc>>
+    fn get<G>(&self, seed: G::Seed) -> Result<G::Value<'_>>
     where
-        G: Getter<'alloc, For<'alloc> = Self>,
+        G: Getter<Self>,
     {
         match self.get_optional::<G>(seed)? {
             Some(v) => Ok(v),
@@ -62,7 +62,7 @@ pub trait Source<'alloc>: sealed::Sealed {
 ///
 /// If a source does not implement this trait, then it means there's no
 /// way to read data that's more efficient than going through each key one-by-one.
-pub trait MultiSource<'alloc>: Source<'alloc> {
+pub trait MultiSource: Source {
     /// Get the values of multiple keys in one single batched operation.
     ///
     /// Only succeeds if all fetches succeed.
@@ -93,9 +93,9 @@ pub trait MultiSource<'alloc>: Source<'alloc> {
     /// # Ok(()) }
     ///
     /// ```
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: MultiGetter<For<'alloc> = Self>;
+        M: MultiGetter<Self>;
 }
 
 /// A target of data that can be written using type-safe [keys](Key).
@@ -103,8 +103,8 @@ pub trait MultiSource<'alloc>: Source<'alloc> {
 /// This trait is usually implemented by opaque objects like [`crate::Terminal`]
 /// responsible for issuing FFI calls and converting the input value
 /// into C-friendly types.
-pub trait Target<'alloc>: sealed::Sealed {
-    /// Set the value corresponding to the given [`Getter`] key to a (nullable) pointer.
+pub trait Target: sealed::Sealed {
+    /// Set the value corresponding to the given [`Setter`] key to a (nullable) pointer.
     ///
     /// This is the fundamental primitive of [`Target`], but can be used rather
     /// dangerously due to the presence of the raw pointer. As such we don't
@@ -118,15 +118,15 @@ pub trait Target<'alloc>: sealed::Sealed {
     #[doc(hidden)]
     unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
-        S: Setter<'alloc, For<'alloc> = Self>;
+        S: Setter<Self>;
 
     /// Set the value corresponding to the given [`Setter`] key.
     ///
     /// Note that since all [`OptionalSetter`]s are also [`Setter`]s, an
     /// optional setter key can be set via either this method or [`Self::set_optional`].
-    fn set<S>(&self, seed: S::Seed, v: S::Value<'_, 'alloc>) -> Result<()>
+    fn set<S>(&self, seed: S::Seed, v: S::Value<'_>) -> Result<()>
     where
-        S: Setter<'alloc, For<'alloc> = Self>,
+        S: Setter<Self>,
     {
         let v = S::cval(seed, v)?;
         unsafe { self.set_ptr::<S>(&raw const v, sealed::Private) }
@@ -137,9 +137,9 @@ pub trait Target<'alloc>: sealed::Sealed {
     /// Some keys may only implement [`Setter`] instead of [`OptionalSetter`]
     /// as the C API forbids setting them to a null value, which makes this method
     /// impossible to call with them. Use [`Self::set`] instead.
-    fn set_optional<S>(&self, seed: S::Seed, v: Option<S::Value<'_, 'alloc>>) -> Result<()>
+    fn set_optional<S>(&self, seed: S::Seed, v: Option<S::Value<'_>>) -> Result<()>
     where
-        S: OptionalSetter<'alloc, For<'alloc> = Self>,
+        S: OptionalSetter<Self>,
     {
         let v = match v {
             Some(v) => Some(S::cval(seed, v)?),
@@ -150,19 +150,13 @@ pub trait Target<'alloc>: sealed::Sealed {
     }
 }
 
-/// An accessor key that corresponds to a field of an opaque object.
+/// An accessor key that corresponds to a field of an opaque object `S`.
 ///
 /// A key by itself doesn't do anything useful. A type implementing [`Key`]
 /// must therefore also implement [`Getter`], [`Setter`], or both to be
 /// used with [`Source`]s and [`Target`]s, but the [`Key`] trait is here
 /// to store common information between the subtraits.
-pub trait Key: sealed::Sealed {
-    /// The object whose fields are being accessed.
-    ///
-    /// The `'alloc` lifetime is here to avoid adding lifetimes to the
-    /// key type itself.
-    type For<'alloc>;
-
+pub trait Key<S: ?Sized>: sealed::Sealed {
     /// The type used to initialize C values, before they're written to
     /// by the C library during fetching ([`Getter`]) or received by
     /// the C library during updating ([`Setter`]).
@@ -178,20 +172,16 @@ pub trait Key: sealed::Sealed {
     ///
     /// Since the field data can borrow from the owning C object, there's
     /// a `'src` lifetime marker to denote the borrow relationship.
-    type Value<'src, 'alloc>;
+    type Value<'src>;
 }
 
-/// A [`Key`] that can be used to fetch data from the source object.
+/// A [`Key`] that can be used to fetch data from the source object `S`.
 ///
-/// This can only be implemented for keys whose `For` associated type
-/// implements [`Source`], in other words, keys for a C object whose
-/// data can be read from.
+/// This can only be implemented for keys whose `S` implements [`Source`],
+/// in other words, keys for a C object whose data can be read from.
 ///
 /// Methods are for internal use only and have been hidden.
-pub trait Getter<'alloc>: Key
-where
-    Self::For<'alloc>: Source<'alloc>,
-{
+pub trait Getter<S: Source + ?Sized>: Key<S> {
     /// The underlying enum tag corresponding to the key.
     ///
     /// This is distinct from [`Setter::TAG`] since the same field in the
@@ -203,10 +193,7 @@ where
     ///
     /// A borrow of the source is required for certain keys and their return values.
     #[doc(hidden)] // impl detail
-    fn from_cval<'src>(
-        src: &'src Self::For<'alloc>,
-        v: Self::CVal,
-    ) -> Result<Option<Self::Value<'src, 'alloc>>>;
+    fn from_cval<'src>(src: &'src S, v: Self::CVal) -> Result<Option<Self::Value<'src>>>;
 
     /// Optionally initialize the C value with the given seed.
     ///
@@ -217,17 +204,13 @@ where
     }
 }
 
-/// A [`Key`] that can be used to set data in the source object.
+/// A [`Key`] that can be used to set data in the target object `S`.
 ///
-/// This can only be implemented for keys whose `For` associated type
-/// implements [`Target`], in other words, keys for a C object whose
-/// data can be written to.
+/// This can only be implemented for keys whose `S` implements [`Target`],
+/// in other words, keys for a C object whose data can be written to.
 ///
 /// Methods are for internal use only and have been hidden.
-pub trait Setter<'alloc>: Key
-where
-    Self::For<'alloc>: Target<'alloc>,
-{
+pub trait Setter<S: Target + ?Sized>: Key<S> {
     /// The underlying enum tag corresponding to the key.
     ///
     /// This is distinct from [`Getter::TAG`] since the same field in the
@@ -237,7 +220,7 @@ where
 
     /// Convert a Rust value into the corresponding C value.
     #[doc(hidden)] // impl detail
-    fn cval(seed: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal>;
+    fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal>;
 }
 
 /// A marker trait for setters that can be supplied with optional values.
@@ -248,11 +231,7 @@ where
 /// Since in Rust it's not possible to subtract a method based on traits
 /// (not until negative trait assertions like !Optional) come along, we
 /// decided to mark most setters with this trait instead.
-pub trait OptionalSetter<'alloc>: Setter<'alloc>
-where
-    Self::For<'alloc>: Target<'alloc>,
-{
-}
+pub trait OptionalSetter<S: Target + ?Sized>: Setter<S> {}
 
 /// A [`Setter`] that works for most types.
 ///
@@ -267,20 +246,19 @@ where
 /// A blanket implementation implements [`Setter`] for all [`AutoSetter`],
 /// fulfilling the above criteria, so in practice an [`AutoSetter`] can be
 /// used whenever a [`Setter`] is required.
-pub trait AutoSetter: Key {
+pub trait AutoSetter<S: Target + ?Sized>: Key<S> {
     /// The underlying enum tag corresponding to the key.
     ///
     /// A key can have different tags depending on getting or setting its value.
     const TAG: std::ffi::c_int;
 }
-impl<'alloc, S: AutoSetter> Setter<'alloc> for S
+impl<S: Target + ?Sized, K: AutoSetter<S>> Setter<S> for K
 where
-    Self::For<'alloc>: Target<'alloc>,
-    for<'src> S::Value<'src, 'alloc>: TryInto<S::CVal>,
-    for<'src> <S::Value<'src, 'alloc> as TryInto<S::CVal>>::Error: Into<Error>,
+    for<'src> K::Value<'src>: TryInto<K::CVal>,
+    for<'src> <K::Value<'src> as TryInto<K::CVal>>::Error: Into<Error>,
 {
-    const TAG: std::ffi::c_int = S::TAG;
-    fn cval(_: Self::Seed, v: Self::Value<'_, 'alloc>) -> Result<Self::CVal> {
+    const TAG: std::ffi::c_int = K::TAG;
+    fn cval(_: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
         v.try_into().map_err(|e| e.into())
     }
 }
@@ -297,23 +275,19 @@ where
 /// A blanket implementation implements [`Getter`] for all [`AutoGetter`],
 /// fulfilling the above criteria, so in practice an [`AutoGetter`] can be
 /// used whenever a [`Getter`] is required.
-pub trait AutoGetter: Key {
+pub trait AutoGetter<S: Source + ?Sized>: Key<S> {
     /// The underlying enum tag corresponding to the key.
     ///
     /// A key can have different tags depending on getting or setting its value.
     const TAG: std::ffi::c_int;
 }
-impl<'alloc, G: AutoGetter> Getter<'alloc> for G
+impl<S: Source + ?Sized, K: AutoGetter<S>> Getter<S> for K
 where
-    Self::For<'alloc>: Source<'alloc>,
-    G::CVal: for<'src> TryInto<G::Value<'src, 'alloc>>,
-    for<'src> <G::CVal as TryInto<G::Value<'src, 'alloc>>>::Error: Into<Error>,
+    K::CVal: for<'src> TryInto<K::Value<'src>>,
+    for<'src> <K::CVal as TryInto<K::Value<'src>>>::Error: Into<Error>,
 {
-    const TAG: std::ffi::c_int = G::TAG;
-    fn from_cval<'src>(
-        _: &'src Self::For<'alloc>,
-        v: Self::CVal,
-    ) -> Result<Option<Self::Value<'src, 'alloc>>> {
+    const TAG: std::ffi::c_int = K::TAG;
+    fn from_cval<'src>(_: &'src S, v: Self::CVal) -> Result<Option<Self::Value<'src>>> {
         v.try_into().map_err(|e| e.into()).map(Some)
     }
 }
@@ -322,51 +296,58 @@ where
 /// Why on earth would you make yet another huge fuck off macro?
 /// To that I would say, my wrist pain rewards doing more with fewer keystrokes.
 macro_rules! keys {
-    (@value_def [] $lt:lifetime $value:ty) => {
-        type Value<'src, $lt> = $value;
+    (@value_def [] $value:ty) => {
+        type Value<'src> = $value;
     };
-    (@value_def [$vlt:lifetime] $lt:lifetime $value:ty) => {
-        type Value<$vlt, $lt> = $value;
+    (@value_def [$vlt:lifetime] $value:ty) => {
+        type Value<$vlt> = $value;
     };
 
-    (@getter_impl $name:ident, $gmod:ident, $gtag:ident as $gfn:ident $(($greq:ident))? |$gv:ident $(, $src:ident)?| $gbody:expr) => {
-        impl<'alloc> $crate::value::Getter<'alloc> for $name {
+    (@getter_impl [$(#[$kmeta:meta])*] [$($impl_lt:lifetime),*], $source:ty, $name:ident, $gmod:ident, $gtag:ident $(as $gfn:ident)? $(($greq:ident))? |$gv:ident $(, $src:ident)?| $gbody:expr) => {
+        $(#[$kmeta])*
+        impl<$($impl_lt),*> $crate::value::Getter<$source> for $name {
             const TAG: ::core::ffi::c_int = $crate::ffi::$gmod::$gtag;
             fn from_cval<'src>(
-                _src: &'src Self::For<'alloc>,
+                _src: &'src $source,
                 $gv: Self::CVal
-            ) -> $crate::error::Result<Option<Self::Value<'src, 'alloc>>> {
+            ) -> $crate::error::Result<Option<Self::Value<'src>>> {
                 $(let $src = _src;)?
                 $gbody
             }
         }
     };
-    (@getter_impl $name:ident, $gmod:ident, $gtag:ident as $gfn:ident $(($greq:ident))?) => {
-        impl $crate::value::AutoGetter for $name {
+    (@getter_impl [$(#[$kmeta:meta])*] [$($impl_lt:lifetime),*], $source:ty, $name:ident, $gmod:ident, $gtag:ident $(as $gfn:ident)? $(($greq:ident))?) => {
+        $(#[$kmeta])*
+        impl<$($impl_lt),*> $crate::value::AutoGetter<$source> for $name {
             const TAG: ::core::ffi::c_int = $crate::ffi::$gmod::$gtag;
         }
     };
 
-    (@setter_impl $name:ident, $smod:ident, $stag:ident as $sfn:ident $(($sreq:ident))? |$sv:ident| $sbody:expr) => {
-        impl<'alloc> $crate::value::Setter<'alloc> for $name {
+    (@setter_impl [$(#[$kmeta:meta])*] [$($impl_lt:lifetime),*], $source:ty, $name:ident, $smod:ident, $stag:ident $(as $sfn:ident)? $(($sreq:ident))? |$sv:ident| $sbody:expr) => {
+        $(#[$kmeta])*
+        impl<$($impl_lt),*> $crate::value::Setter<$source> for $name {
             const TAG: ::core::ffi::c_int = $crate::ffi::$smod::$stag;
-            fn cval(_: Self::Seed, $sv: Self::Value<'_, 'alloc>) -> $crate::error::Result<Self::CVal> { $sbody }
+            fn cval(_: Self::Seed, $sv: Self::Value<'_>) -> $crate::error::Result<Self::CVal> { $sbody }
         }
-        $crate::value::keys! { @opt_setter_impl $name, [$($sreq)?] }
+        $crate::value::keys! { @opt_setter_impl [$(#[$kmeta])*] [$($impl_lt),*], $source, $name, [$($sreq)?] }
     };
-    (@setter_impl $name:ident, $smod:ident, $stag:ident as $sfn:ident $(($sreq:ident))?) => {
-        impl $crate::value::AutoSetter for $name {
+    (@setter_impl [$(#[$kmeta:meta])*] [$($impl_lt:lifetime),*], $source:ty, $name:ident, $smod:ident, $stag:ident $(as $sfn:ident)? $(($sreq:ident))?) => {
+        $(#[$kmeta])*
+        impl<$($impl_lt),*> $crate::value::AutoSetter<$source> for $name {
             const TAG: ::core::ffi::c_int = $crate::ffi::$smod::$stag;
         }
-        $crate::value::keys! { @opt_setter_impl $name, [$($sreq)?] }
+        $crate::value::keys! { @opt_setter_impl [$(#[$kmeta])*] [$($impl_lt),*], $source, $name, [$($sreq)?] }
     };
 
-    (@opt_setter_impl $name:ident, []) => {
-        impl $crate::value::OptionalSetter<'_> for $name {}
+    (@opt_setter_impl [$(#[$kmeta:meta])*] [$($impl_lt:lifetime),*], $source:ty, $name:ident, []) => {
+        $(#[$kmeta])*
+        impl<$($impl_lt),*> $crate::value::OptionalSetter<$source> for $name {}
     };
-    (@opt_setter_impl $name:ident, [required]) => {};
+    (@opt_setter_impl $kmeta:tt [$($impl_lt:lifetime),*], $source:ty, $name:ident, [required]) => {};
 
-    (@setter_method $name:ident, $value:ty, [$($vlt:lifetime)?], $sfn:ident, [$(#[$m:meta])*], []) => {
+    (@setter_method $kmeta:tt $name:ident, $value:ty, $vlt:tt, [], $sm:tt, $sreq:tt) => {};
+    (@setter_method [$(#[$kmeta:meta])*] $name:ident, $value:ty, [$($vlt:lifetime)?], [$sfn:ident], [$(#[$m:meta])*], []) => {
+        $(#[$kmeta])*
         $(#[$m])*
         pub fn $sfn<$($vlt,)? V>(&$($vlt)? mut self, v: V) -> $crate::error::Result<&$($vlt)? mut Self>
         where
@@ -377,7 +358,8 @@ macro_rules! keys {
         }
     };
 
-    (@setter_method $name:ident, $value:ty, [$($vlt:lifetime)?], $sfn:ident, [$(#[$m:meta])*], [required]) => {
+    (@setter_method [$(#[$kmeta:meta])*] $name:ident, $value:ty, [$($vlt:lifetime)?], [$sfn:ident], [$(#[$m:meta])*], [required]) => {
+        $(#[$kmeta])*
         $(#[$m])*
         pub fn $sfn<$($vlt)?>(&$($vlt)? mut self, v: $value) -> $crate::error::Result<&mut Self> {
             <Self as $crate::value::Target>::set::<$name>(self, (), v)?;
@@ -385,7 +367,9 @@ macro_rules! keys {
         }
     };
 
-    (@getter_method $name:ident, $value:ty, [$($vlt:lifetime)?], $gfn:ident, [$(#[$m:meta])*], []) => {
+    (@getter_method $kmeta:tt $name:ident, $value:ty, $vlt:tt, [], $gm:tt, $greq:tt) => {};
+    (@getter_method [$(#[$kmeta:meta])*] $name:ident, $value:ty, [$($vlt:lifetime)?], [$gfn:ident], [$(#[$m:meta])*], []) => {
+        $(#[$kmeta])*
         $(#[$m])*
         pub fn $gfn$(<$vlt>)?(&$($vlt)? self) -> $crate::error::Result<$value>
         {
@@ -393,97 +377,143 @@ macro_rules! keys {
         }
     };
 
-    (@getter_method $name:ident, $value:ty, [$($vlt:lifetime)?], $gfn:ident, [$(#[$m:meta])*], [optional]) => {
+    (@getter_method [$(#[$kmeta:meta])*] $name:ident, $value:ty, [$($vlt:lifetime)?], [$gfn:ident], [$(#[$m:meta])*], [optional]) => {
+        $(#[$kmeta])*
         $(#[$m])*
         pub fn $gfn$(<$vlt>)?(&$($vlt)? self) -> $crate::error::Result<::core::option::Option<$value>> {
             <Self as $crate::value::Source>::get_optional::<$name>(self, ())
         }
     };
 
+    (@key_doc $source:ty, [], []) => {
+        concat!("Key type for [`", stringify!($source), "`].")
+    };
+    (@key_doc $source:ty, [$gfn:ident], []) => {
+        concat!(
+            "Key type for [`", stringify!($source), "`].\n\n",
+            "Corresponding getter: [`", stringify!($source), "::", stringify!($gfn), "`]. ",
+        )
+    };
+    (@key_doc $source:ty, [], [$sfn:ident]) => {
+        concat!(
+            "Key type for [`", stringify!($source), "`].\n\n",
+            "Corresponding setter: [`", stringify!($source), "::", stringify!($sfn), "`]. ",
+        )
+    };
+    (@key_doc $source:ty, [$gfn:ident], [$sfn:ident]) => {
+        concat!(
+            "Key type for [`", stringify!($source), "`].\n\n",
+            "Corresponding getter: [`", stringify!($source), "::", stringify!($gfn), "`]. ",
+            "Corresponding setter: [`", stringify!($source), "::", stringify!($sfn), "`]. ",
+        )
+    };
+
+    (@struct_def [$(#[$kmeta:meta])*] [$vis:vis] $source:ty, $gfn:tt, $sfn:tt, $name:ident) => {
+        $(#[$kmeta])*
+        #[doc = $crate::value::keys!(@key_doc $source, $gfn, $sfn)]
+        #[derive(Debug, Clone, Copy)]
+        $vis struct $name;
+        $(#[$kmeta])*
+        impl $crate::value::sealed::Sealed for $name {}
+    };
+
     (@key_impl
-        $impl_meta:tt [$lt:lifetime] [$($extralt:lifetime)*] $source:ty, $gmod:ident, $smod:ident,
-        $name:ident, $vlt:tt, [$cval:ty $(, $_:ty)?], $value:ty,
-        $(get { $(#[$gm:meta])* $gtag:ident as $gfn:ident $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
-        $(set { $(#[$sm:meta])* $stag:ident as $sfn:ident $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
+        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        $kmeta:tt $vis:tt $name:ident, $vlt:tt, [$cval:ty $(, $_:ty)?], $value:ty,
+        $(get { $(#[$gm:meta])* $gtag:ident $(as $gfn:ident)? $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
+        $(set { $(#[$sm:meta])* $stag:ident $(as $sfn:ident)? $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
         => [$($methods:tt)*]
         => $($rest:tt)*
     ) => {
-        #[doc = concat!(
-            "Key type for [`",
-            stringify!($source),
-            "`].\n\n",
-            $(
-            "Corresponding getter: [`",
-            stringify!($source),
-            "::",
-            stringify!($gfn),
-            "`]. ",
-            )?
-            $(
-            "Corresponding setter: [`",
-            stringify!($source),
-            "::",
-            stringify!($sfn),
-            "`]. ",
-            )?
-        )]
-        #[derive(Debug, Clone, Copy)]
-        pub struct $name;
-        impl $crate::value::sealed::Sealed for $name {}
-
-        impl<$($extralt),*> $crate::value::Key for $name {
-            type For<$lt> = $source;
-            type Seed = ();
-            type CVal = $cval;
-            $crate::value::keys! { @value_def $vlt $lt $value }
+        $crate::value::keys! {
+            @struct_def $kmeta $vis $source, [$($($gfn)?)?], [$($($sfn)?)?], $name
         }
-        $($crate::value::keys! { @getter_impl $name, $gmod, $gtag as $gfn $(($greq))? $(|$gv $(, $src)?| $gbody)? })?
-        $($crate::value::keys! { @setter_impl $name, $smod, $stag as $sfn $(($sreq))? $(|$sv| $sbody)? })?
+
+        $crate::value::keys! { @key_trait_impl $kmeta $impl_lt, $source, $name, $vlt, $cval, $value }
+        $($crate::value::keys! { @getter_impl $kmeta $impl_lt, $source, $name, $gmod, $gtag $(as $gfn)? $(($greq))? $(|$gv $(, $src)?| $gbody)? })?
+        $($crate::value::keys! { @setter_impl $kmeta $impl_lt, $source, $name, $smod, $stag $(as $sfn)? $(($sreq))? $(|$sv| $sbody)? })?
 
         $crate::value::keys! {
-            @items $impl_meta [$lt] [$($extralt)*] $source, $gmod, $smod,
+            @items $impl_meta $impl_lt $source, $gmod, $smod,
             [
                 $($methods)*
-                $( $crate::value::keys!(@getter_method $name, $value, $vlt, $gfn, [$(#[$gm])*], [$($greq)?]); )?
-                $( $crate::value::keys!(@setter_method $name, $value, $vlt, $sfn, [$(#[$sm])*], [$($sreq)?]); )?
+                $( $crate::value::keys!(@getter_method $kmeta $name, $value, $vlt, [$($gfn)?], [$(#[$gm])*], [$($greq)?]); )?
+                $( $crate::value::keys!(@setter_method $kmeta $name, $value, $vlt, [$($sfn)?], [$(#[$sm])*], [$($sreq)?]); )?
             ]
             $($rest)*
         }
     };
 
+    (@key_trait_impl [$(#[$kmeta:meta])*] [$($impl_lt:lifetime),*], $source:ty, $name:ident, $vlt:tt, $cval:ty, $value:ty) => {
+        $(#[$kmeta])*
+        impl<$($impl_lt),*> $crate::value::Key<$source> for $name {
+            type Seed = ();
+            type CVal = $cval;
+            $crate::value::keys! { @value_def $vlt $value }
+        }
+    };
+
     (@items
-        $impl_meta:tt [$lt:lifetime] $extralt:tt $source:ty, $gmod:ident, $smod:ident,
+        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
         $methods:tt
-        $name:ident $(<$vlt:lifetime>)? : $value:ty $(= $cval:ty)? { $($body:tt)* }
+        $(#[$kmeta:meta])* ($vis:vis) $name:ident $(<$vlt:lifetime>)? : $value:ty $(= $cval:ty)? { $($body:tt)* }
         $($rest:tt)*
     ) => {
         $crate::value::keys! {
             @key_impl
-            $impl_meta [$lt] $extralt $source, $gmod, $smod,
-            $name, [$($vlt)?], [$($cval,)? $value], $value,
+            $impl_meta $impl_lt $source, $gmod, $smod,
+            [$(#[$kmeta])*] [$vis] $name, [$($vlt)?], [$($cval,)? $value], $value,
             $($body)*
             => $methods
             => $($rest)*
         }
     };
     (@items
-        [$(#[$impl_meta:meta])*] [$lt:lifetime] [$($extralt:lifetime)*] $source:ty, $gmod:ident, $smod:ident,
+        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        $methods:tt
+        $(#[$kmeta:meta])* $name:ident $(<$vlt:lifetime>)? : $value:ty $(= $cval:ty)? { $($body:tt)* }
+        $($rest:tt)*
+    ) => {
+        $crate::value::keys! {
+            @key_impl
+            $impl_meta $impl_lt $source, $gmod, $smod,
+            [$(#[$kmeta])*] [pub] $name, [$($vlt)?], [$($cval,)? $value], $value,
+            $($body)*
+            => $methods
+            => $($rest)*
+        }
+    };
+    (@items
+        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        []
+    ) => {};
+    (@items
+        [$(#[$impl_meta:meta])*] [$($impl_lt:lifetime),*] $source:ty, $gmod:ident, $smod:ident,
         [$($methods:tt)*]
     ) => {
         $(#[$impl_meta])*
-        impl<$lt, $($extralt)*> $source {
+        impl<$($impl_lt),*> $source {
             $($methods)*
         }
     };
 
     (
         $(#[$impl_meta:meta])*
-        impl<$lt:lifetime $(, $extralt:lifetime)*> $source:ty {
+        impl<$($impl_lt:lifetime),* $(,)?> $source:ty {
             tags get = $gmod:ident, set = $smod:ident;
             $($items:tt)*
         }
     ) => {
-        $crate::value::keys!(@items [$(#[$impl_meta])*] [$lt] [$($extralt)*] $source, $gmod, $smod, [] $($items)*);
+        $crate::value::keys!(@items [$(#[$impl_meta])*] [$($impl_lt),*] $source, $gmod, $smod, [] $($items)*);
+    };
+    (
+        $(#[$impl_meta:meta])*
+        impl $source:ty {
+            tags get = $gmod:ident, set = $smod:ident;
+            $($items:tt)*
+        }
+    ) => {
+        $crate::value::keys!(@items [$(#[$impl_meta])*] [] $source, $gmod, $smod, [] $($items)*);
     };
 }
 pub(crate) use keys;
@@ -491,16 +521,9 @@ pub(crate) use keys;
 /// Trait for tuples of [`Getter`] keys.
 ///
 /// Methods are for internal use only and have been hidden.
-pub trait MultiGetter {
-    /// The source of the data to be accessed.
-    ///
-    /// The `'alloc` lifetime is here to avoid adding lifetimes to the
-    /// key type itself.
-    type For<'alloc>;
-
+pub trait MultiGetter<S: Source + ?Sized> {
     /// Array of getter tags for this key tuple.
     const TAGS: &'static [::std::ffi::c_int];
-    // const TAGS: [std::ffi::c_int; N];
 
     /// Tuple of the types used to initialize C values, before they're
     /// written to by the C library during fetching ([`Getter`]) or
@@ -522,7 +545,9 @@ pub trait MultiGetter {
     ///
     /// Since field data can borrow from the owning C object, there's
     /// a `'src` lifetime marker to denote the borrow relationship.
-    type Values<'src, 'alloc>;
+    type Values<'src>
+    where
+        S: 'src;
 
     /// Optionally initialize the tuple of C values given a tuple of seeds,
     /// delegating to each tuple member's [`Getter::init_cval`] implementation.
@@ -536,22 +561,18 @@ pub trait MultiGetter {
 
     /// Convert the tuple of C values back into Rust values.
     #[doc(hidden)] // impl detail
-    fn from_cvals<'src, 'alloc>(
-        src: &'src Self::For<'alloc>,
-        raw: Self::CVals,
-    ) -> Result<Self::Values<'src, 'alloc>>;
+    fn from_cvals<'src>(src: &'src S, raw: Self::CVals) -> Result<Self::Values<'src>>;
 }
 
 /// We love macros in this household.
 macro_rules! impl_multi_getter {
     ($N:literal; ($T0:ident, $i0:tt) $(, ($Tn:ident, $in:tt))* $(,)?) => {
-        impl<$T0 $(, $Tn)*> MultiGetter for ($T0, $($Tn,)*)
+        impl<S, $T0 $(, $Tn)*> MultiGetter<S> for ($T0, $($Tn,)*)
         where
-            $T0: for<'alloc> Getter<'alloc>,
-            for<'alloc> $T0::For<'alloc>: Source<'alloc>,
-            $( $Tn: for<'alloc> Getter<'alloc, For<'alloc> = $T0::For<'alloc>>, )*
+            S: Source + ?Sized,
+            $T0: Getter<S>,
+            $( $Tn: Getter<S>, )*
         {
-            type For<'alloc> = $T0::For<'alloc>;
             const TAGS: &'static [::core::ffi::c_int] = &[$T0::TAG, $($Tn::TAG),*];
 
             type Seeds = ($T0::Seed, $($Tn::Seed,)*);
@@ -560,10 +581,10 @@ macro_rules! impl_multi_getter {
                 $(::core::mem::MaybeUninit<$Tn::CVal>,)*
             );
             type OutPtrs = [*mut ::core::ffi::c_void; $N];
-            type Values<'src, 'alloc> = (
-                ::core::option::Option::<$T0::Value<'src, 'alloc>>,
-                $(::core::option::Option<$Tn::Value<'src, 'alloc>>,)*
-            );
+            type Values<'src> = (
+                ::core::option::Option::<$T0::Value<'src>>,
+                $(::core::option::Option<$Tn::Value<'src>>,)*
+            ) where S: 'src;
 
             fn init_cvals(seeds: Self::Seeds) -> Self::CVals {
                 ($T0::init_cval(seeds.$i0), $($Tn::init_cval(seeds.$in),)*)
@@ -573,10 +594,10 @@ macro_rules! impl_multi_getter {
                 [(&raw mut raw.$i0).cast() $(, (&raw mut raw.$in).cast())*]
             }
 
-            fn from_cvals<'src, 'alloc>(
-                src: &'src Self::For<'alloc>,
+            fn from_cvals<'src>(
+                src: &'src S,
                 raw: Self::CVals,
-            ) -> $crate::error::Result<Self::Values<'src, 'alloc>> {
+            ) -> $crate::error::Result<Self::Values<'src>> {
                 Ok((
                     $T0::from_cval(src, unsafe { raw.$i0.assume_init() })?,
                     $( $Tn::from_cval(src, unsafe { raw.$in.assume_init() })?, )*

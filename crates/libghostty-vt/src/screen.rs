@@ -28,11 +28,17 @@ pub enum Screen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row(pub(crate) ffi::Row);
 
+impl From<ffi::Row> for Row {
+    fn from(v: ffi::Row) -> Self {
+        Self(v)
+    }
+}
+
 impl value::sealed::Sealed for Row {}
-impl<'alloc> value::Source<'alloc> for Row {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+impl value::Source for Row {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: value::Getter<'alloc, For<'alloc> = Self>,
+        G: value::Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -45,10 +51,10 @@ impl<'alloc> value::Source<'alloc> for Row {
     }
 }
 
-impl<'alloc> value::MultiSource<'alloc> for Row {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+impl value::MultiSource for Row {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: value::MultiGetter<For<'alloc> = Self>,
+        M: value::MultiGetter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut values = M::init_cvals(seeds);
@@ -81,11 +87,17 @@ impl<'alloc> value::MultiSource<'alloc> for Row {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cell(pub(crate) ffi::Cell);
 
+impl From<ffi::Cell> for Cell {
+    fn from(v: ffi::Cell) -> Self {
+        Self(v)
+    }
+}
+
 impl value::sealed::Sealed for Cell {}
-impl<'alloc> value::Source<'alloc> for Cell {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+impl value::Source for Cell {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: value::Getter<'alloc, For<'alloc> = Self>,
+        G: value::Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -97,10 +109,10 @@ impl<'alloc> value::Source<'alloc> for Cell {
         }
     }
 }
-impl<'alloc> value::MultiSource<'alloc> for Cell {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+impl value::MultiSource for Cell {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: value::MultiGetter<For<'alloc> = Self>,
+        M: value::MultiGetter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut values = M::init_cvals(seeds);
@@ -131,7 +143,7 @@ pub mod keys {
     use crate::{error::Error, ffi};
 
     crate::value::keys! {
-        impl<'alloc> super::Row {
+        impl super::Row {
             tags get = RowData, set = DoesNotExist;
 
             Wrap: bool {
@@ -186,7 +198,7 @@ pub mod keys {
     }
 
     crate::value::keys! {
-        impl<'alloc> super::Cell {
+        impl super::Cell {
             tags get = CellData, set = DoesNotExist;
 
             Codepoint: char = u32 {

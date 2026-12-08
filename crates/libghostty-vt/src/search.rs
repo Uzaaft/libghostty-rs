@@ -305,22 +305,6 @@ impl<'alloc> Search<'alloc> {
         from_result(unsafe { ffi::ghostty_search_run(self.inner.as_raw()) })
     }
 
-    /// Set the scroll policy applied by [`Self::select_next`] and
-    /// [`Self::select_prev`]. The policy persists until changed.
-    pub fn set_scroll(&mut self, scroll: Scroll) -> Result<&mut Self> {
-        crate::sys::GATE.freeze();
-        let raw: ffi::SearchScroll::Type = scroll.into();
-        // SAFETY: This only modifies search-owned state.
-        from_result(unsafe {
-            ffi::ghostty_search_set(
-                self.inner.as_raw(),
-                ffi::SearchOption::SELECT_SCROLL,
-                (&raw const raw).cast(),
-            )
-        })?;
-        Ok(self)
-    }
-
     /// Select the next match, moving toward older content: from the bottom
     /// of the screen upward into history, the direction a search from the
     /// prompt usually wants. Wraps around past the oldest match.
@@ -451,10 +435,10 @@ impl<'alloc> Search<'alloc> {
 }
 
 impl value::sealed::Sealed for Search<'_> {}
-impl<'alloc> value::Source<'alloc> for Search<'alloc> {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+impl value::Source for Search<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: value::Getter<'alloc, For<'alloc> = Self>,
+        G: value::Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -469,10 +453,10 @@ impl<'alloc> value::Source<'alloc> for Search<'alloc> {
         }
     }
 }
-impl<'alloc> value::MultiSource<'alloc> for Search<'alloc> {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+impl value::MultiSource for Search<'_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: value::MultiGetter<For<'alloc> = Self>,
+        M: value::MultiGetter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut values = M::init_cvals(seeds);
@@ -498,6 +482,17 @@ impl<'alloc> value::MultiSource<'alloc> for Search<'alloc> {
         M::from_cvals(self, values)
     }
 }
+impl value::Target for Search<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        // SAFETY: Caller guarantees S::TAG does not require `&mut Terminal`
+        // serialization; `Needle` is intentionally not a `Setter`.
+        from_result(unsafe { ffi::ghostty_search_set(self.inner.as_raw(), S::TAG, v.cast()) })
+    }
+}
 
 /// Accessor keys for [`Search`].
 pub mod keys {
@@ -505,7 +500,7 @@ pub mod keys {
 
     value::keys! {
         impl<'alloc> super::Search<'alloc> {
-            tags get = SearchData, set = DoesntExist;
+            tags get = SearchData, set = SearchOption;
 
             Status: super::Status = ffi::SearchStatus::Type {
                 get {
@@ -513,6 +508,9 @@ pub mod keys {
                     STATUS as status |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
                 }
             }
+            // Setting the needle mutates terminal-tracked state and needs
+            // `&mut Terminal`, so `set_needle` stays a manual method instead
+            // of a `Setter` impl.
             Needle<'s>: &'s [u8] = ffi::String {
                 get {
                     /// The needle this search is looking for, or `None` when no needle is
@@ -552,6 +550,12 @@ pub mod keys {
                 get {
                     /// Current scroll policy.
                     SELECT_SCROLL as scroll |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+                set {
+                    /// Set the scroll policy applied by [`Self::select_next`] and
+                    /// [`Self::select_prev`]. The policy persists until changed; `None`
+                    /// resets it to [`Scroll::IfNeeded`].
+                    SELECT_SCROLL as set_scroll |v| Ok(v.into())
                 }
             }
         }

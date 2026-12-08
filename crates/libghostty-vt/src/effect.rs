@@ -47,13 +47,12 @@ use crate::{
 
 struct Userdata;
 impl value::sealed::Sealed for Userdata {}
-impl value::Key for Userdata {
-    type For<'alloc> = Terminal<'alloc>;
+impl<'alloc> value::Key<Terminal<'alloc>> for Userdata {
     type Seed = ();
     type CVal = std::ffi::c_void;
-    type Value<'src, 'alloc> = std::ffi::c_void;
+    type Value<'src> = std::ffi::c_void;
 }
-impl value::AutoSetter for Userdata {
+impl<'alloc> value::AutoSetter<Terminal<'alloc>> for Userdata {
     const TAG: std::ffi::c_int = ffi::TerminalOption::USERDATA;
 }
 
@@ -168,13 +167,12 @@ macro_rules! effects {
         $(
             pub struct $trait;
             impl $crate::value::sealed::Sealed for $trait {}
-            impl $crate::value::Key for $trait {
-                type For<'alloc> = $crate::Terminal<'alloc>;
+            impl<'alloc> $crate::value::Key<$crate::Terminal<'alloc>> for $trait {
                 type Seed = ();
                 type CVal = ::core::ffi::c_void;
-                type Value<'src, 'alloc> = ::core::ffi::c_void;
+                type Value<'src> = ::core::ffi::c_void;
             }
-            impl $crate::value::AutoSetter for $trait {
+            impl<'alloc> $crate::value::AutoSetter<$crate::Terminal<'alloc>> for $trait {
                 const TAG: ::core::ffi::c_int = $crate::ffi::TerminalOption::$opt;
             }
         )*

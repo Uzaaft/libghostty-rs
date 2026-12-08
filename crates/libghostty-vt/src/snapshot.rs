@@ -11,7 +11,6 @@
 use std::{
     io::{Read, Write},
     marker::PhantomData,
-    mem::MaybeUninit,
 };
 
 use crate::{
@@ -20,9 +19,10 @@ use crate::{
         Error, Result, from_optional_result, from_optional_result_uninit,
         from_optional_result_with_len, from_result,
     },
-    ffi::{self, SnapshotDecoderData as Data, SnapshotDecoderOption as Opt},
+    ffi,
     screen::Screen,
     terminal::Terminal,
+    value::{self, Source},
 };
 
 /// Methods related to [snapshots](crate::snapshot).
@@ -432,185 +432,6 @@ impl<'alloc, 'r> Decoder<'alloc, 'r> {
         })
     }
 
-    fn get<T>(&self, tag: Data::Type) -> Result<T> {
-        crate::sys::GATE.freeze();
-
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_snapshot_decoder_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-    fn get_optional<T>(&self, tag: Data::Type) -> Result<Option<T>> {
-        crate::sys::GATE.freeze();
-
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_snapshot_decoder_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_optional_result_uninit(result, value)
-    }
-    fn set<T>(&self, tag: Opt::Type, v: &T) -> Result<()> {
-        crate::sys::GATE.freeze();
-
-        let result = unsafe {
-            ffi::ghostty_snapshot_decoder_set(
-                self.inner.as_raw(),
-                tag,
-                std::ptr::from_ref(v).cast(),
-            )
-        };
-        from_result(result)
-    }
-
-    /// Current maximum accepted continuation size.
-    ///
-    /// This value is available in every non-failed decoder state.
-    pub fn max_continuation_bytes(&self) -> Result<usize> {
-        self.get(Data::MAX_CONTINUATION_BYTES)
-    }
-
-    /// Largest non-ground continuation the decoder will accept.
-    ///
-    /// A value of zero accepts only snapshots whose VT parser is in the ground
-    /// state. The decoder default matches the largest built-in APC protocol
-    /// buffer limit, currently 65 MiB.
-    ///
-    /// This is primarily an input validation limit. When
-    /// [`Self::set_retain_continuation`] is enabled, the same value also
-    /// becomes the continuation tracking limit on the returned terminal.
-    pub fn set_max_continuation_bytes(&mut self, v: usize) -> Result<&mut Self> {
-        self.set(Opt::MAX_CONTINUATION_BYTES, &v)?;
-        Ok(self)
-    }
-
-    /// Whether decoded continuation tracking is retained on returned
-    /// terminals.
-    ///
-    /// This value is available in every non-failed decoder state.
-    pub fn retain_continuation(&self) -> Result<bool> {
-        self.get(Data::RETAIN_CONTINUATION)
-    }
-
-    /// Retain the decoded continuation on the returned terminal.
-    ///
-    /// When true, terminals returned by [`Self::ready`] and [`Self::decode`]
-    /// use [`Self::max_continuation_bytes`] as their continuation tracking
-    /// limit. The existing continuation APIs such as
-    /// [`Terminal::continuation_buf`] can then export the exact unfinished VT
-    /// or UTF-8 input restored from the snapshot.
-    ///
-    /// This is false by default. A maximum continuation size of zero leaves
-    /// tracking disabled. With a nonzero maximum, tracking remains enabled
-    /// even when the decoded continuation is empty. Exporting an empty
-    /// continuation does not disable it. Callers that do not need ongoing
-    /// tracking must still call [`Terminal::set_continuation_max_bytes`] with
-    /// zero after export and before writing post-snapshot input.
-    pub fn set_retain_continuation(&mut self, value: bool) -> Result<&mut Self> {
-        self.set(Opt::RETAIN_CONTINUATION, &value)?;
-        Ok(self)
-    }
-
-    /// Whether history is compressed while it is restored.
-    ///
-    /// See [`Self::set_compress_history_enabled`]. This value is available in
-    /// every non-failed decoder state.
-    pub fn is_compress_history_enabled(&self) -> Result<bool> {
-        self.get(Data::COMPRESS_HISTORY)
-    }
-
-    /// Compress scrollback history while it is restored.
-    ///
-    /// By default, restoring a snapshot leaves all of its scrollback history
-    /// uncompressed, even if the terminal that produced the snapshot had
-    /// compressed it. The history stays that size until the application calls
-    /// [`Terminal::compress`]. For a terminal with a lot of scrollback, that
-    /// can be many times more memory than the terminal needed before.
-    ///
-    /// When this option is true, the decoder compresses each history page
-    /// right after restoring it. The restored terminal starts out compressed,
-    /// and the decode never holds more than one uncompressed history page at a
-    /// time. The result is the same as decoding normally and then calling
-    /// [`Terminal::compress`] with
-    /// [`CompressionMode::Full`](crate::terminal::CompressionMode::Full),
-    /// without the memory spike in between.
-    ///
-    /// A history page that is on screen when it is restored stays
-    /// uncompressed. This only happens if the viewport is scrolled to the top
-    /// of the scrollback during an incremental decode. Compressed history is
-    /// uncompressed automatically when it is accessed later, for example by
-    /// scrolling or searching.
-    ///
-    /// This only changes how the restored terminal stores its history in
-    /// memory. The snapshot format is unchanged, so it works with any
-    /// snapshot. On platforms that do not support scrollback compression, this
-    /// option is accepted and has no effect.
-    ///
-    /// This is false by default.
-    pub fn set_compress_history_enabled(&mut self, enabled: bool) -> Result<&mut Self> {
-        self.set(Opt::COMPRESS_HISTORY, &enabled)?;
-        Ok(self)
-    }
-
-    // The storage limit pair is gated on `kitty-graphics` like its terminal
-    // counterparts in `kitty::graphics`, which the docs below link to. The
-    // -sys keys exist either way, but without the feature there's no
-    // `Terminal` API to read or change a restored terminal's limit, so the
-    // decoder option would be the odd one out.
-
-    /// Kitty graphics image storage limit applied to each restored screen.
-    ///
-    /// See [`Self::set_kitty_image_storage_limit`]. This value is available
-    /// in every non-failed decoder state.
-    #[cfg(feature = "kitty-graphics")]
-    pub fn kitty_image_storage_limit(&self) -> Result<u64> {
-        self.get(Data::KITTY_IMAGE_STORAGE_LIMIT)
-    }
-
-    /// Kitty graphics image storage limit, in bytes, for each restored
-    /// screen.
-    ///
-    /// The limit of the terminal that wrote the snapshot is not part of the
-    /// snapshot, so the decoder always applies this one. Images are restored
-    /// oldest first, and an image that does not fit evicts older images,
-    /// exactly as a live transmission would. The newest images are kept, and
-    /// the placements of evicted images are dropped with them. Zero disables
-    /// Kitty graphics on the restored terminal.
-    ///
-    /// The default is the storage limit of a new terminal. Change the limit
-    /// of a restored terminal later with
-    /// [`Terminal::set_kitty_image_storage_limit`].
-    #[cfg(feature = "kitty-graphics")]
-    pub fn set_kitty_image_storage_limit(&mut self, limit: u64) -> Result<&mut Self> {
-        self.set(Opt::KITTY_IMAGE_STORAGE_LIMIT, &limit)?;
-        Ok(self)
-    }
-
-    /// Number of snapshot source bytes consumed so far.
-    ///
-    /// At FINISH this identifies the first byte after the snapshot. Trailing
-    /// bytes are not consumed. This value is unavailable after a decoding
-    /// error, because the decoder can no longer guarantee its source position.
-    pub fn source_offset(&self) -> Result<usize> {
-        self.get(Data::SOURCE_OFFSET)
-    }
-    /// Advisory complete logical history extent for the primary screen.
-    ///
-    /// The value counts rows before the active area, including any resident
-    /// overlap carried before READY. It becomes available after READY validates.
-    pub fn history_rows_primary(&self) -> Result<u64> {
-        self.get(Data::HISTORY_ROWS_PRIMARY)
-    }
-    /// Advisory complete logical history extent for the alternate screen.
-    ///
-    /// The value has the same semantics and lifetime as [`Decoder::history_rows_primary`]
-    /// Querying it returns `Ok(None)` when the snapshot does not declare an
-    /// alternate screen.
-    pub fn history_rows_alternate(&self) -> Result<Option<u64>> {
-        self.get_optional(Data::HISTORY_ROWS_ALTERNATE)
-    }
 }
 
 impl Drop for Decoder<'_, '_> {
@@ -618,6 +439,245 @@ impl Drop for Decoder<'_, '_> {
         crate::sys::GATE.freeze();
         unsafe {
             ffi::ghostty_snapshot_decoder_free(self.inner.as_raw());
+        }
+    }
+}
+
+fn decoder_get_optional<S, G>(
+    raw: ffi::SnapshotDecoder,
+    src: &S,
+    seed: G::Seed,
+) -> Result<Option<G::Value<'_>>>
+where
+    S: value::Source + ?Sized,
+    G: value::Getter<S>,
+{
+    crate::sys::GATE.freeze();
+    let mut value = G::init_cval(seed);
+    let result = unsafe { ffi::ghostty_snapshot_decoder_get(raw, G::TAG, value.as_mut_ptr().cast()) };
+    match from_optional_result_uninit(result, value) {
+        Ok(Some(v)) => G::from_cval(src, v),
+        Ok(None) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+fn decoder_get_multi<S, M>(
+    raw: ffi::SnapshotDecoder,
+    src: &S,
+    seeds: M::Seeds,
+) -> Result<M::Values<'_>>
+where
+    S: value::MultiSource + ?Sized,
+    M: value::MultiGetter<S>,
+{
+    crate::sys::GATE.freeze();
+    let mut values = M::init_cvals(seeds);
+    let mut ptrs = M::out_ptrs(&mut values);
+    let ptrs = ptrs.as_mut();
+
+    let mut written = 0usize;
+    let result = unsafe {
+        ffi::ghostty_snapshot_decoder_get_multi(
+            raw,
+            ptrs.len(),
+            M::TAGS.as_ptr(),
+            ptrs.as_mut_ptr(),
+            &raw mut written,
+        )
+    };
+    from_result(result)?;
+
+    if written != ptrs.len() {
+        return Err(Error::InvalidValue);
+    }
+    M::from_cvals(src, values)
+}
+
+impl value::sealed::Sealed for Decoder<'_, '_> {}
+impl value::Source for Decoder<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        decoder_get_optional::<Self, G>(self.inner.as_raw(), self, seed)
+    }
+}
+impl value::MultiSource for Decoder<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        decoder_get_multi::<Self, M>(self.inner.as_raw(), self, seeds)
+    }
+}
+impl value::Target for Decoder<'_, '_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_snapshot_decoder_set(self.inner.as_raw(), S::TAG, v.cast())
+        })
+    }
+}
+
+/// Accessor keys for [`Decoder`].
+pub mod keys {
+    use crate::value;
+
+    value::keys! {
+        impl<'alloc, 'r> super::Decoder<'alloc, 'r> {
+            tags get = SnapshotDecoderData, set = SnapshotDecoderOption;
+
+            MaxContinuationBytes: usize {
+                get {
+                    /// Current maximum accepted continuation size.
+                    ///
+                    /// This value is available in every non-failed decoder state.
+                    MAX_CONTINUATION_BYTES as max_continuation_bytes
+                }
+                set {
+                    /// Largest non-ground continuation the decoder will accept.
+                    ///
+                    /// A value of zero accepts only snapshots whose VT parser is in the ground
+                    /// state. The decoder default matches the largest built-in APC protocol
+                    /// buffer limit, currently 65 MiB. Passing `None` restores the default.
+                    ///
+                    /// This is primarily an input validation limit. When
+                    /// [`Self::set_retain_continuation`] is enabled, the same value also
+                    /// becomes the continuation tracking limit on the returned terminal.
+                    MAX_CONTINUATION_BYTES as set_max_continuation_bytes
+                }
+            }
+            RetainContinuation: bool {
+                get {
+                    /// Whether decoded continuation tracking is retained on returned
+                    /// terminals.
+                    ///
+                    /// This value is available in every non-failed decoder state.
+                    RETAIN_CONTINUATION as retain_continuation
+                }
+                set {
+                    /// Retain the decoded continuation on the returned terminal.
+                    ///
+                    /// When true, terminals returned by [`Self::ready`] and [`Self::decode`]
+                    /// use [`Self::max_continuation_bytes`] as their continuation tracking
+                    /// limit. The existing continuation APIs such as
+                    /// [`Terminal::continuation_buf`] can then export the exact unfinished VT
+                    /// or UTF-8 input restored from the snapshot.
+                    ///
+                    /// This is false by default, and `None` restores false. A maximum
+                    /// continuation size of zero leaves tracking disabled. With a nonzero
+                    /// maximum, tracking remains enabled even when the decoded continuation is
+                    /// empty. Exporting an empty continuation does not disable it. Callers
+                    /// that do not need ongoing tracking must still call
+                    /// [`Terminal::set_continuation_max_bytes`] with zero after export and
+                    /// before writing post-snapshot input.
+                    RETAIN_CONTINUATION as set_retain_continuation
+                }
+            }
+            CompressHistory: bool {
+                get {
+                    /// Whether history is compressed while it is restored.
+                    ///
+                    /// See [`Self::set_compress_history_enabled`]. This value is available in
+                    /// every non-failed decoder state.
+                    COMPRESS_HISTORY as is_compress_history_enabled
+                }
+                set {
+                    /// Compress scrollback history while it is restored.
+                    ///
+                    /// By default, restoring a snapshot leaves all of its scrollback history
+                    /// uncompressed, even if the terminal that produced the snapshot had
+                    /// compressed it. The history stays that size until the application calls
+                    /// [`Terminal::compress`]. For a terminal with a lot of scrollback, that
+                    /// can be many times more memory than the terminal needed before.
+                    ///
+                    /// When this option is true, the decoder compresses each history page
+                    /// right after restoring it. The restored terminal starts out compressed,
+                    /// and the decode never holds more than one uncompressed history page at a
+                    /// time. The result is the same as decoding normally and then calling
+                    /// [`Terminal::compress`] with
+                    /// [`CompressionMode::Full`](crate::terminal::CompressionMode::Full),
+                    /// without the memory spike in between.
+                    ///
+                    /// A history page that is on screen when it is restored stays
+                    /// uncompressed. This only happens if the viewport is scrolled to the top
+                    /// of the scrollback during an incremental decode. Compressed history is
+                    /// uncompressed automatically when it is accessed later, for example by
+                    /// scrolling or searching.
+                    ///
+                    /// This only changes how the restored terminal stores its history in
+                    /// memory. The snapshot format is unchanged, so it works with any
+                    /// snapshot. On platforms that do not support scrollback compression, this
+                    /// option is accepted and has no effect.
+                    ///
+                    /// This is false by default, and `None` restores false.
+                    COMPRESS_HISTORY as set_compress_history_enabled
+                }
+            }
+            SourceOffset: usize {
+                get {
+                    /// Number of snapshot source bytes consumed so far.
+                    ///
+                    /// At FINISH this identifies the first byte after the snapshot. Trailing
+                    /// bytes are not consumed. This value is unavailable after a decoding
+                    /// error, because the decoder can no longer guarantee its source position.
+                    SOURCE_OFFSET as source_offset
+                }
+            }
+            HistoryRowsPrimary: u64 {
+                get {
+                    /// Advisory complete logical history extent for the primary screen.
+                    ///
+                    /// The value counts rows before the active area, including any resident
+                    /// overlap carried before READY. It becomes available after READY validates.
+                    HISTORY_ROWS_PRIMARY as history_rows_primary
+                }
+            }
+            HistoryRowsAlternate: u64 {
+                get {
+                    /// Advisory complete logical history extent for the alternate screen.
+                    ///
+                    /// The value has the same semantics and lifetime as [`Self::history_rows_primary`].
+                    /// Querying it returns `Ok(None)` when the snapshot does not declare an
+                    /// alternate screen.
+                    HISTORY_ROWS_ALTERNATE as history_rows_alternate (optional)
+                }
+            }
+            // The storage limit pair is gated on `kitty-graphics` like its terminal
+            // counterparts in `kitty::graphics`, which the docs below link to. The
+            // -sys keys exist either way, but without the feature there's no
+            // `Terminal` API to read or change a restored terminal's limit, so the
+            // decoder option would be the odd one out.
+            #[cfg(feature = "kitty-graphics")]
+            KittyImageStorageLimit: u64 {
+                get {
+                    /// Kitty graphics image storage limit applied to each restored screen.
+                    ///
+                    /// See [`Self::set_kitty_image_storage_limit`]. This value is available
+                    /// in every non-failed decoder state.
+                    KITTY_IMAGE_STORAGE_LIMIT as kitty_image_storage_limit
+                }
+                set {
+                    /// Kitty graphics image storage limit, in bytes, for each restored
+                    /// screen.
+                    ///
+                    /// The limit of the terminal that wrote the snapshot is not part of the
+                    /// snapshot, so the decoder always applies this one. Images are restored
+                    /// oldest first, and an image that does not fit evicts older images,
+                    /// exactly as a live transmission would. The newest images are kept, and
+                    /// the placements of evicted images are dropped with them. Zero disables
+                    /// Kitty graphics on the restored terminal.
+                    ///
+                    /// The default is the storage limit of a new terminal, and `None`
+                    /// restores it. Change the limit of a restored terminal later with
+                    /// [`Terminal::set_kitty_image_storage_limit`].
+                    KITTY_IMAGE_STORAGE_LIMIT as set_kitty_image_storage_limit
+                }
+            }
         }
     }
 }
@@ -736,49 +796,6 @@ impl<'alloc, 'r> IncrementalDecoder<'alloc, 'r> {
         )
     }
 
-    /// Number of Kitty graphics images restored for the primary screen at
-    /// READY.
-    ///
-    /// These images can be placed and queried right away, but their pixels
-    /// arrive later through [`Self::next`]. Until then,
-    /// `kitty::graphics::Image::data` returns `Ok(None)` for them.
-    /// This value is zero in a library built without Kitty graphics.
-    pub fn kitty_images_primary(&self) -> Result<u32> {
-        self.decoder.get(Data::KITTY_IMAGES_PRIMARY)
-    }
-
-    /// Number of Kitty graphics images restored for the alternate screen at
-    /// READY.
-    ///
-    /// Returns `Ok(None)` when the snapshot does not declare an alternate
-    /// screen. See [`Self::kitty_images_primary`].
-    pub fn kitty_images_alternate(&self) -> Result<Option<u32>> {
-        self.decoder.get_optional(Data::KITTY_IMAGES_ALTERNATE)
-    }
-
-    /// Bytes of Kitty graphics pixels for the primary screen that were still
-    /// to come at READY.
-    ///
-    /// Use it to size a progress indicator while the pixels arrive, adding
-    /// up [`ProgressKind::Image::bytes`] for the primary screen after each
-    /// call to [`Self::next`]. Pixels that are dropped report zero bytes, so
-    /// the sum can end up below this total. Pixels may arrive between history
-    /// pages, so they are only known to be done once [`Self::next`] returns
-    /// `Ok(None)`.
-    pub fn kitty_pending_bytes_primary(&self) -> Result<u64> {
-        self.decoder.get(Data::KITTY_PENDING_BYTES_PRIMARY)
-    }
-
-    /// Bytes of Kitty graphics pixels for the alternate screen that were
-    /// still to come at READY.
-    ///
-    /// Returns `Ok(None)` when the snapshot does not declare an alternate
-    /// screen. See [`Self::kitty_pending_bytes_primary`].
-    pub fn kitty_pending_bytes_alternate(&self) -> Result<Option<u64>> {
-        self.decoder
-            .get_optional(Data::KITTY_PENDING_BYTES_ALTERNATE)
-    }
-
     /// Get a reference to the underlying decoder.
     ///
     /// It can be queried between pages and after FINISH, e.g. for
@@ -803,6 +820,82 @@ impl<'alloc, 'r> IncrementalDecoder<'alloc, 'r> {
     }
 }
 
+impl value::sealed::Sealed for IncrementalDecoder<'_, '_> {}
+impl value::Source for IncrementalDecoder<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        decoder_get_optional::<Self, G>(self.decoder.inner.as_raw(), self, seed)
+    }
+}
+impl value::MultiSource for IncrementalDecoder<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        decoder_get_multi::<Self, M>(self.decoder.inner.as_raw(), self, seeds)
+    }
+}
+
+/// Accessor keys for [`IncrementalDecoder`].
+pub mod incremental_keys {
+    use crate::value;
+
+    value::keys! {
+        impl<'alloc, 'r> super::IncrementalDecoder<'alloc, 'r> {
+            tags get = SnapshotDecoderData, set = DoesntExist;
+
+            KittyImagesPrimary: u32 {
+                get {
+                    /// Number of Kitty graphics images restored for the primary screen at
+                    /// READY.
+                    ///
+                    /// These images can be placed and queried right away, but their pixels
+                    /// arrive later through [`Self::next`]. Until then,
+                    /// `kitty::graphics::Image::data` returns `Ok(None)` for them.
+                    /// This value is zero in a library built without Kitty graphics.
+                    KITTY_IMAGES_PRIMARY as kitty_images_primary
+                }
+            }
+            KittyImagesAlternate: u32 {
+                get {
+                    /// Number of Kitty graphics images restored for the alternate screen at
+                    /// READY.
+                    ///
+                    /// Returns `Ok(None)` when the snapshot does not declare an alternate
+                    /// screen. See [`Self::kitty_images_primary`].
+                    KITTY_IMAGES_ALTERNATE as kitty_images_alternate (optional)
+                }
+            }
+            KittyPendingBytesPrimary: u64 {
+                get {
+                    /// Bytes of Kitty graphics pixels for the primary screen that were still
+                    /// to come at READY.
+                    ///
+                    /// Use it to size a progress indicator while the pixels arrive, adding
+                    /// up [`ProgressKind::Image::bytes`] for the primary screen after each
+                    /// call to [`Self::next`]. Pixels that are dropped report zero bytes, so
+                    /// the sum can end up below this total. Pixels may arrive between history
+                    /// pages, so they are only known to be done once [`Self::next`] returns
+                    /// `Ok(None)`.
+                    KITTY_PENDING_BYTES_PRIMARY as kitty_pending_bytes_primary
+                }
+            }
+            KittyPendingBytesAlternate: u64 {
+                get {
+                    /// Bytes of Kitty graphics pixels for the alternate screen that were
+                    /// still to come at READY.
+                    ///
+                    /// Returns `Ok(None)` when the snapshot does not declare an alternate
+                    /// screen. See [`Self::kitty_pending_bytes_primary`].
+                    KITTY_PENDING_BYTES_ALTERNATE as kitty_pending_bytes_alternate (optional)
+                }
+            }
+        }
+    }
+}
+
 /// The current progress of the decode process: what the most recent
 /// successful [`IncrementalDecoder::next`] call decoded, a history page or the
 /// pixels of a Kitty graphics image.
@@ -815,9 +908,7 @@ impl<'alloc, 'r, 'd> Progress<'alloc, 'r, 'd> {
     /// Screen associated with the most recently decoded history page or
     /// image pixels.
     pub fn screen(&self) -> Result<Screen> {
-        self.decoder
-            .get::<ffi::TerminalScreen::Type>(Data::PROGRESS_SCREEN)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
+        self.get::<progress_keys::ProgressScreen>(())
     }
 
     /// What the most recent successful [`IncrementalDecoder::next`] call
@@ -833,15 +924,15 @@ impl<'alloc, 'r, 'd> Progress<'alloc, 'r, 'd> {
         // `osc::Command::command_type` does. Every key read here has a value
         // for its kind, so plain `get` is enough: a NO_VALUE would be an
         // upstream bug, and surfaces as an error rather than a made-up zero.
-        match self.decoder.get::<Kind::Type>(Data::PROGRESS_KIND)? {
+        match self.get::<progress_keys::ProgressKind>(())? {
             Kind::PAGE => Ok(ProgressKind::Page {
-                rows: self.decoder.get(Data::PROGRESS_ROWS)?,
-                remaining: self.decoder.get(Data::PROGRESS_REMAINING)?,
+                rows: self.get::<progress_keys::ProgressRows>(())?,
+                remaining: self.get::<progress_keys::ProgressRemaining>(())?,
             }),
             Kind::IMAGE => Ok(ProgressKind::Image {
-                id: self.decoder.get(Data::PROGRESS_IMAGE_ID)?,
-                frame: self.decoder.get(Data::PROGRESS_IMAGE_FRAME)?,
-                bytes: self.decoder.get(Data::PROGRESS_IMAGE_BYTES)?,
+                id: self.get::<progress_keys::ProgressImageId>(())?,
+                frame: self.get::<progress_keys::ProgressImageFrame>(())?,
+                bytes: self.get::<progress_keys::ProgressImageBytes>(())?,
             }),
             _ => Err(Error::Unsupported),
         }
@@ -851,6 +942,48 @@ impl<'alloc, 'r, 'd> Progress<'alloc, 'r, 'd> {
     #[must_use]
     pub fn as_decoder(self) -> &'d Decoder<'alloc, 'r> {
         self.decoder
+    }
+}
+
+impl value::sealed::Sealed for Progress<'_, '_, '_> {}
+impl value::Source for Progress<'_, '_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        decoder_get_optional::<Self, G>(self.decoder.inner.as_raw(), self, seed)
+    }
+}
+
+mod progress_keys {
+    use crate::{error::Error, ffi, screen::Screen, value};
+
+    value::keys! {
+        impl<'alloc, 'r, 'd> super::Progress<'alloc, 'r, 'd> {
+            tags get = SnapshotDecoderData, set = DoesntExist;
+
+            ProgressScreen: Screen = ffi::TerminalScreen::Type {
+                get { PROGRESS_SCREEN |v| v.try_into().map_err(|_| Error::Unsupported).map(Some) }
+            }
+            ProgressKind: ffi::SnapshotDecoderProgressKind::Type {
+                get { PROGRESS_KIND }
+            }
+            ProgressRows: usize {
+                get { PROGRESS_ROWS }
+            }
+            ProgressRemaining: u32 {
+                get { PROGRESS_REMAINING }
+            }
+            ProgressImageId: u32 {
+                get { PROGRESS_IMAGE_ID }
+            }
+            ProgressImageFrame: u32 {
+                get { PROGRESS_IMAGE_FRAME }
+            }
+            ProgressImageBytes: usize {
+                get { PROGRESS_IMAGE_BYTES }
+            }
+        }
     }
 }
 

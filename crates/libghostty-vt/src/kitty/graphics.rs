@@ -274,10 +274,10 @@ impl Graphics<'_> {
 }
 
 impl value::sealed::Sealed for Graphics<'_> {}
-impl<'t> value::Source<'t> for Graphics<'t> {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 't>>>
+impl value::Source for Graphics<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: value::Getter<'t, For<'t> = Self>,
+        G: value::Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -329,10 +329,10 @@ pub mod graphics_keys {
 
 impl<'g> Image<'g> {}
 impl value::sealed::Sealed for Image<'_> {}
-impl<'g> value::Source<'g> for Image<'g> {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'g>>>
+impl value::Source for Image<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: value::Getter<'g, For<'g> = Self>,
+        G: value::Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -350,10 +350,10 @@ impl<'g> value::Source<'g> for Image<'g> {
         }
     }
 }
-impl<'g> value::MultiSource<'g> for Image<'g> {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'g>>
+impl value::MultiSource for Image<'_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: value::MultiGetter<For<'g> = Self>,
+        M: value::MultiGetter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut values = M::init_cvals(seeds);
@@ -573,49 +573,6 @@ impl<'t> PlacementIteration<'t, '_> {
         }
     }
 
-    fn set<T>(
-        &self,
-        tag: ffi::KittyGraphicsPlacementIteratorOption::Type,
-        value: &T,
-    ) -> Result<()> {
-        crate::sys::GATE.freeze();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_placement_iterator_set(
-                self.iterator.inner.as_raw(),
-                tag,
-                std::ptr::from_ref(value).cast(),
-            )
-        };
-        from_result(result)
-    }
-    fn get<T>(&self, tag: ffi::KittyGraphicsPlacementData::Type) -> Result<T> {
-        crate::sys::GATE.freeze();
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_placement_get(
-                self.iterator.inner.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-
-    /// Only return placements in the selected layers. See [`Layer`].
-    ///
-    /// An empty mask disables the filter and visits every placement.
-    /// Unknown bits return [`Error::InvalidValue`] and keep the current filter.
-    pub fn set_layer(&mut self, layer: Layer) -> Result<&mut Self> {
-        self.set::<u32>(
-            ffi::KittyGraphicsPlacementIteratorOption::LAYER,
-            &layer.bits(),
-        )?;
-        Ok(self)
-    }
-
     /// Compute the rendered pixel size of the current placement.
     ///
     /// Takes into account the placement's source rectangle, specified
@@ -777,62 +734,173 @@ impl<'t> PlacementIteration<'t, '_> {
         from_result(result)?;
         PlacementRenderInfo::from_raw(info)
     }
+}
 
-    /// The image ID this placement belongs to.
-    pub fn image_id(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::IMAGE_ID)
+impl value::sealed::Sealed for PlacementIteration<'_, '_> {}
+impl value::Source for PlacementIteration<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_placement_get(
+                self.iterator.inner.as_raw(),
+                G::TAG,
+                value.as_mut_ptr().cast(),
+            )
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
-    /// The image ID this placement belongs to.
-    pub fn placement_id(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::PLACEMENT_ID)
+}
+impl value::MultiSource for PlacementIteration<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_placement_get_multi(
+                self.iterator.inner.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
     }
-    /// Whether this is a virtual placement, which a program shows with
-    /// Unicode placeholder cells.
-    ///
-    /// A virtual placement appears wherever its placeholder cells are, so the
-    /// storage has no position for it. The render state's image list
-    /// positions it from its cells like any other placement, so a renderer
-    /// doesn't need to check this. See [Placeholders].
-    ///
-    #[doc = crate::guide_ref!("Placeholders", "images", "placeholders")]
-    pub fn is_virtual(&self) -> Result<bool> {
-        self.get(ffi::KittyGraphicsPlacementData::IS_VIRTUAL)
+}
+impl value::Target for PlacementIteration<'_, '_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_kitty_graphics_placement_iterator_set(
+                self.iterator.inner.as_raw(),
+                S::TAG,
+                v.cast(),
+            )
+        })
     }
-    /// Pixel offset from the left edge of the cell.
-    pub fn x_offset(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::X_OFFSET)
-    }
-    /// Pixel offset from the top edge of the cell.
-    pub fn y_offset(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::Y_OFFSET)
-    }
-    /// Source rectangle x origin in pixels.
-    pub fn source_x(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_X)
-    }
-    /// Source rectangle y origin in pixels.
-    pub fn source_y(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_Y)
-    }
-    /// Source rectangle width in pixels (0 = full image width).
-    pub fn source_width(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_WIDTH)
-    }
-    /// Source rectangle height in pixels (0 = full image height).
-    pub fn source_height(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_HEIGHT)
-    }
-    /// Number of columns this placement occupies.
-    pub fn columns(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::COLUMNS)
-    }
-    /// Number of rows this placement occupies.
-    pub fn rows(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::ROWS)
-    }
-    /// Z-index for this placement.
-    pub fn z(&self) -> Result<i32> {
-        self.get(ffi::KittyGraphicsPlacementData::Z)
+}
+
+/// Accessor keys for [`PlacementIteration`].
+pub mod placement_keys {
+    use crate::value;
+
+    value::keys! {
+        impl<'t, 'alloc> super::PlacementIteration<'t, 'alloc> {
+            tags get = KittyGraphicsPlacementData, set = KittyGraphicsPlacementIteratorOption;
+
+            ImageId: u32 {
+                get {
+                    /// The image ID this placement belongs to.
+                    IMAGE_ID as image_id
+                }
+            }
+            PlacementId: u32 {
+                get {
+                    /// The placement ID.
+                    PLACEMENT_ID as placement_id
+                }
+            }
+            IsVirtual: bool {
+                get {
+                    /// Whether this is a virtual placement, which a program shows with
+                    /// Unicode placeholder cells.
+                    ///
+                    /// A virtual placement appears wherever its placeholder cells are, so the
+                    /// storage has no position for it. The render state's image list
+                    /// positions it from its cells like any other placement, so a renderer
+                    /// doesn't need to check this. See [Placeholders].
+                    ///
+                    #[doc = crate::guide_ref!("Placeholders", "images", "placeholders")]
+                    IS_VIRTUAL as is_virtual
+                }
+            }
+            XOffset: u32 {
+                get {
+                    /// Pixel offset from the left edge of the cell.
+                    X_OFFSET as x_offset
+                }
+            }
+            YOffset: u32 {
+                get {
+                    /// Pixel offset from the top edge of the cell.
+                    Y_OFFSET as y_offset
+                }
+            }
+            SourceX: u32 {
+                get {
+                    /// Source rectangle x origin in pixels.
+                    SOURCE_X as source_x
+                }
+            }
+            SourceY: u32 {
+                get {
+                    /// Source rectangle y origin in pixels.
+                    SOURCE_Y as source_y
+                }
+            }
+            SourceWidth: u32 {
+                get {
+                    /// Source rectangle width in pixels (0 = full image width).
+                    SOURCE_WIDTH as source_width
+                }
+            }
+            SourceHeight: u32 {
+                get {
+                    /// Source rectangle height in pixels (0 = full image height).
+                    SOURCE_HEIGHT as source_height
+                }
+            }
+            Columns: u32 {
+                get {
+                    /// Number of columns this placement occupies.
+                    COLUMNS as columns
+                }
+            }
+            Rows: u32 {
+                get {
+                    /// Number of rows this placement occupies.
+                    ROWS as rows
+                }
+            }
+            Z: i32 {
+                get {
+                    /// Z-index for this placement.
+                    Z as z
+                }
+            }
+            Layer: super::Layer = u32 {
+                set {
+                    /// Only return placements in the selected layers. See [`Layer`].
+                    ///
+                    /// Passing `None` or an empty mask disables the filter and visits
+                    /// every placement. Unknown bits return [`Error::InvalidValue`] and
+                    /// keep the current filter.
+                    LAYER as set_layer |v| Ok(v.bits())
+                }
+            }
+        }
     }
 }
 

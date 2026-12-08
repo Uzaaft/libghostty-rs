@@ -575,19 +575,18 @@ keys! {
 #[derive(Debug, Clone, Copy)]
 pub struct MemoryUsage;
 impl Sealed for MemoryUsage {}
-impl Key for MemoryUsage {
-    type For<'alloc> = Terminal<'alloc>;
+impl<'alloc> Key<Terminal<'alloc>> for MemoryUsage {
     type Seed = ();
     type CVal = ffi::TerminalMemoryUsage;
-    type Value<'src, 'alloc> = super::MemoryUsage;
+    type Value<'src> = super::MemoryUsage;
 }
-impl<'alloc> Getter<'alloc> for MemoryUsage {
+impl<'alloc> Getter<Terminal<'alloc>> for MemoryUsage {
     const TAG: std::ffi::c_int = ffi::TerminalData::MEMORY_USAGE;
 
     fn from_cval<'src>(
-        _: &'src Self::For<'_>,
+        _: &'src Terminal<'alloc>,
         v: Self::CVal,
-    ) -> crate::error::Result<Option<Self::Value<'src, 'alloc>>> {
+    ) -> crate::error::Result<Option<Self::Value<'src>>> {
         super::MemoryUsage::from_raw(v).map(Some)
     }
     fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {

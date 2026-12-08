@@ -28,14 +28,13 @@
 //! formatter.set_format(Format::Plain)?.set_trim(true)?;
 //! # Ok(()) }
 //! ```
-use std::mem::MaybeUninit;
-
 use crate::{
     alloc::{Allocator, Bytes, Object},
     error::{Error, Result, from_optional_result_uninit, from_result, from_result_with_len},
     ffi::{self, FormatterOption as Opt},
     selection::Selection,
     terminal::Terminal,
+    value,
 };
 
 /// Formatter that formats terminal content.
@@ -132,73 +131,6 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
         })
     }
 
-    fn get_optional<T>(&self, tag: Opt::Type) -> Result<Option<T>> {
-        crate::sys::GATE.freeze();
-
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_formatter_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_optional_result_uninit(result, value)
-    }
-
-    fn get<T>(&self, tag: Opt::Type) -> Result<T> {
-        self.get_optional(tag)?.ok_or(Error::InvalidValue)
-    }
-
-    fn set_optional<T>(&mut self, tag: Opt::Type, value: Option<&T>) -> Result<&mut Self> {
-        crate::sys::GATE.freeze();
-
-        let value = value.map_or(std::ptr::null(), |v| std::ptr::from_ref(v).cast());
-        from_result(unsafe { ffi::ghostty_formatter_set(self.inner.as_raw(), tag, value) })?;
-        Ok(self)
-    }
-
-    /// The output format: plain text, VT sequences, or HTML.
-    pub fn format(&self) -> Result<Format> {
-        self.get::<ffi::FormatterFormat::Type>(Opt::EMIT)?
-            .try_into()
-            .map_err(|_| Error::Unsupported)
-    }
-
-    /// Set the output format. Defaults to plain text.
-    pub fn set_format(&mut self, value: Format) -> Result<&mut Self> {
-        self.set_optional(Opt::EMIT, Some(&ffi::FormatterFormat::Type::from(value)))
-    }
-
-    /// Whether to join lines that wrapped because they were too long for the screen.
-    pub fn unwrap(&self) -> Result<bool> {
-        self.get(Opt::UNWRAP)
-    }
-
-    /// Join lines that wrapped because they were too long for the screen.
-    /// Defaults to false.
-    pub fn set_unwrap(&mut self, value: bool) -> Result<&mut Self> {
-        self.set_optional(Opt::UNWRAP, Some(&value))
-    }
-
-    /// Whether to remove spaces from the end of each line that has other text.
-    pub fn trim(&self) -> Result<bool> {
-        self.get(Opt::TRIM)
-    }
-
-    /// Remove spaces from the end of each line that has other text.
-    ///
-    /// Blank lines at the end of the output are always removed. The one
-    /// exception is VT output with trimming turned off, which keeps them so
-    /// the output fills the same rows as the screen. Defaults to true.
-    pub fn set_trim(&mut self, value: bool) -> Result<&mut Self> {
-        self.set_optional(Opt::TRIM, Some(&value))
-    }
-
-    /// The selection restricting output, or `None` for the whole screen.
-    /// The returned snapshot is valid until the next mutating terminal call.
-    pub fn selection(&self) -> Result<Option<Selection<'t>>> {
-        self.get_optional::<ffi::Selection>(Opt::SELECTION)
-            // SAFETY: set_selection requires snapshots from the borrowed terminal.
-            .map(|v| v.map(|raw| unsafe { Selection::from_raw(self.terminal.inner.as_raw(), raw) }))
-    }
-
     /// Format only the content inside a selection.
     ///
     /// The formatter keeps its own copy of the selection. The selection must
@@ -214,17 +146,12 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
             }
         }
 
-        self.set_optional(Opt::SELECTION, value.as_ref().map(|v| &v.inner))
-    }
-
-    /// Terminal state to add to VT output.
-    pub fn extras(&self) -> Result<Extras> {
-        self.get(Opt::EXTRAS).map(Extras::from_bits_retain)
-    }
-
-    /// Set terminal state to add to VT output. Plain text and HTML ignore it.
-    pub fn set_extras(&mut self, value: Extras) -> Result<&mut Self> {
-        self.set_optional(Opt::EXTRAS, Some(&value.bits()))
+        crate::sys::GATE.freeze();
+        let raw = value
+            .as_ref()
+            .map_or(std::ptr::null(), |v| std::ptr::from_ref(&v.inner).cast());
+        from_result(unsafe { ffi::ghostty_formatter_set(self.inner.as_raw(), Opt::SELECTION, raw) })?;
+        Ok(self)
     }
 
     /// Run the formatter and stream output to a writer.
@@ -345,6 +272,102 @@ impl Drop for Formatter<'_, '_> {
     fn drop(&mut self) {
         crate::sys::GATE.freeze();
         unsafe { ffi::ghostty_formatter_free(self.inner.as_raw()) }
+    }
+}
+
+impl value::sealed::Sealed for Formatter<'_, '_> {}
+impl value::Source for Formatter<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_formatter_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+impl value::Target for Formatter<'_, '_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe { ffi::ghostty_formatter_set(self.inner.as_raw(), S::TAG, v.cast()) })
+    }
+}
+
+/// Accessor keys for [`Formatter`].
+pub mod keys {
+    use crate::{error::Error, ffi, value};
+
+    value::keys! {
+        impl<'t, 'alloc> super::Formatter<'t, 'alloc> {
+            tags get = FormatterOption, set = FormatterOption;
+
+            Format: super::Format = ffi::FormatterFormat::Type {
+                get {
+                    /// The output format: plain text, VT sequences, or HTML.
+                    EMIT as format |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+                set {
+                    /// Set the output format. Defaults to plain text.
+                    EMIT as set_format |v| Ok(v.into())
+                }
+            }
+            Unwrap: bool {
+                get {
+                    /// Whether to join lines that wrapped because they were too long for the screen.
+                    UNWRAP as unwrap
+                }
+                set {
+                    /// Join lines that wrapped because they were too long for the screen.
+                    /// Defaults to false.
+                    UNWRAP as set_unwrap
+                }
+            }
+            Trim: bool {
+                get {
+                    /// Whether to remove spaces from the end of each line that has other text.
+                    TRIM as trim
+                }
+                set {
+                    /// Remove spaces from the end of each line that has other text.
+                    ///
+                    /// Blank lines at the end of the output are always removed. The one
+                    /// exception is VT output with trimming turned off, which keeps them so
+                    /// the output fills the same rows as the screen. Defaults to true.
+                    TRIM as set_trim
+                }
+            }
+            Selection: crate::selection::Selection<'t> = ffi::Selection {
+                get {
+                    /// The selection restricting output, or `None` for the whole screen.
+                    /// The returned snapshot is valid until the next mutating terminal call.
+                    SELECTION as selection (optional) |v, src| Ok(Some(unsafe {
+                        // SAFETY: set_selection requires snapshots from the borrowed terminal.
+                        crate::selection::Selection::from_raw(src.terminal.inner.as_raw(), v)
+                    }))
+                }
+            }
+            Extras: super::Extras = ffi::FormatterExtras {
+                get {
+                    /// Terminal state to add to VT output.
+                    EXTRAS as extras |v| Ok(Some(super::Extras::from_bits_retain(v)))
+                }
+                set {
+                    /// Set terminal state to add to VT output. Plain text and HTML ignore it.
+                    EXTRAS as set_extras |v| Ok(v.bits())
+                }
+            }
+        }
     }
 }
 

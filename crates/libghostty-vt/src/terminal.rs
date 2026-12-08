@@ -336,10 +336,10 @@ mod _first {
 pub mod keys;
 
 impl sealed::Sealed for Terminal<'_> {}
-impl<'alloc> Source<'alloc> for Terminal<'alloc> {
-    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+impl Source for Terminal<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
-        G: Getter<'alloc, For<'alloc> = Self>,
+        G: Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
@@ -353,10 +353,10 @@ impl<'alloc> Source<'alloc> for Terminal<'alloc> {
         }
     }
 }
-impl<'alloc> MultiSource<'alloc> for Terminal<'alloc> {
-    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+impl MultiSource for Terminal<'_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
-        M: crate::value::MultiGetter<For<'alloc> = Self>,
+        M: crate::value::MultiGetter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut values = M::init_cvals(seeds);
@@ -381,10 +381,10 @@ impl<'alloc> MultiSource<'alloc> for Terminal<'alloc> {
         M::from_cvals(self, values)
     }
 }
-impl<'alloc> Target<'alloc> for Terminal<'alloc> {
+impl Target for Terminal<'_> {
     unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
-        S: Setter<'alloc, For<'alloc> = Self>,
+        S: Setter<Self>,
     {
         crate::sys::GATE.freeze();
         let result = unsafe { ffi::ghostty_terminal_set(self.inner.as_raw(), S::TAG, v.cast()) };

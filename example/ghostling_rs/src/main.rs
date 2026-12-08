@@ -1283,7 +1283,7 @@ impl SelectionState<'_> {
 
         terminal.set_selection(
             self.press_event
-                .set_repeat_distance(dims.cell_width.into())?
+                .set_repeat_distance(dims.cell_width as f64)?
                 .set_time(self.start_time.elapsed())?
                 .set_position(x.into(), y.into())?
                 .apply(&mut self.gesture, terminal, grid_ref)?,
