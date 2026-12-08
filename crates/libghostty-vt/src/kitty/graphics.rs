@@ -13,7 +13,7 @@
 #![doc = crate::guide_ref!("Images", "images")]
 #![cfg(feature = "kitty-graphics")]
 
-use std::{ffi::OsStr, mem::MaybeUninit, path::Path};
+use std::mem::MaybeUninit;
 
 use crate::{
     Terminal,
@@ -63,140 +63,144 @@ pub struct PlacementIteration<'t, 'alloc> {
     terminal: ffi::Terminal,
 }
 
-/// Methods related to the [Kitty graphics protocol](crate::kitty::graphics).
-impl Terminal<'_> {
-    /// The Kitty graphics image storage for the active screen.
-    ///
-    /// Returns a borrowed reference to the image storage.
-    /// The pointer is valid until the next mutating terminal call (e.g.
-    /// [`Terminal::vt_write`] or [`Terminal::reset`]).
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn kitty_graphics(&self) -> Result<Graphics<'_>> {
-        let inner = self.get::<ffi::KittyGraphics>(ffi::TerminalData::KITTY_GRAPHICS)?;
+pub(crate) mod terminal_keys {
+    use crate::{Terminal, alloc::Ref, ffi};
+    use std::{ffi::OsStr, path::Path};
 
-        Ok(Graphics {
-            inner: Ref::new(inner)?,
-            terminal: self.inner.as_raw(),
-        })
-    }
+    crate::value::keys! {
+        /// Methods related to the [Kitty graphics protocol](crate::kitty::graphics).
+        impl<'alloc> Terminal<'alloc> {
+            tags get = TerminalData, set = TerminalOption;
 
-    /// The Kitty image storage limit in bytes for the active screen.
-    ///
-    /// A value of zero means the Kitty graphics protocol is disabled.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn kitty_image_storage_limit(&self) -> Result<u64> {
-        self.get(ffi::TerminalData::KITTY_IMAGE_STORAGE_LIMIT)
-    }
+            KittyGraphics<'t>: super::Graphics<'t> = ffi::KittyGraphics {
+                get {
+                    /// The Kitty graphics image storage for the active screen.
+                    ///
+                    /// Returns a borrowed reference to the image storage.
+                    /// The pointer is valid until the next mutating terminal call (e.g.
+                    /// [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    KITTY_GRAPHICS as kitty_graphics |v, src| Ok(Some(super::Graphics {
+                        inner: Ref::new(v)?,
+                        terminal: src.inner.as_raw(),
+                    }))
+                }
+            }
+            KittyImageStorageLimit: u64 {
+                get {
+                    /// The Kitty image storage limit in bytes for the active screen.
+                    ///
+                    /// A value of zero means the Kitty graphics protocol is disabled.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_STORAGE_LIMIT as kitty_image_storage_limit
+                }
+                set {
+                    /// Set the Kitty image storage limit in bytes.
+                    ///
+                    /// Applied to all initialized screens (primary and alternate).
+                    /// A value of zero disables the Kitty graphics protocol entirely,
+                    /// deleting all stored images and placements. The default is 10 MB
+                    /// (10,000,000 bytes), and a `None` value restores it. Values too large
+                    /// for the platform's address space are treated as the largest possible
+                    /// limit.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_STORAGE_LIMIT as set_kitty_image_storage_limit
+                }
+            }
+            KittyImageFromFileAllowed: bool {
+                get {
+                    /// Whether the file medium is enabled for Kitty image loading on the
+                    /// active screen.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_FILE as is_kitty_image_from_file_allowed
+                }
+                set {
+                    /// Enable or disable Kitty image loading via the file medium.
+                    ///
+                    /// Has no effect when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_FILE as allow_kitty_image_from_file (required)
+                }
+            }
+            KittyImageTempFileDir<'t>: &'t Path = ffi::String {
+                get {
+                    /// The directory allowed for Kitty image loading via the temporary file
+                    /// medium on the active screen, or `None` when the medium is disabled.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// Returns a borrowed path, valid until the next mutating terminal call
+                    /// (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    KITTY_IMAGE_MEDIUM_TEMP_FILE as kitty_image_temp_file_dir (optional) |v| {
+                        // If not disabled at build time yet the string is empty,
+                        // then the medium itself is disabled. Return None in this case.
+                        if v.len == 0 {
+                            return Ok(None);
+                        }
 
-    /// Whether the file medium is enabled for Kitty image loading on the
-    /// active screen.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn is_kitty_image_from_file_allowed(&self) -> Result<bool> {
-        self.get(ffi::TerminalData::KITTY_IMAGE_MEDIUM_FILE)
-    }
+                        // SAFETY: We trust libghostty to return a valid borrowed string,
+                        // while we uphold that no mutation could happen during its lifetime.
+                        let bytes = unsafe { std::slice::from_raw_parts(v.ptr, v.len) };
 
-    /// The directory allowed for Kitty image loading via the temporary file
-    /// medium on the active screen, or `None` when the medium is disabled.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    ///
-    /// Returns a borrowed path, valid until the next mutating terminal call
-    /// (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
-    pub fn kitty_image_temp_file_dir(&self) -> Result<Option<&Path>> {
-        let str = self.get::<ffi::String>(ffi::TerminalData::KITTY_IMAGE_MEDIUM_TEMP_FILE)?;
+                        // SAFETY:
+                        // Whilst the `OsStr::from_encoded_bytes_unchecked` function states that the
+                        // exact OsStr encoding format is an implementation detail and no external bytes
+                        // should rely on which exact encoding is used... In reality this should always
+                        // work without issue, since both Zig and Rust basically share the same underlying
+                        // string format.
+                        //
+                        // On Unix-like platforms, both Zig and Rust agree that a file path is just an
+                        // arbitrary sequence of bytes without any NULs in between. The tricky part is
+                        // that Windows uses (noncompliant) UTF-16 file paths natively and it just so
+                        // happens both Zig and Rust use WTF-8 as a workaround against that whole can
+                        // of worms, though in Rust it's more of an implementation detail.
+                        // The Kitty graphics protocol itself is poorly defined on Windows, but for all
+                        // intents and purposes, the bytes are always valid `OsStr`s and `Path`s.
+                        let os_str = unsafe { OsStr::from_encoded_bytes_unchecked(bytes) };
+                        Ok(Some(Path::new(os_str)))
+                    }
+                }
+                set {
+                    /// Enable Kitty image loading via the temporary file medium, restricted
+                    /// to the given directory. A `None` value disables the medium. The
+                    /// string is copied into the terminal.
+                    ///
+                    /// Has no effect when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_TEMP_FILE as set_kitty_image_temp_file_dir |v| {
+                        Ok(ffi::String::from(v.as_os_str().as_encoded_bytes()))
+                    }
+                }
+            }
+            KittyImageFromSharedMemAllowed: bool {
+                get {
+                    /// Whether the shared memory medium is enabled for Kitty image loading
+                    /// on the active screen.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_SHARED_MEM as is_kitty_image_from_shared_mem_allowed
+                }
+                set {
+                    /// Enable or disable Kitty image loading via the shared memory medium.
+                    ///
+                    /// Has no effect when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_SHARED_MEM as allow_kitty_image_from_shared_mem
+                }
+            }
+            ApcMaxBytesKitty: usize {
+                set {
+                    /// Set the maximum bytes the APC handler will buffer for Kitty graphics
+                    /// protocol data.
+                    ///
+                    /// This prevents malicious input from causing unbounded memory allocation.
+                    /// A `None` value removes all overrides, reverting to the built-in defaults.
+                    APC_MAX_BYTES_KITTY as set_kitty_apc_max_bytes
 
-        // If not disabled at build time yet the string is empty,
-        // then the medium itself is disabled. Return None in this case.
-        if str.len == 0 {
-            return Ok(None);
+                }
+            }
         }
-
-        // SAFETY: We trust libghostty to return a valid borrowed string,
-        // while we uphold that no mutation could happen during its lifetime.
-        let bytes = unsafe { std::slice::from_raw_parts(str.ptr, str.len) };
-
-        // SAFETY:
-        // Whilst the `OsStr::from_encoded_bytes_unchecked` function states that the
-        // exact OsStr encoding format is an implementation detail and no external bytes
-        // should rely on which exact encoding is used... In reality this should always
-        // work without issue, since both Zig and Rust basically share the same underlying
-        // string format.
-        //
-        // On Unix-like platforms, both Zig and Rust agree that a file path is just an
-        // arbitrary sequence of bytes without any NULs in between. The tricky part is
-        // that Windows uses (noncompliant) UTF-16 file paths natively and it just so
-        // happens both Zig and Rust use WTF-8 as a workaround against that whole can
-        // of worms, though in Rust it's more of an implementation detail.
-        // The Kitty graphics protocol itself is poorly defined on Windows, but for all
-        // intents and purposes, the bytes are always valid `OsStr`s and `Path`s.
-        let os_str = unsafe { OsStr::from_encoded_bytes_unchecked(bytes) };
-        Ok(Some(Path::new(os_str)))
-    }
-
-    /// Whether the shared memory medium is enabled for Kitty image loading
-    /// on the active screen.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn is_kitty_image_from_shared_mem_allowed(&self) -> Result<bool> {
-        self.get(ffi::TerminalData::KITTY_IMAGE_MEDIUM_SHARED_MEM)
-    }
-    /// Set the Kitty image storage limit in bytes.
-    ///
-    /// Applied to all initialized screens (primary and alternate).
-    /// A value of zero disables the Kitty graphics protocol entirely,
-    /// deleting all stored images and placements. The default is 10 MB
-    /// (10,000,000 bytes), and a `None` value restores it. Values too large
-    /// for the platform's address space are treated as the largest possible
-    /// limit.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_storage_limit(&mut self, limit: Option<u64>) -> Result<&mut Self> {
-        self.set_optional(
-            ffi::TerminalOption::KITTY_IMAGE_STORAGE_LIMIT,
-            limit.as_ref(),
-        )?;
-        Ok(self)
-    }
-    /// Enable or disable Kitty image loading via the file medium.
-    ///
-    /// Has no effect when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_from_file_allowed(&mut self, allowed: bool) -> Result<&mut Self> {
-        self.set(ffi::TerminalOption::KITTY_IMAGE_MEDIUM_FILE, &allowed)?;
-        Ok(self)
-    }
-    /// Enable Kitty image loading via the temporary file medium, restricted
-    /// to the given directory. A `None` value disables the medium. The
-    /// string is copied into the terminal.
-    ///
-    /// Has no effect when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_temp_file_dir(&mut self, dir: Option<&Path>) -> Result<&mut Self> {
-        let dir = dir.map(|dir| ffi::String::from(dir.as_os_str().as_encoded_bytes()));
-
-        self.set_optional(
-            ffi::TerminalOption::KITTY_IMAGE_MEDIUM_TEMP_FILE,
-            dir.as_ref(),
-        )?;
-        Ok(self)
-    }
-    /// Enable or disable Kitty image loading via the shared memory medium.
-    ///
-    /// Has no effect when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_from_shared_mem_allowed(&mut self, allowed: bool) -> Result<&mut Self> {
-        self.set(ffi::TerminalOption::KITTY_IMAGE_MEDIUM_SHARED_MEM, &allowed)?;
-        Ok(self)
-    }
-
-    /// Set the maximum bytes the APC handler will buffer for Kitty graphics
-    /// protocol data.
-    ///
-    /// This prevents malicious input from causing unbounded memory allocation.
-    /// A `None` value removes all overrides, reverting to the built-in defaults.
-    pub fn set_apc_max_bytes_kitty(&mut self, max: Option<usize>) -> Result<&mut Self> {
-        self.set_optional(ffi::TerminalOption::APC_MAX_BYTES_KITTY, max.as_ref())?;
-        Ok(self)
     }
 }
 

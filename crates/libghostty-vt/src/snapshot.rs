@@ -118,34 +118,6 @@ impl Terminal<'_> {
         from_optional_result_with_len(result, written)
     }
 
-    /// The configured maximum retained VT continuation size in bytes.
-    ///
-    /// A value of zero means continuation tracking is disabled. This reports
-    /// the configured limit even when a current unfinished continuation is
-    /// temporarily unavailable.
-    pub fn continuation_max_bytes(&self) -> Result<usize> {
-        self.get(ffi::TerminalData::CONTINUATION_MAX_BYTES)
-    }
-
-    /// Set the maximum number of replay-safe VT continuation bytes retained.
-    ///
-    /// Continuation bytes reconstruct an escape sequence or UTF-8 codepoint
-    /// which was unfinished at the end of the most recent [`Terminal::vt_write`]
-    /// call. They are used automatically by terminal snapshots and may also be
-    /// exported directly with the continuation APIs.
-    ///
-    /// Tracking is disabled by default. A nonzero value enables tracking and
-    /// sets its byte limit. Passing zero disables tracking. Lowering the limit
-    /// below an already-retained continuation, or enabling tracking while the
-    /// parser is already unfinished, makes the current continuation unavailable
-    /// because earlier bytes cannot be reconstructed. Tracking recovers
-    /// automatically after a later write reaches the ground state or contains
-    /// a fresh replay start.
-    pub fn set_continuation_max_bytes(&mut self, v: usize) -> Result<&mut Self> {
-        self.set(ffi::TerminalOption::CONTINUATION_MAX_BYTES, &v)?;
-        Ok(self)
-    }
-
     /// Write the terminal's replay-safe VT continuation to a callback writer.
     ///
     /// The continuation is the exact byte suffix needed to reconstruct
@@ -257,6 +229,43 @@ impl Terminal<'_> {
         };
 
         from_optional_result_with_len(result, written)
+    }
+}
+
+pub(crate) mod terminal_keys {
+    use crate::Terminal;
+    crate::value::keys! {
+        impl<'alloc> Terminal<'alloc> {
+            tags get = TerminalData, set = TerminalOption;
+
+            ContinuationMaxBytes: usize {
+                get {
+                    /// The configured maximum retained VT continuation size in bytes.
+                    ///
+                    /// A value of zero means continuation tracking is disabled. This reports
+                    /// the configured limit even when a current unfinished continuation is
+                    /// temporarily unavailable.
+                    CONTINUATION_MAX_BYTES as continuation_max_bytes
+                }
+                set {
+                    /// Set the maximum number of replay-safe VT continuation bytes retained.
+                    ///
+                    /// Continuation bytes reconstruct an escape sequence or UTF-8 codepoint
+                    /// which was unfinished at the end of the most recent [`Terminal::vt_write`]
+                    /// call. They are used automatically by terminal snapshots and may also be
+                    /// exported directly with the continuation APIs.
+                    ///
+                    /// Tracking is disabled by default. A nonzero value enables tracking and
+                    /// sets its byte limit. Passing zero disables tracking. Lowering the limit
+                    /// below an already-retained continuation, or enabling tracking while the
+                    /// parser is already unfinished, makes the current continuation unavailable
+                    /// because earlier bytes cannot be reconstructed. Tracking recovers
+                    /// automatically after a later write reaches the ground state or contains
+                    /// a fresh replay start.
+                    CONTINUATION_MAX_BYTES as set_continuation_max_bytes
+                }
+            }
+        }
     }
 }
 

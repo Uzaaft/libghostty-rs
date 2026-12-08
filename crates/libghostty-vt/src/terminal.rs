@@ -25,13 +25,13 @@
 #![doc = crate::guide_ref!("Scrollback", "scrollback")]
 #![doc = crate::guide_ref!("Custom Sequences", "custom-sequences")]
 
-use std::{any::Any, mem::MaybeUninit};
+use std::any::Any;
 
 use crate::{
     alloc::{Allocator, Object},
     error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
     ffi::{self, TerminalData as Data},
-    value::{Getter, Setter},
+    value::{Getter, Setter, Source, Target},
 };
 
 #[doc(inline)]
@@ -200,70 +200,6 @@ impl<'alloc> Terminal<'alloc> {
         }))
     }
 
-    pub(crate) fn get2<G>(&self) -> Result<G::Value<'_>>
-    where
-        G: Getter<Source<'alloc> = Self, Seed = ()>,
-    {
-        self.get_seeded2::<G>(())
-    }
-
-    pub(crate) fn get_seeded2<G>(&self, seed: G::Seed) -> Result<G::Value<'_>>
-    where
-        G: Getter<Source<'alloc> = Self>,
-    {
-        let mut value = G::init_cval(seed);
-        let result = unsafe {
-            ffi::ghostty_terminal_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
-        };
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        G::from_cval(unsafe { value.assume_init() })
-    }
-
-    pub(crate) fn get_optional2<G>(&self) -> Result<Option<G::Value<'_>>>
-    where
-        G: Getter<Source<'alloc> = Self>,
-    {
-        let mut value = MaybeUninit::<G::CVal>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_terminal_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
-        };
-        match from_optional_result_uninit(result, value) {
-            Ok(Some(v)) => G::from_cval(v).map(Some),
-            Ok(None) => Ok(None),
-            Err(e) => Err(e),
-        }
-    }
-
-    pub(crate) fn set2<S>(&mut self, v: S::Value<'_>) -> Result<&mut Self>
-    where
-        S: Setter<Source<'alloc> = Self, Seed = ()>,
-    {
-        self.set_seeded2::<S>((), v)
-    }
-    pub(crate) fn set_seeded2<S>(&mut self, seed: S::Seed, v: S::Value<'_>) -> Result<&mut Self>
-    where
-        S: Setter<Source<'alloc> = Self>,
-    {
-        let cval = S::cval(seed, v);
-        let result = unsafe {
-            ffi::ghostty_terminal_set(self.inner.as_raw(), S::TAG, (&raw const cval).cast())
-        };
-        from_result(result)?;
-        Ok(self)
-    }
-
-    pub(crate) fn set_optional2<S>(&mut self, v: Option<S::Value<'_>>) -> Result<&mut Self>
-    where
-        S: Setter<Source<'alloc> = Self>,
-    {
-        let value = v.as_ref().map_or(std::ptr::null(), |v| &raw const v);
-        let result =
-            unsafe { ffi::ghostty_terminal_set(self.inner.as_raw(), S::TAG, value.cast()) };
-        from_result(result)?;
-        Ok(self)
-    }
-
     /// Resize the terminal to the given dimensions.
     ///
     /// Changes the number of columns and rows in the terminal. The primary
@@ -389,50 +325,32 @@ impl<'alloc> Terminal<'alloc> {
         from_result(result)?;
         MemoryUsage::from_raw(usage)
     }
-    pub(crate) fn get<T>(&self, tag: ffi::TerminalData::Type) -> Result<T> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_terminal_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-    pub(crate) fn get_optional<T>(&self, tag: ffi::TerminalData::Type) -> Result<Option<T>> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_terminal_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_optional_result_uninit(result, value)
-    }
-    pub(crate) fn set<T>(&self, tag: ffi::TerminalOption::Type, v: &T) -> Result<()> {
-        let result = unsafe {
-            ffi::ghostty_terminal_set(self.inner.as_raw(), tag, std::ptr::from_ref(v).cast())
-        };
-        from_result(result)
-    }
-    /// Set an option whose ABI expects the pointer value itself, not a pointer
-    /// to Rust storage containing that value.
-    pub(crate) fn set_ptr(
-        &self,
-        tag: ffi::TerminalOption::Type,
-        ptr: *const std::ffi::c_void,
-    ) -> Result<()> {
-        let result = unsafe { ffi::ghostty_terminal_set(self.inner.as_raw(), tag, ptr) };
-        from_result(result)
-    }
-    pub(crate) fn set_optional<T>(
-        &self,
-        tag: ffi::TerminalOption::Type,
-        v: Option<&T>,
-    ) -> Result<()> {
-        let ptr = if let Some(v) = v {
-            std::ptr::from_ref(v)
-        } else {
-            std::ptr::null()
-        };
+}
 
-        let result = unsafe { ffi::ghostty_terminal_set(self.inner.as_raw(), tag, ptr.cast()) };
+impl<'alloc> Source<'alloc> for Terminal<'alloc> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: Getter<'alloc, For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_terminal_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl<'alloc> Target<'alloc> for Terminal<'alloc> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal) -> Result<()>
+    where
+        S: Setter<'alloc, For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let result = unsafe { ffi::ghostty_terminal_set(self.inner.as_raw(), S::TAG, v.cast()) };
         from_result(result)
     }
 }
@@ -445,7 +363,7 @@ mod keys {
     // pub use crate::mode::terminal_keys::*;
 
     crate::value::keys! {
-        impl<'alloc, 't> Terminal<'alloc> {
+        impl<'alloc> Terminal<'alloc> {
             tags get = TerminalData, set = TerminalOption;
 
             VtGround: bool {
@@ -500,16 +418,20 @@ mod keys {
                     /// Initially [`mouse::Shape::Text`]. An empty OSC 22 resets it to that,
                     /// and a name libghostty doesn't know leaves it unchanged. Excludes host
                     /// hover overrides.
-                    MOUSE_SHAPE as mouse_shape |v| v.try_into().map_err(|_| Error::InvalidValue)
+                    MOUSE_SHAPE as mouse_shape |v| {
+                        v.try_into().map_err(|_| Error::InvalidValue).map(Some)
+                    }
                 }
             }
             KittyKeyboardFlags: key::KittyKeyFlags = ffi::KittyKeyFlags {
                 get {
                     /// Get the current Kitty keyboard protocol flags.
-                    KITTY_KEYBOARD_FLAGS as kitty_keyboard_flags |v| Ok(key::KittyKeyFlags::from_bits_retain(v))
+                    KITTY_KEYBOARD_FLAGS as kitty_keyboard_flags |v| {
+                        Ok(Some(key::KittyKeyFlags::from_bits_retain(v)))
+                    }
                 }
             }
-            Scrollbar: Scrollbar {
+            Scrollbar: super::Scrollbar {
                 get {
                     /// Get the scrollbar state for the terminal viewport.
                     ///
@@ -529,7 +451,9 @@ mod keys {
             ActiveScreen: Screen {
                 get {
                     /// Get the currently active screen.
-                    ACTIVE_SCREEN as active_screen |v| v.try_into().map_err(|_| Error::InvalidValue)
+                    ACTIVE_SCREEN as active_screen |v| {
+                        v.try_into().map_err(|_| Error::InvalidValue).map(Some)
+                    }
                 }
             }
             ViewportActive: bool {
@@ -562,7 +486,7 @@ mod keys {
                     VT_PROCESSING_ERROR as did_vt_processing_error
                 }
             }
-            Title: &'t [u8] = ffi::String {
+            Title<'t>: &'t [u8] = ffi::String {
                 get {
                     /// The terminal title as set by escape sequences (e.g. OSC 0/2).
                     ///
@@ -571,11 +495,11 @@ mod keys {
                     /// title has been set.
                     ///
                     /// The bytes come from the program and are not guaranteed to be UTF-8.
-                    TITLE as title |v| Ok(unsafe {
+                    TITLE as title |v| Ok(Some(unsafe {
                         // SAFETY: Bytes should not be mutated until next mutating terminal call
                         // (`vt_write`, `reset`, etc.)
                         v.to_bytes()
-                    })
+                    }))
                 }
                 set {
                     /// Set the terminal title manually.
@@ -616,7 +540,7 @@ mod keys {
                     })
                 }
             }
-            Pwd: &'t [u8] = ffi::String {
+            Pwd<'t>: &'t [u8] = ffi::String {
                 get {
                     /// The terminal's current working directory as set by escape sequences
                     /// (e.g. OSC 7).
@@ -629,11 +553,11 @@ mod keys {
                     /// That means for OSC 7 the value is the raw URI (typically `file://...`);
                     /// for OSC 9/OSC 1337 it is typically a bare path. The bytes are not
                     /// guaranteed to be UTF-8.
-                    PWD as pwd |v| Ok(unsafe {
+                    PWD as pwd |v| Ok(Some(unsafe {
                         // SAFETY: Bytes should not be mutated until next mutating terminal call
                         // (`vt_write`, `reset`, etc.)
                         v.to_bytes()
-                    })
+                    }))
                 }
                 set {
                     /// Set the terminal working directory manually.
@@ -701,7 +625,7 @@ mod keys {
                     UNKNOWN_MAX_BYTES as set_unknown_max_bytes
                 }
             }
-            TerminfoName: &'t [u8] = ffi::String {
+            TerminfoName<'t>: &'t [u8] = ffi::String {
                 set {
                     /// Set the name of the terminfo entry this terminal runs as, reported in
                     /// response to an XTGETTCAP query for `TN` (e.g. `xterm-256color`).
@@ -814,7 +738,7 @@ mod keys {
 
     crate::value::keys! {
         /// Methods related to history and scrollback.
-        impl<'alloc, 't> Terminal<'alloc> {
+        impl<'alloc> Terminal<'alloc> {
             tags get = TerminalData, set = TerminalOption;
 
             TotalRows: usize {
@@ -919,7 +843,7 @@ mod keys {
 
     crate::value::keys! {
         /// Methods related to the cursor.
-        impl<'alloc, 't> Terminal<'alloc> {
+        impl<'alloc> Terminal<'alloc> {
             tags get = TerminalData, set = TerminalOption;
 
             CursorX: u16 {

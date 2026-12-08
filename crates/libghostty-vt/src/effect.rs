@@ -42,7 +42,20 @@ use crate::{
     error::{Error, Result},
     ffi, osc,
     report::{ColorScheme, SizeReportSize},
+    value::{self, Target},
 };
+
+struct Userdata;
+impl value::sealed::Sealed for Userdata {}
+impl value::Key for Userdata {
+    type For<'alloc> = Terminal<'alloc>;
+    type Seed = ();
+    type CVal = std::ffi::c_void;
+    type Value<'src> = std::ffi::c_void;
+}
+impl value::AutoSetter for Userdata {
+    const TAG: std::ffi::c_int = ffi::TerminalOption::USERDATA;
+}
 
 impl<'alloc> Terminal<'alloc> {
     /// Register [effect handlers](crate::effect) for the terminal.
@@ -73,7 +86,9 @@ impl<'alloc> Terminal<'alloc> {
         // extension the effect handler. I therefore consider this safe.
         let effs = (&raw const **effs).cast::<std::ffi::c_void>();
 
-        self.set_ptr(ffi::TerminalOption::USERDATA, effs)?;
+        // SAFETY: Userdata doesn't really have a defined type, so we can pass in whatever
+        unsafe { self.set_ptr::<Userdata>(effs)? };
+
         Ok(Effects {
             terminal: self,
             _phan: PhantomData,
@@ -144,9 +159,25 @@ macro_rules! effects {
     )*} => {
         impl $crate::terminal::Terminal<'_> {
             fn unregister_effects(&mut self) -> ::core::result::Result<(), $crate::error::Error> {
-                $(self.set_ptr($crate::ffi::TerminalOption::$opt, ::core::ptr::null())?;)*
+                // SAFETY: Effects are designed to be unset.
+                unsafe { $(self.set_ptr::<keys::$trait>(::core::ptr::null())?;)* }
                 Ok(())
             }
+        }
+        mod keys {
+        $(
+            pub struct $trait;
+            impl $crate::value::sealed::Sealed for $trait {}
+            impl $crate::value::Key for $trait {
+                type For<'alloc> = $crate::Terminal<'alloc>;
+                type Seed = ();
+                type CVal = ::core::ffi::c_void;
+                type Value<'src> = ::core::ffi::c_void;
+            }
+            impl $crate::value::AutoSetter for $trait {
+                const TAG: ::core::ffi::c_int = $crate::ffi::TerminalOption::$opt;
+            }
+        )*
         }
     $(
         $(#[$meta])*
@@ -211,13 +242,17 @@ macro_rules! effects {
 
                 let func: $crate::ffi::$rawfn = Some(trampoline::<H> as _);
 
-                self.terminal.set_ptr(
-                    $crate::ffi::TerminalOption::$opt,
-                    match func {
-                        Some(f) => f as *const ::core::ffi::c_void,
-                        None => ::core::ptr::null(),
-                    }
-                )?;
+                // SAFETY: The C API does not perform typechecking, and our type checks
+                // are enforced by the trampoline which does not leak type information to
+                // the external environment. All callback keys can be unset.
+                unsafe {
+                    self.terminal.set_ptr::<keys::$trait>(
+                        match func {
+                            Some(f) => f as *const ::core::ffi::c_void,
+                            None => ::core::ptr::null(),
+                        }
+                    )?;
+                }
                 ::core::result::Result::Ok(self)
             }
         }

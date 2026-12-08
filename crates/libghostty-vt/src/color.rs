@@ -24,7 +24,7 @@ use crate::{Terminal, error::Result, ffi};
 
 crate::value::keys! {
     /// Methods related to [colors](crate::color).
-    impl<'alloc, 't> Terminal<'alloc> {
+    impl<'alloc> Terminal<'alloc> {
         tags get = TerminalData, set = TerminalOption;
 
         FgColor: Rgb = ffi::ColorRgb {
