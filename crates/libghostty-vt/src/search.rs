@@ -116,9 +116,13 @@ use std::marker::PhantomData;
 use crate::{
     Terminal,
     alloc::{Allocator, Object},
-    error::{Error, Result, from_optional_result, from_result, from_result_with_len},
+    error::{
+        Error, Result, from_optional_result, from_optional_result_uninit, from_result,
+        from_result_with_len,
+    },
     ffi,
     selection::Selection,
+    value,
 };
 
 /// A search bound to one terminal.
@@ -251,25 +255,6 @@ impl<'alloc> Search<'alloc> {
         Ok(self)
     }
 
-    /// The needle this search is looking for, or `None` when no needle is
-    /// set.
-    pub fn needle(&self) -> Result<Option<&[u8]>> {
-        crate::sys::GATE.freeze();
-
-        let mut raw = ffi::String::default();
-        // SAFETY: Reading only touches search-owned memory.
-        let result = unsafe {
-            ffi::ghostty_search_get(
-                self.inner.as_raw(),
-                ffi::SearchData::NEEDLE,
-                (&raw mut raw).cast(),
-            )
-        };
-        // SAFETY: The bytes are borrowed from the search and remain valid
-        // until the needle is changed, which needs `&mut self`.
-        Ok(from_optional_result(result, raw)?.map(|raw| unsafe { raw.to_bytes() }))
-    }
-
     /// Read the terminal to update the search.
     ///
     /// Each feed catches the search up with the terminal: it reconciles the
@@ -318,44 +303,6 @@ impl<'alloc> Search<'alloc> {
         self.check_terminal(terminal)?;
         crate::sys::GATE.freeze();
         from_result(unsafe { ffi::ghostty_search_run(self.inner.as_raw()) })
-    }
-
-    // Only the explicitly typed accessors below choose an output type.
-    fn get<T: Default>(&self, key: ffi::SearchData::Type) -> Result<T> {
-        crate::sys::GATE.freeze();
-        let mut value = T::default();
-        // SAFETY: Reading only touches search-owned memory, and `T` matches
-        // the output type documented for `key`.
-        from_result(unsafe {
-            ffi::ghostty_search_get(self.inner.as_raw(), key, (&raw mut value).cast())
-        })?;
-        Ok(value)
-    }
-
-    /// Current search status, as of the last feed or tick.
-    pub fn status(&self) -> Result<Status> {
-        self.get::<ffi::SearchStatus::Type>(ffi::SearchData::STATUS)?
-            .try_into()
-            .map_err(|_| Error::Unsupported)
-    }
-
-    /// Total matches found so far on the active screen. Zero until the first
-    /// feed.
-    ///
-    /// Like all reads, this reflects the terminal's active screen as of the
-    /// last feed. When the running application switches to the alternate
-    /// screen, the next feed switches counts, matches, and selection to that
-    /// screen's results. Primary screen results, including completed
-    /// scrollback searches, are retained and restored on the way back.
-    pub fn total_matches(&self) -> Result<usize> {
-        self.get(ffi::SearchData::TOTAL_MATCHES)
-    }
-
-    /// Current scroll policy.
-    pub fn scroll(&self) -> Result<Scroll> {
-        self.get::<ffi::SearchScroll::Type>(ffi::SearchData::SELECT_SCROLL)?
-            .try_into()
-            .map_err(|_| Error::Unsupported)
     }
 
     /// Set the scroll policy applied by [`Self::select_next`] and
@@ -503,6 +450,114 @@ impl<'alloc> Search<'alloc> {
     }
 }
 
+impl value::sealed::Sealed for Search<'_> {}
+impl<'alloc> value::Source<'alloc> for Search<'alloc> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+    where
+        G: value::Getter<'alloc, For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        // SAFETY: Reading only touches search-owned memory.
+        let result = unsafe {
+            ffi::ghostty_search_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl<'alloc> value::MultiSource<'alloc> for Search<'alloc> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+    where
+        M: value::MultiGetter<For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        // SAFETY: Reading only touches search-owned memory.
+        let result = unsafe {
+            ffi::ghostty_search_get_multi(
+                self.inner.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+
+/// Accessor keys for [`Search`].
+pub mod keys {
+    use crate::{error::Error, ffi, value};
+
+    value::keys! {
+        impl<'alloc> super::Search<'alloc> {
+            tags get = SearchData, set = DoesntExist;
+
+            Status: super::Status = ffi::SearchStatus::Type {
+                get {
+                    /// Current search status, as of the last feed or tick.
+                    STATUS as status |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Needle<'s>: &'s [u8] = ffi::String {
+                get {
+                    /// The needle this search is looking for, or `None` when no needle is
+                    /// set.
+                    NEEDLE as needle (optional) |v| Ok(Some(unsafe {
+                        // SAFETY: The bytes are borrowed from the search and remain valid
+                        // until the needle is changed, which needs `&mut self`.
+                        v.to_bytes()
+                    }))
+                }
+            }
+            TotalMatches: usize {
+                get {
+                    /// Total matches found so far on the active screen. Zero until the first
+                    /// feed.
+                    ///
+                    /// Like all reads, this reflects the terminal's active screen as of the
+                    /// last feed. When the running application switches to the alternate
+                    /// screen, the next feed switches counts, matches, and selection to that
+                    /// screen's results. Primary screen results, including completed
+                    /// scrollback searches, are retained and restored on the way back.
+                    TOTAL_MATCHES as total_matches
+                }
+            }
+            SelectedIndex: usize {
+                get {
+                    /// Index of the selected match.
+                    ///
+                    /// This indexes the newest to oldest ordering of [`Self::matches`],
+                    /// where 0 is the newest match, so a "k of n" find bar renders
+                    /// `index + 1` of [`Self::total_matches`]. Returns `None` when
+                    /// nothing is selected.
+                    SELECTED_INDEX as selected_index (optional)
+                }
+            }
+            Scroll: super::Scroll = ffi::SearchScroll::Type {
+                get {
+                    /// Current scroll policy.
+                    SELECT_SCROLL as scroll |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+        }
+    }
+}
+
 impl Drop for Search<'_> {
     fn drop(&mut self) {
         // SAFETY: libghostty releases tracked state within a live terminal,
@@ -528,14 +583,23 @@ impl<'t> Match<'_, 't, '_> {
     /// where 0 is the newest match, so a "k of n" find bar renders
     /// `index + 1` of [`Search::total_mat;
     pub fn index(&self) -> Result<usize> {
-        self.search.get(ffi::SearchData::SELECTED_INDEX)
+        use crate::value::Source;
+        self.search.get::<keys::SelectedIndex>(())
     }
 
     /// The selected match.
     pub fn selection(&self) -> Result<Selection<'t>> {
-        let selection = self
-            .search
-            .get::<ffi::Selection>(ffi::SearchData::SELECTED_MATCH)?;
+        crate::sys::GATE.freeze();
+        let mut selection = ffi::Selection::default();
+        // SAFETY: Reading only touches search-owned memory.
+        let result = unsafe {
+            ffi::ghostty_search_get(
+                self.search.inner.as_raw(),
+                ffi::SearchData::SELECTED_MATCH,
+                (&raw mut selection).cast(),
+            )
+        };
+        from_result(result)?;
 
         // SAFETY: The selection points into terminal pages, which cannot
         // change while this snapshot borrows the terminal.

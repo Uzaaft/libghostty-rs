@@ -217,16 +217,6 @@ pub(crate) mod terminal_keys {
 }
 
 impl Graphics<'_> {
-    fn get<T>(&self, tag: ffi::KittyGraphicsData::Type) -> Result<T> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        crate::sys::GATE.freeze();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_result(result)?;
-        Ok(unsafe { value.assume_init() })
-    }
-
     /// Look up a Kitty graphics image by its image ID.
     ///
     /// Returns `None` if no image with the given ID exists.
@@ -238,28 +228,6 @@ impl Graphics<'_> {
         Some(Image {
             inner: Ref::new(image.cast_mut()).ok()?,
         })
-    }
-
-    /// A value that changes whenever a program sends, replaces, places or
-    /// deletes an image.
-    ///
-    /// It is 0 if nothing has changed the storage yet, which means the storage
-    /// is empty.
-    ///
-    /// If the value matches the last one you read, the storage holds the same
-    /// images and placements as before. The placements may still have moved on
-    /// screen, because scrolling and resizing move them without changing the
-    /// storage. So this value can't tell you when to read the render state's
-    /// image list again. For that, use
-    /// [`Snapshot::image_placements_generation`](crate::render::Snapshot::image_placements_generation).
-    /// See [Knowing what changed].
-    ///
-    #[doc = crate::guide_ref!("Knowing what changed", "images", "changes")]
-    ///
-    /// A value is never reused, not even by another screen, after a reset, or
-    /// by another terminal. You can use it as a cache key on its own.
-    pub fn generation(&self) -> Result<u64> {
-        self.get(ffi::KittyGraphicsData::GENERATION)
     }
 
     /// Advance playing animations and get the time of the next frame.
@@ -302,6 +270,60 @@ impl Graphics<'_> {
             )
         };
         from_optional_result_uninit(result, next_ms)
+    }
+}
+
+impl value::sealed::Sealed for Graphics<'_> {}
+impl<'t> value::Source<'t> for Graphics<'t> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 't>>>
+    where
+        G: value::Getter<'t, For<'t> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// Accessor keys for [`Graphics`].
+pub mod graphics_keys {
+    use crate::value;
+
+    value::keys! {
+        impl<'t> super::Graphics<'t> {
+            tags get = KittyGraphicsData, set = DoesntExist;
+
+            Generation: u64 {
+                get {
+                    /// A value that changes whenever a program sends, replaces, places or
+                    /// deletes an image.
+                    ///
+                    /// It is 0 if nothing has changed the storage yet, which means the storage
+                    /// is empty.
+                    ///
+                    /// If the value matches the last one you read, the storage holds the same
+                    /// images and placements as before. The placements may still have moved on
+                    /// screen, because scrolling and resizing move them without changing the
+                    /// storage. So this value can't tell you when to read the render state's
+                    /// image list again. For that, use
+                    /// [`Snapshot::image_placements_generation`](crate::render::Snapshot::image_placements_generation).
+                    /// See [Knowing what changed].
+                    ///
+                    #[doc = crate::guide_ref!("Knowing what changed", "images", "changes")]
+                    ///
+                    /// A value is never reused, not even by another screen, after a reset, or
+                    /// by another terminal. You can use it as a cache key on its own.
+                    GENERATION as generation
+                }
+            }
+        }
     }
 }
 

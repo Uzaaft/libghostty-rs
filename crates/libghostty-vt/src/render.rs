@@ -10,6 +10,7 @@ use crate::{
     screen::{Cell, Row},
     style::Style,
     terminal::{CursorStyle, Terminal},
+    value,
 };
 
 /// Represents the state required to render a visible screen (a viewport) of
@@ -818,19 +819,6 @@ impl<'alloc> RenderState<'alloc> {
         Ok(Update { state: Some(self) })
     }
 
-    fn get<T>(&self, tag: ffi::RenderStateData::Type) -> Result<T> {
-        crate::sys::GATE.freeze();
-
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_render_state_get(self.0.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-
     fn set<T>(&self, tag: ffi::RenderStateOption::Type, value: &T) -> Result<()> {
         crate::sys::GATE.freeze();
 
@@ -854,17 +842,73 @@ impl<'alloc> RenderState<'alloc> {
         self.set(ffi::RenderStateOption::OVERSCAN, &request)?;
         Ok(self)
     }
+}
 
-    /// The overscan request most recently set with [`Self::set_overscan`].
-    ///
-    /// The next update uses this request. Both sides are zero if it was never
-    /// set.
-    pub fn overscan_request(&self) -> Result<Overscan> {
-        self.get::<ffi::RenderStateOverscan>(ffi::RenderStateData::OVERSCAN_REQUEST)
-            .map(|v| Overscan {
-                above: v.above,
-                below: v.below,
-            })
+impl value::sealed::Sealed for RenderState<'_> {}
+impl<'alloc> value::Source<'alloc> for RenderState<'alloc> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_, 'alloc>>>
+    where
+        G: value::Getter<'alloc, For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_render_state_get(self.0.as_raw(), G::TAG, value.as_mut_ptr().cast())
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl<'alloc> value::MultiSource<'alloc> for RenderState<'alloc> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_, 'alloc>>
+    where
+        M: value::MultiGetter<For<'alloc> = Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_render_state_get_multi(
+                self.0.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+
+/// Accessor keys for [`RenderState`].
+pub mod keys {
+    use crate::{ffi, value};
+
+    value::keys! {
+        impl<'alloc> super::RenderState<'alloc> {
+            tags get = RenderStateData, set = DoesntExist;
+
+            OverscanRequest: super::Overscan = ffi::RenderStateOverscan {
+                get {
+                    /// The overscan request most recently set with [`Self::set_overscan`].
+                    ///
+                    /// The next update uses this request. Both sides are zero if it was never
+                    /// set.
+                    OVERSCAN_REQUEST as overscan_request
+                }
+            }
+        }
     }
 }
 
@@ -903,7 +947,16 @@ impl Drop for Update<'_, '_> {
 
 impl Snapshot<'_, '_> {
     fn get<T>(&self, tag: ffi::RenderStateData::Type) -> Result<T> {
-        self.0.get(tag)
+        crate::sys::GATE.freeze();
+
+        let mut value = MaybeUninit::<T>::zeroed();
+        let result = unsafe {
+            ffi::ghostty_render_state_get(self.0.0.as_raw(), tag, value.as_mut_ptr().cast())
+        };
+        // Since we manually model every possible query, this should never fail.
+        from_result(result)?;
+        // SAFETY: Value should be initialized after successful call.
+        Ok(unsafe { value.assume_init() })
     }
 
     fn set<T>(&self, tag: ffi::RenderStateOption::Type, value: &T) -> Result<()> {
@@ -2071,6 +2124,15 @@ pub struct Overscan {
     pub above: u16,
     /// Rows below the bottom of the viewport.
     pub below: u16,
+}
+
+impl From<ffi::RenderStateOverscan> for Overscan {
+    fn from(v: ffi::RenderStateOverscan) -> Self {
+        Self {
+            above: v.above,
+            below: v.below,
+        }
+    }
 }
 
 /// The kinds of Kitty graphics placements in a render state's image list.
