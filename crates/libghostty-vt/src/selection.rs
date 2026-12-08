@@ -225,6 +225,10 @@ impl<'t> Selection<'t> {
 pub(crate) mod terminal_keys {
     use crate::{Terminal, error::Result, ffi, value};
 
+    /// Key type for [`Terminal<'alloc>`].
+    ///
+    /// Corresponding getter: [`Terminal<'alloc>::selection`]. Corresponding setter: [`Terminal<'alloc>::set_selection`].
+    #[derive(Debug, Clone, Copy)]
     pub struct Selection;
     impl value::sealed::Sealed for Selection {}
     impl value::Key for Selection {

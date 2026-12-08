@@ -28,6 +28,9 @@ pub(crate) mod terminal_keys {
         value::{self, Source, Target},
     };
 
+    /// Key type for [`Terminal<'alloc>`].
+    ///
+    /// Corresponding getter: [`Terminal<'alloc>::mode`]. Corresponding setter: [`Terminal<'alloc>::set_mode`].
     #[derive(Clone, Copy, Debug)]
     pub struct Mode;
     impl value::sealed::Sealed for Mode {}
@@ -64,6 +67,9 @@ pub(crate) mod terminal_keys {
         }
     }
 
+    /// Key type for [`Terminal<'alloc>`].
+    ///
+    /// Corresponding setter: [`Terminal<'alloc>::set_default_mode`].
     #[derive(Clone, Copy, Debug)]
     pub struct DefaultMode;
     impl value::sealed::Sealed for DefaultMode {}

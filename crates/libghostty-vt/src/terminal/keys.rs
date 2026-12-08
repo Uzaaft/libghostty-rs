@@ -1,3 +1,5 @@
+//! Accessor keys for [`Terminal`].
+
 use std::mem::MaybeUninit;
 
 use super::Terminal;
@@ -8,8 +10,14 @@ use crate::{
     value::{Getter, Key, keys, sealed::Sealed},
 };
 
-// #[doc(inline)]
-// pub use crate::mode::terminal_keys::*;
+#[doc(inline)]
+pub use crate::{
+    color::terminal_keys::*, mode::terminal_keys::*, selection::terminal_keys::*,
+    snapshot::terminal_keys::*,
+};
+
+#[cfg(feature = "kitty-graphics")]
+pub use crate::kitty::graphics::terminal_keys::*;
 
 keys! {
     impl<'alloc> Terminal<'alloc> {
@@ -561,6 +569,9 @@ keys! {
 // Special cases
 // =================================
 
+/// Key type for [`Terminal<'alloc>`].
+///
+/// Corresponding getter: [`Terminal<'alloc>::memory_usage`].
 #[derive(Debug, Clone, Copy)]
 pub struct MemoryUsage;
 impl Sealed for MemoryUsage {}

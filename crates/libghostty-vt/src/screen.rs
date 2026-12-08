@@ -3,12 +3,10 @@
 //! These types represent the contents of a terminal screen.
 //! A [`Cell`] is a single grid cell and a [`Row`] is a single row.
 //! Both are opaque values whose fields are accessed via their methods.
-use std::mem::MaybeUninit;
 
 use crate::{
-    color::{PaletteIndex, Rgb},
     error::{Error, Result, from_optional_result_uninit, from_result},
-    ffi, style, value,
+    ffi, value,
 };
 
 /// Terminal screen identifier.
@@ -129,6 +127,7 @@ impl<'alloc> value::MultiSource<'alloc> for Cell {
     }
 }
 
+/// Accessor keys for [`Row`] and [`Cell`].
 pub mod keys {
     use crate::{error::Error, ffi};
 

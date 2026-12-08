@@ -22,7 +22,7 @@ use std::{ffi::CStr, mem::MaybeUninit, slice};
 
 use crate::{error::Result, ffi};
 
-mod terminal_keys {
+pub(crate) mod terminal_keys {
     use super::*;
     use crate::{Terminal, ffi};
 
