@@ -385,40 +385,70 @@ macro_rules! keys {
         }
     };
 
-    (@key_doc $source:ty, [], []) => {
-        concat!("Key type for [`", stringify!($source), "`].")
+    (@src_list $head:ty $(, $tail:ty)*) => {
+        concat!("[`", stringify!($head), "`]" $(, ", [`", stringify!($tail), "`]")*)
     };
-    (@key_doc $source:ty, [$gfn:ident], []) => {
+    (@method_list $fn:ident, $head:ty $(, $tail:ty)*) => {
+        concat!("[`", stringify!($head), "::", stringify!($fn), "`]" $(, ", [`", stringify!($tail), "::", stringify!($fn), "`]")*)
+    };
+    (@key_doc [$($source:ty),+], [], []) => {
+        concat!("Key type for ", $crate::value::keys!(@src_list $($source),+), ".")
+    };
+    (@key_doc [$($source:ty),+], [$gfn:ident], []) => {
         concat!(
-            "Key type for [`", stringify!($source), "`].\n\n",
-            "Corresponding getter: [`", stringify!($source), "::", stringify!($gfn), "`]. ",
+            "Key type for ", $crate::value::keys!(@src_list $($source),+), ".\n\n",
+            "Corresponding getter: ", $crate::value::keys!(@method_list $gfn, $($source),+), ".",
         )
     };
-    (@key_doc $source:ty, [], [$sfn:ident]) => {
+    (@key_doc [$($source:ty),+], [], [$sfn:ident]) => {
         concat!(
-            "Key type for [`", stringify!($source), "`].\n\n",
-            "Corresponding setter: [`", stringify!($source), "::", stringify!($sfn), "`]. ",
+            "Key type for ", $crate::value::keys!(@src_list $($source),+), ".\n\n",
+            "Corresponding setter: ", $crate::value::keys!(@method_list $sfn, $($source),+), ".",
         )
     };
-    (@key_doc $source:ty, [$gfn:ident], [$sfn:ident]) => {
+    (@key_doc [$($source:ty),+], [$gfn:ident], [$sfn:ident]) => {
         concat!(
-            "Key type for [`", stringify!($source), "`].\n\n",
-            "Corresponding getter: [`", stringify!($source), "::", stringify!($gfn), "`]. ",
-            "Corresponding setter: [`", stringify!($source), "::", stringify!($sfn), "`]. ",
+            "Key type for ", $crate::value::keys!(@src_list $($source),+), ".\n\n",
+            "Corresponding getter: ", $crate::value::keys!(@method_list $gfn, $($source),+), ".\n\n",
+            "Corresponding setter: ", $crate::value::keys!(@method_list $sfn, $($source),+), ".",
         )
     };
 
-    (@struct_def [$(#[$kmeta:meta])*] [$vis:vis] $source:ty, $gfn:tt, $sfn:tt, $name:ident) => {
+    (@struct_def [$(#[$kmeta:meta])*] [$vis:vis] $sources:tt, $gfn:tt, $sfn:tt, $name:ident) => {
         $(#[$kmeta])*
-        #[doc = $crate::value::keys!(@key_doc $source, $gfn, $sfn)]
+        #[doc = $crate::value::keys!(@key_doc $sources, $gfn, $sfn)]
         #[derive(Debug, Clone, Copy)]
         $vis struct $name;
         $(#[$kmeta])*
         impl $crate::value::sealed::Sealed for $name {}
     };
 
+    (@impl_targets
+        [],
+        $impl_lt:tt, $kmeta:tt, $name:ident, $vlt:tt, $cval:ty, $gmod:ident, $smod:ident, $value:ty,
+        $(get $get_body:tt)?
+        $(set $set_body:tt)?
+    ) => {};
+    (@impl_targets
+        [$head:ty $(, $tail:ty)*],
+        $impl_lt:tt, $kmeta:tt, $name:ident, $vlt:tt, $cval:ty, $gmod:ident, $smod:ident, $value:ty,
+        $(get { $(#[$gm:meta])* $gtag:ident $(as $gfn:ident)? $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
+        $(set { $(#[$sm:meta])* $stag:ident $(as $sfn:ident)? $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
+    ) => {
+        $crate::value::keys! { @key_trait_impl $kmeta $impl_lt, $head, $name, $vlt, $cval, $value }
+        $($crate::value::keys! { @getter_impl $kmeta $impl_lt, $head, $name, $gmod, $gtag $(as $gfn)? $(($greq))? $(|$gv $(, $src)?| $gbody)? })?
+        $($crate::value::keys! { @setter_impl $kmeta $impl_lt, $head, $name, $smod, $stag $(as $sfn)? $(($sreq))? $(|$sv| $sbody)? })?
+        $crate::value::keys! {
+            @impl_targets
+            [$($tail),*],
+            $impl_lt, $kmeta, $name, $vlt, $cval, $gmod, $smod, $value,
+            $(get { $(#[$gm])* $gtag $(as $gfn)? $(($greq))? $(|$gv $(, $src)?| $gbody)? })?
+            $(set { $(#[$sm])* $stag $(as $sfn)? $(($sreq))? $(|$sv| $sbody)? })?
+        }
+    };
+
     (@key_impl
-        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        $impl_meta:tt $impl_lt:tt $sources:tt, $gmod:ident, $smod:ident,
         $kmeta:tt $vis:tt $name:ident, $vlt:tt, [$cval:ty $(, $_:ty)?], $value:ty,
         $(get { $(#[$gm:meta])* $gtag:ident $(as $gfn:ident)? $(($greq:ident))? $(|$gv:ident $(, $src:ident)?| $gbody:expr)? })?
         $(set { $(#[$sm:meta])* $stag:ident $(as $sfn:ident)? $(($sreq:ident))? $(|$sv:ident| $sbody:expr)? })?
@@ -426,15 +456,19 @@ macro_rules! keys {
         => $($rest:tt)*
     ) => {
         $crate::value::keys! {
-            @struct_def $kmeta $vis $source, [$($($gfn)?)?], [$($($sfn)?)?], $name
+            @struct_def $kmeta $vis $sources, [$($($gfn)?)?], [$($($sfn)?)?], $name
         }
 
-        $crate::value::keys! { @key_trait_impl $kmeta $impl_lt, $source, $name, $vlt, $cval, $value }
-        $($crate::value::keys! { @getter_impl $kmeta $impl_lt, $source, $name, $gmod, $gtag $(as $gfn)? $(($greq))? $(|$gv $(, $src)?| $gbody)? })?
-        $($crate::value::keys! { @setter_impl $kmeta $impl_lt, $source, $name, $smod, $stag $(as $sfn)? $(($sreq))? $(|$sv| $sbody)? })?
+        $crate::value::keys! {
+            @impl_targets
+            $sources,
+            $impl_lt, $kmeta, $name, $vlt, $cval, $gmod, $smod, $value,
+            $(get { $(#[$gm])* $gtag $(as $gfn)? $(($greq))? $(|$gv $(, $src)?| $gbody)? })?
+            $(set { $(#[$sm])* $stag $(as $sfn)? $(($sreq))? $(|$sv| $sbody)? })?
+        }
 
         $crate::value::keys! {
-            @items $impl_meta $impl_lt $source, $gmod, $smod,
+            @items $impl_meta $impl_lt $sources, $gmod, $smod,
             [
                 $($methods)*
                 $( $crate::value::keys!(@getter_method $kmeta $name, $value, $vlt, [$($gfn)?], [$(#[$gm])*], [$($greq)?]); )?
@@ -453,15 +487,24 @@ macro_rules! keys {
         }
     };
 
+    (@emit_methods $impl_meta:tt $impl_lt:tt [], $methods:tt) => {};
+    (@emit_methods [$(#[$impl_meta:meta])*] [$($impl_lt:lifetime),*] [$head:ty $(, $tail:ty)*], [$($methods:tt)*]) => {
+        $(#[$impl_meta])*
+        impl<$($impl_lt),*> $head {
+            $($methods)*
+        }
+        $crate::value::keys! { @emit_methods [$(#[$impl_meta])*] [$($impl_lt),*] [$($tail),*], [$($methods)*] }
+    };
+
     (@items
-        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        $impl_meta:tt $impl_lt:tt $sources:tt, $gmod:ident, $smod:ident,
         $methods:tt
         $(#[$kmeta:meta])* ($vis:vis) $name:ident $(<$vlt:lifetime>)? : $value:ty $(= $cval:ty)? { $($body:tt)* }
         $($rest:tt)*
     ) => {
         $crate::value::keys! {
             @key_impl
-            $impl_meta $impl_lt $source, $gmod, $smod,
+            $impl_meta $impl_lt $sources, $gmod, $smod,
             [$(#[$kmeta])*] [$vis] $name, [$($vlt)?], [$($cval,)? $value], $value,
             $($body)*
             => $methods
@@ -469,14 +512,14 @@ macro_rules! keys {
         }
     };
     (@items
-        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        $impl_meta:tt $impl_lt:tt $sources:tt, $gmod:ident, $smod:ident,
         $methods:tt
         $(#[$kmeta:meta])* $name:ident $(<$vlt:lifetime>)? : $value:ty $(= $cval:ty)? { $($body:tt)* }
         $($rest:tt)*
     ) => {
         $crate::value::keys! {
             @key_impl
-            $impl_meta $impl_lt $source, $gmod, $smod,
+            $impl_meta $impl_lt $sources, $gmod, $smod,
             [$(#[$kmeta])*] [pub] $name, [$($vlt)?], [$($cval,)? $value], $value,
             $($body)*
             => $methods
@@ -484,19 +527,34 @@ macro_rules! keys {
         }
     };
     (@items
-        $impl_meta:tt $impl_lt:tt $source:ty, $gmod:ident, $smod:ident,
+        $impl_meta:tt $impl_lt:tt $sources:tt, $gmod:ident, $smod:ident,
         []
     ) => {};
     (@items
-        [$(#[$impl_meta:meta])*] [$($impl_lt:lifetime),*] $source:ty, $gmod:ident, $smod:ident,
-        [$($methods:tt)*]
+        $impl_meta:tt $impl_lt:tt $sources:tt, $gmod:ident, $smod:ident,
+        $methods:tt
     ) => {
-        $(#[$impl_meta])*
-        impl<$($impl_lt),*> $source {
-            $($methods)*
-        }
+        $crate::value::keys!(@emit_methods $impl_meta $impl_lt $sources, $methods);
     };
 
+    (
+        $(#[$impl_meta:meta])*
+        impl<$($impl_lt:lifetime),* $(,)?> [$($source:ty),+ $(,)?] {
+            tags get = $gmod:ident, set = $smod:ident;
+            $($items:tt)*
+        }
+    ) => {
+        $crate::value::keys!(@items [$(#[$impl_meta])*] [$($impl_lt),*] [$($source),+], $gmod, $smod, [] $($items)*);
+    };
+    (
+        $(#[$impl_meta:meta])*
+        impl [$($source:ty),+ $(,)?] {
+            tags get = $gmod:ident, set = $smod:ident;
+            $($items:tt)*
+        }
+    ) => {
+        $crate::value::keys!(@items [$(#[$impl_meta])*] [] [$($source),+], $gmod, $smod, [] $($items)*);
+    };
     (
         $(#[$impl_meta:meta])*
         impl<$($impl_lt:lifetime),* $(,)?> $source:ty {
@@ -504,7 +562,7 @@ macro_rules! keys {
             $($items:tt)*
         }
     ) => {
-        $crate::value::keys!(@items [$(#[$impl_meta])*] [$($impl_lt),*] $source, $gmod, $smod, [] $($items)*);
+        $crate::value::keys!(@items [$(#[$impl_meta])*] [$($impl_lt),*] [$source], $gmod, $smod, [] $($items)*);
     };
     (
         $(#[$impl_meta:meta])*
@@ -513,7 +571,7 @@ macro_rules! keys {
             $($items:tt)*
         }
     ) => {
-        $crate::value::keys!(@items [$(#[$impl_meta])*] [] $source, $gmod, $smod, [] $($items)*);
+        $crate::value::keys!(@items [$(#[$impl_meta])*] [] [$source], $gmod, $smod, [] $($items)*);
     };
 }
 pub(crate) use keys;

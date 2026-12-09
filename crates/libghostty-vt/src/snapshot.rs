@@ -523,7 +523,7 @@ impl value::Target for Decoder<'_, '_> {
     }
 }
 
-/// Accessor keys for [`Decoder`].
+/// Accessor keys for [`Decoder`] and [`IncrementalDecoder`].
 pub mod keys {
     use crate::value;
 
@@ -565,7 +565,7 @@ pub mod keys {
                     /// When true, terminals returned by [`Self::ready`] and [`Self::decode`]
                     /// use [`Self::max_continuation_bytes`] as their continuation tracking
                     /// limit. The existing continuation APIs such as
-                    /// [`Terminal::continuation_buf`] can then export the exact unfinished VT
+                    /// [`Terminal::continuation_buf`](crate::Terminal::continuation_buf) can then export the exact unfinished VT
                     /// or UTF-8 input restored from the snapshot.
                     ///
                     /// This is false by default, and `None` restores false. A maximum
@@ -573,7 +573,7 @@ pub mod keys {
                     /// maximum, tracking remains enabled even when the decoded continuation is
                     /// empty. Exporting an empty continuation does not disable it. Callers
                     /// that do not need ongoing tracking must still call
-                    /// [`Terminal::set_continuation_max_bytes`] with zero after export and
+                    /// [`Terminal::set_continuation_max_bytes`](crate::Terminal::set_continuation_max_bytes) with zero after export and
                     /// before writing post-snapshot input.
                     RETAIN_CONTINUATION as set_retain_continuation
                 }
@@ -592,14 +592,14 @@ pub mod keys {
                     /// By default, restoring a snapshot leaves all of its scrollback history
                     /// uncompressed, even if the terminal that produced the snapshot had
                     /// compressed it. The history stays that size until the application calls
-                    /// [`Terminal::compress`]. For a terminal with a lot of scrollback, that
+                    /// [`Terminal::compress`](crate::Terminal::compress). For a terminal with a lot of scrollback, that
                     /// can be many times more memory than the terminal needed before.
                     ///
                     /// When this option is true, the decoder compresses each history page
                     /// right after restoring it. The restored terminal starts out compressed,
                     /// and the decode never holds more than one uncompressed history page at a
                     /// time. The result is the same as decoding normally and then calling
-                    /// [`Terminal::compress`] with
+                    /// [`Terminal::compress`](crate::Terminal::compress) with
                     /// [`CompressionMode::Full`](crate::terminal::CompressionMode::Full),
                     /// without the memory spike in between.
                     ///
@@ -674,8 +674,61 @@ pub mod keys {
                     ///
                     /// The default is the storage limit of a new terminal, and `None`
                     /// restores it. Change the limit of a restored terminal later with
-                    /// [`Terminal::set_kitty_image_storage_limit`].
+                    /// [`Terminal::set_kitty_image_storage_limit`](crate::Terminal::set_kitty_image_storage_limit).
                     KITTY_IMAGE_STORAGE_LIMIT as set_kitty_image_storage_limit
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc, 'r> super::IncrementalDecoder<'alloc, 'r> {
+            tags get = SnapshotDecoderData, set = DoesntExist;
+
+            KittyImagesPrimary: u32 {
+                get {
+                    /// Number of Kitty graphics images restored for the primary screen at
+                    /// READY.
+                    ///
+                    /// These images can be placed and queried right away, but their pixels
+                    /// arrive later through [`Self::next`]. Until then,
+                    /// `kitty::graphics::Image::data` returns `Ok(None)` for them.
+                    /// This value is zero in a library built without Kitty graphics.
+                    KITTY_IMAGES_PRIMARY as kitty_images_primary
+                }
+            }
+            KittyImagesAlternate: u32 {
+                get {
+                    /// Number of Kitty graphics images restored for the alternate screen at
+                    /// READY.
+                    ///
+                    /// Returns `Ok(None)` when the snapshot does not declare an alternate
+                    /// screen. See [`Self::kitty_images_primary`].
+                    KITTY_IMAGES_ALTERNATE as kitty_images_alternate (optional)
+                }
+            }
+            KittyPendingBytesPrimary: u64 {
+                get {
+                    /// Bytes of Kitty graphics pixels for the primary screen that were still
+                    /// to come at READY.
+                    ///
+                    /// Use it to size a progress indicator while the pixels arrive, adding
+                    /// up [`ProgressKind::Image::bytes`](super::ProgressKind::Image::bytes) for the primary screen after each
+                    /// call to [`Self::next`]. Pixels that are dropped report zero bytes, so
+                    /// the sum can end up below this total. Pixels may arrive between history
+                    /// pages, so they are only known to be done once [`Self::next`] returns
+                    /// `Ok(None)`.
+                    KITTY_PENDING_BYTES_PRIMARY as kitty_pending_bytes_primary
+                }
+            }
+            KittyPendingBytesAlternate: u64 {
+                get {
+                    /// Bytes of Kitty graphics pixels for the alternate screen that were
+                    /// still to come at READY.
+                    ///
+                    /// Returns `Ok(None)` when the snapshot does not declare an alternate
+                    /// screen. See [`Self::kitty_pending_bytes_primary`].
+                    KITTY_PENDING_BYTES_ALTERNATE as kitty_pending_bytes_alternate (optional)
                 }
             }
         }
@@ -835,64 +888,6 @@ impl value::MultiSource for IncrementalDecoder<'_, '_> {
         M: value::MultiGetter<Self>,
     {
         decoder_get_multi::<Self, M>(self.decoder.inner.as_raw(), self, seeds)
-    }
-}
-
-/// Accessor keys for [`IncrementalDecoder`].
-pub mod incremental_keys {
-    use crate::value;
-
-    value::keys! {
-        impl<'alloc, 'r> super::IncrementalDecoder<'alloc, 'r> {
-            tags get = SnapshotDecoderData, set = DoesntExist;
-
-            KittyImagesPrimary: u32 {
-                get {
-                    /// Number of Kitty graphics images restored for the primary screen at
-                    /// READY.
-                    ///
-                    /// These images can be placed and queried right away, but their pixels
-                    /// arrive later through [`Self::next`]. Until then,
-                    /// `kitty::graphics::Image::data` returns `Ok(None)` for them.
-                    /// This value is zero in a library built without Kitty graphics.
-                    KITTY_IMAGES_PRIMARY as kitty_images_primary
-                }
-            }
-            KittyImagesAlternate: u32 {
-                get {
-                    /// Number of Kitty graphics images restored for the alternate screen at
-                    /// READY.
-                    ///
-                    /// Returns `Ok(None)` when the snapshot does not declare an alternate
-                    /// screen. See [`Self::kitty_images_primary`].
-                    KITTY_IMAGES_ALTERNATE as kitty_images_alternate (optional)
-                }
-            }
-            KittyPendingBytesPrimary: u64 {
-                get {
-                    /// Bytes of Kitty graphics pixels for the primary screen that were still
-                    /// to come at READY.
-                    ///
-                    /// Use it to size a progress indicator while the pixels arrive, adding
-                    /// up [`ProgressKind::Image::bytes`] for the primary screen after each
-                    /// call to [`Self::next`]. Pixels that are dropped report zero bytes, so
-                    /// the sum can end up below this total. Pixels may arrive between history
-                    /// pages, so they are only known to be done once [`Self::next`] returns
-                    /// `Ok(None)`.
-                    KITTY_PENDING_BYTES_PRIMARY as kitty_pending_bytes_primary
-                }
-            }
-            KittyPendingBytesAlternate: u64 {
-                get {
-                    /// Bytes of Kitty graphics pixels for the alternate screen that were
-                    /// still to come at READY.
-                    ///
-                    /// Returns `Ok(None)` when the snapshot does not declare an alternate
-                    /// screen. See [`Self::kitty_pending_bytes_primary`].
-                    KITTY_PENDING_BYTES_ALTERNATE as kitty_pending_bytes_alternate (optional)
-                }
-            }
-        }
     }
 }
 

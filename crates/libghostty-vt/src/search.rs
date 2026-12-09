@@ -554,7 +554,7 @@ pub mod keys {
                 set {
                     /// Set the scroll policy applied by [`Self::select_next`] and
                     /// [`Self::select_prev`]. The policy persists until changed; `None`
-                    /// resets it to [`Scroll::IfNeeded`].
+                    /// resets it to [`Scroll::IfNeeded`](super::Scroll::IfNeeded).
                     SELECT_SCROLL as set_scroll |v| Ok(v.into())
                 }
             }

@@ -255,7 +255,7 @@ impl<'alloc> PressEvent<'alloc> {
     /// Set the surface-space pointer position.
     #[inline]
     pub fn set_position(&mut self, x: f64, y: f64) -> Result<&mut Self> {
-        self.set::<press_keys::Position>((), (x, y))?;
+        self.set::<keys::Position>((), (x, y))?;
         Ok(self)
     }
 
@@ -280,76 +280,6 @@ impl value::Target for PressEvent<'_> {
         S: value::Setter<Self>,
     {
         unsafe { self.base.set_ptr(S::TAG, v.cast()) }
-    }
-}
-
-/// Accessor keys for [`PressEvent`].
-pub mod press_keys {
-    use std::time::Duration;
-
-    use crate::{ffi, value};
-
-    value::keys! {
-        impl<'alloc> super::PressEvent<'alloc> {
-            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
-
-            // Keep `PressEvent::set_position(x, y)` two-argument for API compatibility.
-            Position: (f64, f64) = ffi::SurfacePosition {
-                set {
-                    POSITION |v| Ok(ffi::SurfacePosition { x: v.0, y: v.1 })
-                }
-            }
-            RepeatDistance: f64 {
-                set {
-                    /// Set the maximum repeat-click distance in pixels.
-                    REPEAT_DISTANCE as set_repeat_distance
-                }
-            }
-            Time: Duration = u64 {
-                set {
-                    /// Set the monotonic event time.
-                    ///
-                    /// If unset or `None`, press treats the event as untimed and only
-                    /// single-click behavior is available.
-                    ///
-                    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
-                    /// that.
-                    TIME_NS as set_time |v| Ok(u64::try_from(v.as_nanos()).unwrap_or(u64::MAX))
-                }
-            }
-            RepeatInterval: Duration = u64 {
-                set {
-                    /// Set the maximum interval between repeat clicks.
-                    ///
-                    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
-                    /// that.
-                    REPEAT_INTERVAL_NS as set_repeat_interval |v| {
-                        Ok(u64::try_from(v.as_nanos()).unwrap_or(u64::MAX))
-                    }
-                }
-            }
-            WordBoundaryCodepoints<'s>: &'s [char] = ffi::Codepoints {
-                set {
-                    /// Set the word-boundary codepoints.
-                    ///
-                    /// The codepoints are copied into event-owned storage when set.
-                    /// If unset or `None`, operations that need word boundaries use Ghostty's defaults.
-                    WORD_BOUNDARY_CODEPOINTS as set_word_boundary_codepoints |v| Ok(ffi::Codepoints {
-                        // It is safe to cast char -> u32 in a readonly fashion.
-                        ptr: v.as_ptr().cast(),
-                        len: v.len(),
-                    })
-                }
-            }
-            Behaviors<'s>: &'s super::Behaviors = ffi::SelectionGestureBehaviors {
-                set {
-                    /// Set the selection behavior table.
-                    ///
-                    /// If unset or `None`, press uses the default behavior table: cell, word, line.
-                    BEHAVIORS as set_behaviors |v| Ok(v.inner)
-                }
-            }
-        }
     }
 }
 
@@ -433,7 +363,7 @@ impl<'alloc> DragEvent<'alloc> {
     /// Set the surface-space pointer position.
     #[inline]
     pub fn set_position(&mut self, x: f64, y: f64) -> Result<&mut Self> {
-        self.set::<drag_keys::Position>((), (x, y))?;
+        self.set::<keys::Position>((), (x, y))?;
         Ok(self)
     }
 
@@ -461,43 +391,6 @@ impl value::Target for DragEvent<'_> {
         S: value::Setter<Self>,
     {
         unsafe { self.base.set_ptr(S::TAG, v.cast()) }
-    }
-}
-
-/// Accessor keys for [`DragEvent`].
-pub mod drag_keys {
-    use crate::{ffi, value};
-
-    value::keys! {
-        impl<'alloc> super::DragEvent<'alloc> {
-            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
-
-            // Keep `DragEvent::set_position(x, y)` two-argument for API compatibility.
-            Position: (f64, f64) = ffi::SurfacePosition {
-                set {
-                    POSITION |v| Ok(ffi::SurfacePosition { x: v.0, y: v.1 })
-                }
-            }
-            Rectangle: bool {
-                set {
-                    /// Set whether this drag should produce a rectangular selection.
-                    RECTANGLE as set_rectangle
-                }
-            }
-            WordBoundaryCodepoints<'s>: &'s [char] = ffi::Codepoints {
-                set {
-                    /// Set the word-boundary codepoints.
-                    ///
-                    /// The codepoints are copied into event-owned storage when set.
-                    /// If unset or `None`, operations that need word boundaries use Ghostty's defaults.
-                    WORD_BOUNDARY_CODEPOINTS as set_word_boundary_codepoints |v| Ok(ffi::Codepoints {
-                        // It is safe to cast char -> u32 in a readonly fashion.
-                        ptr: v.as_ptr().cast(),
-                        len: v.len(),
-                    })
-                }
-            }
-        }
     }
 }
 
@@ -534,7 +427,7 @@ impl<'alloc> AutoscrollTickEvent<'alloc> {
     /// Set the surface-space pointer position.
     #[inline]
     pub fn set_position(&mut self, x: f64, y: f64) -> Result<&mut Self> {
-        self.set::<autoscroll_tick_keys::Position>((), (x, y))?;
+        self.set::<keys::Position>((), (x, y))?;
         Ok(self)
     }
 
@@ -563,43 +456,6 @@ impl value::Target for AutoscrollTickEvent<'_> {
         S: value::Setter<Self>,
     {
         unsafe { self.base.set_ptr(S::TAG, v.cast()) }
-    }
-}
-
-/// Accessor keys for [`AutoscrollTickEvent`].
-pub mod autoscroll_tick_keys {
-    use crate::{ffi, value};
-
-    value::keys! {
-        impl<'alloc> super::AutoscrollTickEvent<'alloc> {
-            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
-
-            // Keep `AutoscrollTickEvent::set_position(x, y)` two-argument for API compatibility.
-            Position: (f64, f64) = ffi::SurfacePosition {
-                set {
-                    POSITION |v| Ok(ffi::SurfacePosition { x: v.0, y: v.1 })
-                }
-            }
-            Rectangle: bool {
-                set {
-                    /// Set whether this drag should produce a rectangular selection.
-                    RECTANGLE as set_rectangle
-                }
-            }
-            WordBoundaryCodepoints<'s>: &'s [char] = ffi::Codepoints {
-                set {
-                    /// Set the word-boundary codepoints.
-                    ///
-                    /// The codepoints are copied into event-owned storage when set.
-                    /// If unset or `None`, operations that need word boundaries use Ghostty's defaults.
-                    WORD_BOUNDARY_CODEPOINTS as set_word_boundary_codepoints |v| Ok(ffi::Codepoints {
-                        // It is safe to cast char -> u32 in a readonly fashion.
-                        ptr: v.as_ptr().cast(),
-                        len: v.len(),
-                    })
-                }
-            }
-        }
     }
 }
 
@@ -652,12 +508,90 @@ impl value::Target for DeepPressEvent<'_> {
     }
 }
 
-/// Accessor keys for [`DeepPressEvent`].
-pub mod deep_press_keys {
+/// Accessor keys for selection gesture events ([`PressEvent`], [`DragEvent`],
+/// [`AutoscrollTickEvent`], and [`DeepPressEvent`]).
+pub mod keys {
+    use std::time::Duration;
+
     use crate::{ffi, value};
 
     value::keys! {
-        impl<'alloc> super::DeepPressEvent<'alloc> {
+        impl<'alloc> super::PressEvent<'alloc> {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            RepeatDistance: f64 {
+                set {
+                    /// Set the maximum repeat-click distance in pixels.
+                    REPEAT_DISTANCE as set_repeat_distance
+                }
+            }
+            Time: Duration = u64 {
+                set {
+                    /// Set the monotonic event time.
+                    ///
+                    /// If unset or `None`, press treats the event as untimed and only
+                    /// single-click behavior is available.
+                    ///
+                    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
+                    /// that.
+                    TIME_NS as set_time |v| Ok(u64::try_from(v.as_nanos()).unwrap_or(u64::MAX))
+                }
+            }
+            RepeatInterval: Duration = u64 {
+                set {
+                    /// Set the maximum interval between repeat clicks.
+                    ///
+                    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
+                    /// that.
+                    REPEAT_INTERVAL_NS as set_repeat_interval |v| {
+                        Ok(u64::try_from(v.as_nanos()).unwrap_or(u64::MAX))
+                    }
+                }
+            }
+            Behaviors<'s>: &'s super::Behaviors = ffi::SelectionGestureBehaviors {
+                set {
+                    /// Set the selection behavior table.
+                    ///
+                    /// If unset or `None`, press uses the default behavior table: cell, word, line.
+                    BEHAVIORS as set_behaviors |v| Ok(v.inner)
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> [super::PressEvent<'alloc>, super::DragEvent<'alloc>, super::AutoscrollTickEvent<'alloc>] {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            // Keep `set_position(x, y)` two-argument for API compatibility.
+            Position: (f64, f64) = ffi::SurfacePosition {
+                set {
+                    POSITION |v| Ok(ffi::SurfacePosition { x: v.0, y: v.1 })
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> [super::DragEvent<'alloc>, super::AutoscrollTickEvent<'alloc>] {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            Rectangle: bool {
+                set {
+                    /// Set whether this drag should produce a rectangular selection.
+                    RECTANGLE as set_rectangle
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> [
+            super::PressEvent<'alloc>,
+            super::DragEvent<'alloc>,
+            super::AutoscrollTickEvent<'alloc>,
+            super::DeepPressEvent<'alloc>,
+        ] {
             tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
 
             WordBoundaryCodepoints<'s>: &'s [char] = ffi::Codepoints {

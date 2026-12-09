@@ -21,7 +21,7 @@ use crate::{
     error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
     ffi,
     selection::Selection,
-    value,
+    value::{self, Source},
 };
 
 /// Opaque reference to a Kitty graphics image storage.
@@ -271,6 +271,28 @@ impl Graphics<'_> {
         };
         from_optional_result_uninit(result, next_ms)
     }
+
+    /// A value that changes whenever a program sends, replaces, places or
+    /// deletes an image.
+    ///
+    /// It is 0 if nothing has changed the storage yet, which means the storage
+    /// is empty.
+    ///
+    /// If the value matches the last one you read, the storage holds the same
+    /// images and placements as before. The placements may still have moved on
+    /// screen, because scrolling and resizing move them without changing the
+    /// storage. So this value can't tell you when to read the render state's
+    /// image list again. For that, use
+    /// [`Snapshot::image_placements_generation`](crate::render::Snapshot::image_placements_generation).
+    /// See [Knowing what changed].
+    ///
+    #[doc = crate::guide_ref!("Knowing what changed", "images", "changes")]
+    ///
+    /// A value is never reused, not even by another screen, after a reset, or
+    /// by another terminal. You can use it as a cache key on its own.
+    pub fn generation(&self) -> Result<u64> {
+        self.get::<keys::Generation>(())
+    }
 }
 
 impl value::sealed::Sealed for Graphics<'_> {}
@@ -292,42 +314,30 @@ impl value::Source for Graphics<'_> {
     }
 }
 
-/// Accessor keys for [`Graphics`].
-pub mod graphics_keys {
-    use crate::value;
-
-    value::keys! {
-        impl<'t> super::Graphics<'t> {
-            tags get = KittyGraphicsData, set = DoesntExist;
-
-            Generation: u64 {
-                get {
-                    /// A value that changes whenever a program sends, replaces, places or
-                    /// deletes an image.
-                    ///
-                    /// It is 0 if nothing has changed the storage yet, which means the storage
-                    /// is empty.
-                    ///
-                    /// If the value matches the last one you read, the storage holds the same
-                    /// images and placements as before. The placements may still have moved on
-                    /// screen, because scrolling and resizing move them without changing the
-                    /// storage. So this value can't tell you when to read the render state's
-                    /// image list again. For that, use
-                    /// [`Snapshot::image_placements_generation`](crate::render::Snapshot::image_placements_generation).
-                    /// See [Knowing what changed].
-                    ///
-                    #[doc = crate::guide_ref!("Knowing what changed", "images", "changes")]
-                    ///
-                    /// A value is never reused, not even by another screen, after a reset, or
-                    /// by another terminal. You can use it as a cache key on its own.
-                    GENERATION as generation
-                }
-            }
-        }
+impl<'g> Image<'g> {
+    /// A value that changes whenever this image's pixels may have changed.
+    ///
+    /// When a program sends the image or replaces it, and when an animation
+    /// moves to a new frame. Use it as part of your texture cache key. If it
+    /// matches the texture you have, you don't need to read the pixels again.
+    /// The render state reports the same value for each of its entries as
+    /// [`ImageIteration::image_generation`](crate::render::ImageIteration::image_generation).
+    ///
+    /// Don't use the image's size or data length to detect changes instead.
+    /// A program can send new pixels of the same size under the same ID.
+    ///
+    /// A value is never reused, not even by another image, another screen, or
+    /// another terminal. It is never 0 for a stored image, so you can use 0
+    /// to mean "no texture yet".
+    ///
+    /// One case doesn't change this value. When a program finishes sending an
+    /// image whose pixels were still on the way, the image keeps its value,
+    /// and [`Image::data`] starts returning the pixels. [`Image::generation`]
+    /// changes when that happens, so read [`Image::data`] again then.
+    pub fn generation(&self) -> Result<u64> {
+        self.get::<keys::Generation>(())
     }
 }
-
-impl<'g> Image<'g> {}
 impl value::sealed::Sealed for Image<'_> {}
 impl value::Source for Image<'_> {
     fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
@@ -379,9 +389,33 @@ impl value::MultiSource for Image<'_> {
     }
 }
 
-/// Accessor keys for [`Image`].
+/// Accessor keys for [`Graphics`], [`Image`], and [`PlacementIteration`].
 pub mod keys {
     use crate::{error::Error, ffi, value};
+
+    /// Key type for [`Graphics`](super::Graphics) and [`Image`](super::Image).
+    ///
+    /// Corresponding getters: [`Graphics::generation`](super::Graphics::generation),
+    /// [`Image::generation`](super::Image::generation).
+    #[derive(Debug, Clone, Copy)]
+    pub struct Generation;
+    impl value::sealed::Sealed for Generation {}
+    impl value::Key<super::Graphics<'_>> for Generation {
+        type Seed = ();
+        type CVal = u64;
+        type Value<'src> = u64;
+    }
+    impl value::AutoGetter<super::Graphics<'_>> for Generation {
+        const TAG: std::ffi::c_int = ffi::KittyGraphicsData::GENERATION;
+    }
+    impl value::Key<super::Image<'_>> for Generation {
+        type Seed = ();
+        type CVal = u64;
+        type Value<'src> = u64;
+    }
+    impl value::AutoGetter<super::Image<'_>> for Generation {
+        const TAG: std::ffi::c_int = ffi::KittyGraphicsImageData::GENERATION;
+    }
 
     value::keys! {
         impl<'g> super::Image<'g> {
@@ -409,33 +443,6 @@ pub mod keys {
                 get {
                     /// Image height in pixels.
                     HEIGHT as height
-                }
-            }
-            Generation: u64 {
-                get {
-                    /// A value that changes whenever this image's pixels may have changed.
-                    ///
-                    /// When a program sends the image or replaces it, and when an animation
-                    /// moves to a new frame. Use it as part of your texture cache key. If it
-                    /// matches the texture you have, you don't need to read the pixels again.
-                    /// The render state reports the same value for each of its entries as
-                    /// [`ImageIteration::image_generation`](crate::render::ImageIteration::image_generation).
-                    ///
-                    /// Don't use the image's size or data length to detect changes instead.
-                    /// A program can send new pixels of the same size under the same ID.
-                    ///
-                    /// A value is never reused, not even by another image, another screen, or
-                    /// another terminal. It is never 0 for a stored image, so you can use 0
-                    /// to mean "no texture yet".
-                    ///
-                    /// One case doesn't change this value. When a program finishes sending an
-                    /// image whose pixels were still on the way, the image keeps its value,
-                    /// and [`Image::data`] starts returning the pixels. [`Image::generation`]
-                    /// changes when that happens, so read [`Image::data`] again then.
-                    ///
-                    /// [`Image::data`]: super::Image::data
-                    /// [`Image::generation`]: super::Image::generation
-                    GENERATION as generation
                 }
             }
             Format: super::ImageFormat = ffi::KittyImageFormat::Type {
@@ -492,6 +499,103 @@ pub mod keys {
                     ///
                     /// [`Image::data`]: super::Image::data
                     EXPECTED_LEN as expected_len
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'t, 'alloc> super::PlacementIteration<'t, 'alloc> {
+            tags get = KittyGraphicsPlacementData, set = KittyGraphicsPlacementIteratorOption;
+
+            ImageId: u32 {
+                get {
+                    /// The image ID this placement belongs to.
+                    IMAGE_ID as image_id
+                }
+            }
+            PlacementId: u32 {
+                get {
+                    /// The placement ID.
+                    PLACEMENT_ID as placement_id
+                }
+            }
+            IsVirtual: bool {
+                get {
+                    /// Whether this is a virtual placement, which a program shows with
+                    /// Unicode placeholder cells.
+                    ///
+                    /// A virtual placement appears wherever its placeholder cells are, so the
+                    /// storage has no position for it. The render state's image list
+                    /// positions it from its cells like any other placement, so a renderer
+                    /// doesn't need to check this. See [Placeholders].
+                    ///
+                    #[doc = crate::guide_ref!("Placeholders", "images", "placeholders")]
+                    IS_VIRTUAL as is_virtual
+                }
+            }
+            XOffset: u32 {
+                get {
+                    /// Pixel offset from the left edge of the cell.
+                    X_OFFSET as x_offset
+                }
+            }
+            YOffset: u32 {
+                get {
+                    /// Pixel offset from the top edge of the cell.
+                    Y_OFFSET as y_offset
+                }
+            }
+            SourceX: u32 {
+                get {
+                    /// Source rectangle x origin in pixels.
+                    SOURCE_X as source_x
+                }
+            }
+            SourceY: u32 {
+                get {
+                    /// Source rectangle y origin in pixels.
+                    SOURCE_Y as source_y
+                }
+            }
+            SourceWidth: u32 {
+                get {
+                    /// Source rectangle width in pixels (0 = full image width).
+                    SOURCE_WIDTH as source_width
+                }
+            }
+            SourceHeight: u32 {
+                get {
+                    /// Source rectangle height in pixels (0 = full image height).
+                    SOURCE_HEIGHT as source_height
+                }
+            }
+            Columns: u32 {
+                get {
+                    /// Number of columns this placement occupies.
+                    COLUMNS as columns
+                }
+            }
+            Rows: u32 {
+                get {
+                    /// Number of rows this placement occupies.
+                    ROWS as rows
+                }
+            }
+            Z: i32 {
+                get {
+                    /// Z-index for this placement.
+                    Z as z
+                }
+            }
+            Layer: super::Layer = u32 {
+                set {
+                    /// Only return placements in the selected layers. See [`Layer`].
+                    ///
+                    /// Passing `None` or an empty mask disables the filter and visits
+                    /// every placement. Unknown bits return [`Error::InvalidValue`] and
+                    /// keep the current filter.
+                    LAYER as set_layer |v| Ok(v.bits())
                 }
             }
         }
@@ -799,108 +903,6 @@ impl value::Target for PlacementIteration<'_, '_> {
                 v.cast(),
             )
         })
-    }
-}
-
-/// Accessor keys for [`PlacementIteration`].
-pub mod placement_keys {
-    use crate::value;
-
-    value::keys! {
-        impl<'t, 'alloc> super::PlacementIteration<'t, 'alloc> {
-            tags get = KittyGraphicsPlacementData, set = KittyGraphicsPlacementIteratorOption;
-
-            ImageId: u32 {
-                get {
-                    /// The image ID this placement belongs to.
-                    IMAGE_ID as image_id
-                }
-            }
-            PlacementId: u32 {
-                get {
-                    /// The placement ID.
-                    PLACEMENT_ID as placement_id
-                }
-            }
-            IsVirtual: bool {
-                get {
-                    /// Whether this is a virtual placement, which a program shows with
-                    /// Unicode placeholder cells.
-                    ///
-                    /// A virtual placement appears wherever its placeholder cells are, so the
-                    /// storage has no position for it. The render state's image list
-                    /// positions it from its cells like any other placement, so a renderer
-                    /// doesn't need to check this. See [Placeholders].
-                    ///
-                    #[doc = crate::guide_ref!("Placeholders", "images", "placeholders")]
-                    IS_VIRTUAL as is_virtual
-                }
-            }
-            XOffset: u32 {
-                get {
-                    /// Pixel offset from the left edge of the cell.
-                    X_OFFSET as x_offset
-                }
-            }
-            YOffset: u32 {
-                get {
-                    /// Pixel offset from the top edge of the cell.
-                    Y_OFFSET as y_offset
-                }
-            }
-            SourceX: u32 {
-                get {
-                    /// Source rectangle x origin in pixels.
-                    SOURCE_X as source_x
-                }
-            }
-            SourceY: u32 {
-                get {
-                    /// Source rectangle y origin in pixels.
-                    SOURCE_Y as source_y
-                }
-            }
-            SourceWidth: u32 {
-                get {
-                    /// Source rectangle width in pixels (0 = full image width).
-                    SOURCE_WIDTH as source_width
-                }
-            }
-            SourceHeight: u32 {
-                get {
-                    /// Source rectangle height in pixels (0 = full image height).
-                    SOURCE_HEIGHT as source_height
-                }
-            }
-            Columns: u32 {
-                get {
-                    /// Number of columns this placement occupies.
-                    COLUMNS as columns
-                }
-            }
-            Rows: u32 {
-                get {
-                    /// Number of rows this placement occupies.
-                    ROWS as rows
-                }
-            }
-            Z: i32 {
-                get {
-                    /// Z-index for this placement.
-                    Z as z
-                }
-            }
-            Layer: super::Layer = u32 {
-                set {
-                    /// Only return placements in the selected layers. See [`Layer`].
-                    ///
-                    /// Passing `None` or an empty mask disables the filter and visits
-                    /// every placement. Unknown bits return [`Error::InvalidValue`] and
-                    /// keep the current filter.
-                    LAYER as set_layer |v| Ok(v.bits())
-                }
-            }
-        }
     }
 }
 
