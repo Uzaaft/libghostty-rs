@@ -1644,6 +1644,7 @@ mod tests {
 #[cfg(all(test, miri))]
 mod miri_soundness {
     use super::*;
+    use std::mem::MaybeUninit;
 
     // Miri cannot run Zig. These shims implement only native handle ownership
     // and synchronous callback dispatch; the constructor, registration,
