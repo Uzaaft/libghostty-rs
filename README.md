@@ -65,11 +65,11 @@ or require Zig or Git. If discovery fails, install the library or choose one
 of the alternatives below. The checked-in bindings must match the installed
 C API; arbitrary library revisions are not guaranteed to work.
 
-For an installation without pkg-config, set both `GHOSTTY_LIB_DIR` and
-`GHOSTTY_INCLUDE_DIR` to the library and header directories. These override
-pkg-config discovery and support split installations such as Nix outputs.
-The header directory must contain `ghostty/vt.h`. When cross-compiling, supply
-a library for the target, not the host.
+For an installation without pkg-config, set `GHOSTTY_DIR` to the installation
+prefix (containing `lib/` and `include/`), or set both `GHOSTTY_LIB_DIR` and
+`GHOSTTY_INCLUDE_DIR` for split installations such as Nix outputs. These
+override pkg-config discovery. The header directory must contain `ghostty/vt.h`.
+When cross-compiling, supply a library for the target, not the host.
 
 Enable `vendored` to compile the pinned sources into a static library with Zig:
 

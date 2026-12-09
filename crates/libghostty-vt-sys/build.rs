@@ -68,6 +68,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_CPU");
     println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_OPTIMIZE");
     println!("cargo:rerun-if-env-changed=GHOSTTY_SOURCE_DIR");
+    println!("cargo:rerun-if-env-changed=GHOSTTY_DIR");
     println!("cargo:rerun-if-env-changed=GHOSTTY_LIB_DIR");
     println!("cargo:rerun-if-env-changed=GHOSTTY_INCLUDE_DIR");
     println!("cargo:rerun-if-env-changed=GHOSTTY_ZIG_SYSTEM_DIR");
@@ -94,15 +95,21 @@ fn main() {
 
         // Explicit paths support installations without pkg-config, including
         // Windows and split library/header outputs from package managers.
-        let lib_dir = env::var_os("GHOSTTY_LIB_DIR").map(PathBuf::from);
-        let include_dir = env::var_os("GHOSTTY_INCLUDE_DIR").map(PathBuf::from);
+        let prefix = env::var_os("GHOSTTY_DIR").map(PathBuf::from);
+        let lib_dir = env::var_os("GHOSTTY_LIB_DIR")
+            .map(PathBuf::from)
+            .or_else(|| prefix.as_ref().map(|dir| dir.join("lib")));
+        let include_dir = env::var_os("GHOSTTY_INCLUDE_DIR")
+            .map(PathBuf::from)
+            .or_else(|| prefix.as_ref().map(|dir| dir.join("include")));
         match (lib_dir, include_dir) {
             (Some(lib_dir), Some(include_dir)) => {
                 link_install(link_mode, &target, &lib_dir, &include_dir);
             }
             (None, None) => link_pkg_config(link_mode, &target),
             _ => panic!(
-                "set both GHOSTTY_LIB_DIR and GHOSTTY_INCLUDE_DIR to use an installed library"
+                "set GHOSTTY_DIR, or both GHOSTTY_LIB_DIR and GHOSTTY_INCLUDE_DIR, \
+                 to use an installed library"
             ),
         }
     }
@@ -165,8 +172,8 @@ fn link_pkg_config(link_mode: LinkMode, target: &str) {
     let lib = lib.unwrap_or_else(|error| {
         panic!(
             "could not find an installed libghostty-vt: {error}\n\
-             Install the library and pkg-config, set GHOSTTY_LIB_DIR and GHOSTTY_INCLUDE_DIR, \
-             or enable vendored to build from source with Zig"
+             Install the library and pkg-config, set GHOSTTY_DIR (or GHOSTTY_LIB_DIR and \
+             GHOSTTY_INCLUDE_DIR), or enable vendored to build from source with Zig"
         )
     });
 

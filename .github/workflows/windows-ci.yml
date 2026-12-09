@@ -68,8 +68,7 @@ jobs:
         run: |
           $install = @(Get-ChildItem -Path "target/${{ matrix.target }}/debug/build" -Directory -Recurse -Depth 3 -Filter "ghostty-install" -ErrorAction Stop)
           if ($install.Count -ne 1) { throw "Expected one Ghostty installation, found $($install.Count)" }
-          "GHOSTTY_LIB_DIR=$($install.FullName)/lib" >> $env:GITHUB_ENV
-          "GHOSTTY_INCLUDE_DIR=$($install.FullName)/include" >> $env:GITHUB_ENV
+          "GHOSTTY_DIR=$($install.FullName)" >> $env:GITHUB_ENV
           "$($install.FullName)\bin" >> $env:GITHUB_PATH
 
       - name: Test libghostty-vt (system static)
