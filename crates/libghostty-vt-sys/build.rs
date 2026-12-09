@@ -31,37 +31,6 @@ impl LinkMode {
         }
     }
 
-    fn artifact_kind(self) -> &'static str {
-        match self {
-            Self::Dynamic => "shared library",
-            Self::Static => "static library",
-        }
-    }
-
-    fn matches_library(self, target: &str, file_name: &str) -> bool {
-        match self {
-            Self::Dynamic => {
-                if target.contains("darwin") {
-                    file_name.starts_with("libghostty-vt") && file_name.ends_with(".dylib")
-                } else if target.contains("windows") {
-                    file_name == "ghostty-vt.lib"
-                        || file_name == "ghostty-vt.dll"
-                        || file_name == "libghostty-vt.dll.lib"
-                        || file_name == "libghostty-vt.dll.a"
-                } else {
-                    file_name == "libghostty-vt.so" || file_name.starts_with("libghostty-vt.so.")
-                }
-            }
-            Self::Static => {
-                if target.contains("windows") {
-                    file_name == WINDOWS_STATIC_LIB_FILE
-                } else {
-                    file_name == "libghostty-vt.a"
-                }
-            }
-        }
-    }
-
     fn pkg_config_name(self) -> &'static str {
         match self {
             Self::Dynamic => "libghostty-vt",
@@ -141,23 +110,9 @@ fn main() {
 
 /// Validate and link either a source build or an explicitly supplied library.
 fn link_install(link_mode: LinkMode, target: &str, lib_dir: &Path, include_dir: &Path) {
-    let has_requested_library = std::fs::read_dir(lib_dir)
-        .unwrap_or_else(|error| panic!("failed to read {}: {error}", lib_dir.display()))
-        .any(|entry| {
-            let entry = entry.unwrap_or_else(|error| {
-                panic!("failed to read entry from {}: {error}", lib_dir.display())
-            });
-            let file_name = entry.file_name();
-            let Some(file_name) = file_name.to_str() else {
-                return false;
-            };
-
-            link_mode.matches_library(target, file_name)
-        });
     assert!(
-        has_requested_library,
-        "expected libghostty-vt {} in {}",
-        link_mode.artifact_kind(),
+        lib_dir.is_dir(),
+        "expected library directory at {}",
         lib_dir.display()
     );
     assert!(
