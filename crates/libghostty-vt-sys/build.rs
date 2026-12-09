@@ -67,7 +67,6 @@ impl LinkMode {
         }
     }
 
-    #[cfg(not(feature = "vendored"))]
     fn pkg_config_name(self) -> &'static str {
         match self {
             Self::Dynamic => "libghostty-vt",
@@ -115,17 +114,14 @@ fn main() {
     println!("cargo:rerun-if-env-changed=OPT_LEVEL");
     println!("cargo:rerun-if-changed=build.rs");
 
-    #[cfg(feature = "vendored")]
-    {
+    if cfg!(feature = "vendored") {
         assert!(
             matches!(link_mode, LinkMode::Static),
             "vendored and link-dynamic are mutually exclusive; vendored builds a static library"
         );
+        #[cfg(feature = "vendored")]
         build_vendored(link_mode, &target);
-    }
-
-    #[cfg(not(feature = "vendored"))]
-    {
+    } else {
         // Explicit paths support installations without pkg-config, including
         // Windows and split library/header outputs from package managers.
         let lib_dir = env::var_os("GHOSTTY_LIB_DIR").map(PathBuf::from);
@@ -133,9 +129,6 @@ fn main() {
         match (lib_dir, include_dir) {
             (Some(lib_dir), Some(include_dir)) => {
                 link_install(link_mode, &target, &lib_dir, &include_dir);
-                if target.contains("windows") && matches!(link_mode, LinkMode::Static) {
-                    println!("cargo:rustc-link-lib=ntdll");
-                }
             }
             (None, None) => link_pkg_config(link_mode, &target),
             _ => panic!(
@@ -343,6 +336,7 @@ fn link_install(link_mode: LinkMode, target: &str, lib_dir: &Path, include_dir: 
 fn emit_static_link_lib(target: &str) {
     if target.contains("windows") {
         println!("cargo:rustc-link-lib=static:+verbatim={WINDOWS_STATIC_LIB_FILE}");
+        println!("cargo:rustc-link-lib=ntdll");
     } else {
         println!("cargo:rustc-link-lib=static=ghostty-vt");
     }
@@ -359,7 +353,6 @@ fn warn_unused_xcframework(lib_dir: &Path) {
     }
 }
 
-#[cfg(not(feature = "vendored"))]
 fn link_pkg_config(link_mode: LinkMode, target: &str) {
     let mut config = pkg_config::Config::new();
     let lib = match link_mode {
@@ -392,7 +385,6 @@ fn link_pkg_config(link_mode: LinkMode, target: &str) {
     emit_include_metadata(&lib.include_paths);
 }
 
-#[cfg(not(feature = "vendored"))]
 fn emit_static_pkg_config_metadata(lib: &pkg_config::Library, target: &str) {
     for path in &lib.link_paths {
         println!("cargo:rustc-link-search=native={}", path.display());
