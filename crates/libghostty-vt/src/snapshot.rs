@@ -431,7 +431,6 @@ impl<'alloc, 'r> Decoder<'alloc, 'r> {
             terminal,
         })
     }
-
 }
 
 impl Drop for Decoder<'_, '_> {
@@ -454,7 +453,8 @@ where
 {
     crate::sys::GATE.freeze();
     let mut value = G::init_cval(seed);
-    let result = unsafe { ffi::ghostty_snapshot_decoder_get(raw, G::TAG, value.as_mut_ptr().cast()) };
+    let result =
+        unsafe { ffi::ghostty_snapshot_decoder_get(raw, G::TAG, value.as_mut_ptr().cast()) };
     match from_optional_result_uninit(result, value) {
         Ok(Some(v)) => G::from_cval(src, v),
         Ok(None) => Ok(None),

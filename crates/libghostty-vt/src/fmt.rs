@@ -150,7 +150,9 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
         let raw = value
             .as_ref()
             .map_or(std::ptr::null(), |v| std::ptr::from_ref(&v.inner).cast());
-        from_result(unsafe { ffi::ghostty_formatter_set(self.inner.as_raw(), Opt::SELECTION, raw) })?;
+        from_result(unsafe {
+            ffi::ghostty_formatter_set(self.inner.as_raw(), Opt::SELECTION, raw)
+        })?;
         Ok(self)
     }
 

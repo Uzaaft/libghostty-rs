@@ -817,7 +817,6 @@ impl<'alloc> RenderState<'alloc> {
         from_result(result)?;
         Ok(Update { state: Some(self) })
     }
-
 }
 
 impl value::sealed::Sealed for RenderState<'_> {}
@@ -872,9 +871,7 @@ impl value::Target for RenderState<'_> {
         S: value::Setter<Self>,
     {
         crate::sys::GATE.freeze();
-        from_result(unsafe {
-            ffi::ghostty_render_state_set(self.0.as_raw(), S::TAG, v.cast())
-        })
+        from_result(unsafe { ffi::ghostty_render_state_set(self.0.as_raw(), S::TAG, v.cast()) })
     }
 }
 
@@ -1651,9 +1648,7 @@ impl value::Target for Snapshot<'_, '_> {
         S: value::Setter<Self>,
     {
         crate::sys::GATE.freeze();
-        from_result(unsafe {
-            ffi::ghostty_render_state_set(self.0.0.as_raw(), S::TAG, v.cast())
-        })
+        from_result(unsafe { ffi::ghostty_render_state_set(self.0.0.as_raw(), S::TAG, v.cast()) })
     }
 }
 
@@ -1793,7 +1788,11 @@ impl value::Source for RowIteration<'_, '_> {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
         let result = unsafe {
-            ffi::ghostty_render_state_row_get(self.iter.0.as_raw(), G::TAG, value.as_mut_ptr().cast())
+            ffi::ghostty_render_state_row_get(
+                self.iter.0.as_raw(),
+                G::TAG,
+                value.as_mut_ptr().cast(),
+            )
         };
         match from_optional_result_uninit(result, value) {
             Ok(Some(v)) => G::from_cval(self, v),
