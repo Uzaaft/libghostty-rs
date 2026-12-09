@@ -1267,7 +1267,8 @@ impl SelectionState<'_> {
 
     /// Whether we currently have a selection and the mouse is kept down.
     fn is_selecting(&self, terminal: &Terminal<'_>) -> Result<bool> {
-        Ok(self.gesture.click_count(terminal)? > 0 && is_mouse_button_down(MouseButton::Left))
+        Ok(self.gesture.query(terminal).click_count()? > 0
+            && is_mouse_button_down(MouseButton::Left))
     }
 
     /// Update the selection state upon a left click.

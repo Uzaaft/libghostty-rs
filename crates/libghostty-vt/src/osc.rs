@@ -40,7 +40,7 @@ use std::{marker::PhantomData, mem::MaybeUninit};
 use crate::{
     alloc::{Allocator, Object},
     error::{Result, from_result},
-    ffi,
+    ffi, value,
 };
 
 /// Opaque handle to an OSC parser instance.
@@ -84,72 +84,6 @@ impl<'alloc> Parser<'alloc> {
     pub fn reset(&mut self) {
         crate::sys::GATE.freeze();
         unsafe { ffi::ghostty_osc_reset(self.0.as_raw()) }
-    }
-
-    /// Set the most bytes to keep from each OSC sequence whose number the
-    /// parser does not implement.
-    ///
-    /// Every OSC sequence starts with a number that says what it is, such as
-    /// 2 for the window title or 8 for a hyperlink. Set this to implement a
-    /// sequence yourself, and read its raw bytes with [`CommandType::Unknown`].
-    ///
-    /// Zero, the default, discards these sequences and they produce
-    /// [`CommandType::Invalid`]. Any other value makes them produce
-    /// [`CommandType::Unknown`].
-    ///
-    /// A sequence longer than the limit is still reported. Its content holds
-    /// the first bytes up to the limit, and its `truncated` field is true.
-    ///
-    /// Limits up to 2048 bytes use a buffer the parser already owns and never
-    /// allocate memory. Larger limits allocate memory from the parser's
-    /// allocator for each unknown sequence.
-    ///
-    /// Only numbers the parser does not implement are reported this way.
-    /// A sequence with a number the parser does implement stays
-    /// [`CommandType::Invalid`] when its contents are malformed.
-    ///
-    /// Options stay set across [`Parser::reset()`]. You can change an option
-    /// at any time, but a sequence that is already being parsed may keep the
-    /// old setting. It is simplest to set options before the first sequence.
-    ///
-    /// # Example
-    ///
-    /// ```rust
-    /// use libghostty_vt::osc;
-    ///
-    /// let mut parser = osc::Parser::new().unwrap();
-    ///
-    /// // Keep up to 1 KiB of each unknown sequence.
-    /// parser.set_unknown_max_bytes(1024);
-    ///
-    /// // Feed the bytes between ESC ] and the terminator. OSC 7400 is made up
-    /// // for this example, so the parser does not implement it.
-    /// for &b in b"7400;status=busy" {
-    ///     parser.next_byte(b);
-    /// }
-    ///
-    /// // This sequence ended with BEL (0x07).
-    /// let command = parser.end(0x07);
-    ///
-    /// if let osc::CommandType::Unknown { content, .. } = command.command_type() {
-    ///     // content now holds "7400;status=busy".
-    ///     assert_eq!(content, b"7400;status=busy");
-    /// }
-    /// ```
-    pub fn set_unknown_max_bytes(&mut self, max_bytes: usize) -> Result<&mut Self> {
-        crate::sys::GATE.freeze();
-
-        // Zero is also what the NULL "restore the default" value sets, so
-        // always passing a pointer covers both.
-        let result = unsafe {
-            ffi::ghostty_osc_set(
-                self.0.as_raw(),
-                ffi::OscOption::UNKNOWN_MAX_BYTES,
-                std::ptr::from_ref(&max_bytes).cast(),
-            )
-        };
-        from_result(result)?;
-        Ok(self)
     }
 
     /// Parse the next byte in an OSC sequence.
@@ -217,6 +151,84 @@ impl Drop for Parser<'_> {
     fn drop(&mut self) {
         crate::sys::GATE.freeze();
         unsafe { ffi::ghostty_osc_free(self.0.as_raw()) }
+    }
+}
+
+impl value::sealed::Sealed for Parser<'_> {}
+impl value::Target for Parser<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe { ffi::ghostty_osc_set(self.0.as_raw(), S::TAG, v.cast()) })
+    }
+}
+
+/// Accessor keys for [`Parser`].
+pub mod keys {
+    use crate::value;
+
+    value::keys! {
+        impl<'alloc> super::Parser<'alloc> {
+            tags get = DoesntExist, set = OscOption;
+
+            UnknownMaxBytes: usize {
+                set {
+                    /// Set the most bytes to keep from each OSC sequence whose number the
+                    /// parser does not implement.
+                    ///
+                    /// Every OSC sequence starts with a number that says what it is, such as
+                    /// 2 for the window title or 8 for a hyperlink. Set this to implement a
+                    /// sequence yourself, and read its raw bytes with [`CommandType::Unknown`](super::CommandType::Unknown).
+                    ///
+                    /// Zero (or `None`), the default, discards these sequences and they produce
+                    /// [`CommandType::Invalid`](super::CommandType::Invalid). Any other value makes them produce
+                    /// [`CommandType::Unknown`](super::CommandType::Unknown).
+                    ///
+                    /// A sequence longer than the limit is still reported. Its content holds
+                    /// the first bytes up to the limit, and its `truncated` field is true.
+                    ///
+                    /// Limits up to 2048 bytes use a buffer the parser already owns and never
+                    /// allocate memory. Larger limits allocate memory from the parser's
+                    /// allocator for each unknown sequence.
+                    ///
+                    /// Only numbers the parser does not implement are reported this way.
+                    /// A sequence with a number the parser does implement stays
+                    /// [`CommandType::Invalid`](super::CommandType::Invalid) when its contents are malformed.
+                    ///
+                    /// Options stay set across [`Parser::reset`](super::Parser::reset). You can change an option
+                    /// at any time, but a sequence that is already being parsed may keep the
+                    /// old setting. It is simplest to set options before the first sequence.
+                    ///
+                    /// # Example
+                    ///
+                    /// ```rust
+                    /// use libghostty_vt::osc;
+                    ///
+                    /// let mut parser = osc::Parser::new().unwrap();
+                    ///
+                    /// // Keep up to 1 KiB of each unknown sequence.
+                    /// parser.set_unknown_max_bytes(1024);
+                    ///
+                    /// // Feed the bytes between ESC ] and the terminator. OSC 7400 is made up
+                    /// // for this example, so the parser does not implement it.
+                    /// for &b in b"7400;status=busy" {
+                    ///     parser.next_byte(b);
+                    /// }
+                    ///
+                    /// // This sequence ended with BEL (0x07).
+                    /// let command = parser.end(0x07);
+                    ///
+                    /// if let osc::CommandType::Unknown { content, .. } = command.command_type() {
+                    ///     // content now holds "7400;status=busy".
+                    ///     assert_eq!(content, b"7400;status=busy");
+                    /// }
+                    /// ```
+                    UNKNOWN_MAX_BYTES as set_unknown_max_bytes
+                }
+            }
+        }
     }
 }
 

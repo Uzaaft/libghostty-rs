@@ -76,7 +76,7 @@ fn main() -> Result<(), Error> {
     // Release updates gesture state but never produces a selection.
     release.apply(&mut gesture, &terminal, None)?;
 
-    println!("dragged: {}", gesture.dragged(&terminal)?);
+    println!("dragged: {}", gesture.query(&terminal).dragged()?);
 
     // Deep press uses the active click anchor to select the surrounding word.
     gesture.reset(&terminal);
