@@ -70,13 +70,14 @@ jobs:
           if ($install.Count -ne 1) { throw "Expected one Ghostty installation, found $($install.Count)" }
           "GHOSTTY_LIB_DIR=$($install.FullName)/lib" >> $env:GITHUB_ENV
           "GHOSTTY_INCLUDE_DIR=$($install.FullName)/include" >> $env:GITHUB_ENV
+          "$($install.FullName)\bin" >> $env:GITHUB_PATH
 
       - name: Test libghostty-vt (system static)
         run: cargo test --locked -p libghostty-vt --lib --target ${{ matrix.target }}
 
       # Upstream exercises both link modes (c-vt-static links the archive,
       # c-vt and most other examples link the shared library), so cover the
-      # dynamic path too. Cargo puts the build script's link-search dirs on
-      # PATH, so the test binaries find ghostty-vt.dll at runtime.
+      # dynamic path too. Ghostty installs ghostty-vt.dll under bin/, which is
+      # added to PATH above so the test binaries find it at runtime.
       - name: Test libghostty-vt (link-dynamic)
         run: cargo test --locked -p libghostty-vt --lib --features link-dynamic --target ${{ matrix.target }}
