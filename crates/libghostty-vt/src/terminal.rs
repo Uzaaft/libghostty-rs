@@ -52,6 +52,10 @@ pub struct Terminal<'alloc> {
 //
 // I too wish there's a less cursed way to do this.
 mod _first {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "there are way too many imports to list out one-by-one"
+    )]
     use super::*;
     use crate::{
         alloc::{Allocator, Object},
@@ -117,7 +121,7 @@ mod _first {
         /// malformed input to corrupt or crash.    
         pub fn vt_write(&mut self, data: &[u8]) {
             unsafe {
-                ffi::ghostty_terminal_vt_write(self.inner.as_raw(), data.as_ptr(), data.len())
+                ffi::ghostty_terminal_vt_write(self.inner.as_raw(), data.as_ptr(), data.len());
             }
         }
 
@@ -370,7 +374,7 @@ impl MultiSource for Terminal<'_> {
                 ptrs.len(),
                 M::TAGS.as_ptr(),
                 ptrs.as_mut_ptr(),
-                &mut written,
+                &raw mut written,
             )
         };
         from_result(result)?;

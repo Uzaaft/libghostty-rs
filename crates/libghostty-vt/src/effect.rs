@@ -47,12 +47,12 @@ use crate::{
 
 struct Userdata;
 impl value::sealed::Sealed for Userdata {}
-impl<'alloc> value::Key<Terminal<'alloc>> for Userdata {
+impl value::Key<Terminal<'_>> for Userdata {
     type Seed = ();
     type CVal = std::ffi::c_void;
     type Value<'src> = std::ffi::c_void;
 }
-impl<'alloc> value::AutoSetter<Terminal<'alloc>> for Userdata {
+impl value::AutoSetter<Terminal<'_>> for Userdata {
     const TAG: std::ffi::c_int = ffi::TerminalOption::USERDATA;
 }
 

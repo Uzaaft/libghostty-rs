@@ -68,7 +68,7 @@ impl value::MultiSource for Row {
                 ptrs.len(),
                 M::TAGS.as_ptr(),
                 ptrs.as_mut_ptr(),
-                &mut written,
+                &raw mut written,
             )
         };
         from_result(result)?;
@@ -126,7 +126,7 @@ impl value::MultiSource for Cell {
                 ptrs.len(),
                 M::TAGS.as_ptr(),
                 ptrs.as_mut_ptr(),
-                &mut written,
+                &raw mut written,
             )
         };
         from_result(result)?;

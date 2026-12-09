@@ -314,7 +314,7 @@ impl value::Source for Graphics<'_> {
     }
 }
 
-impl<'g> Image<'g> {
+impl Image<'_> {
     /// A value that changes whenever this image's pixels may have changed.
     ///
     /// When a program sends the image or replaces it, and when an animation
@@ -377,7 +377,7 @@ impl value::MultiSource for Image<'_> {
                 ptrs.len(),
                 M::TAGS.as_ptr(),
                 ptrs.as_mut_ptr(),
-                &mut written,
+                &raw mut written,
             )
         };
         from_result(result)?;

@@ -902,37 +902,37 @@ pub mod keys {
     #[derive(Debug, Clone, Copy)]
     pub struct Dirty;
     impl Sealed for Dirty {}
-    impl<'alloc, 's> Key<super::Snapshot<'alloc, 's>> for Dirty {
+    impl value::Key<super::Snapshot<'_, '_>> for Dirty {
         type Seed = ();
         type CVal = ffi::RenderStateDirty::Type;
         type Value<'src> = super::Dirty;
     }
-    impl<'alloc, 's> Getter<super::Snapshot<'alloc, 's>> for Dirty {
+    impl Getter<super::Snapshot<'_, '_>> for Dirty {
         const TAG: std::ffi::c_int = ffi::RenderStateData::DIRTY;
 
         fn from_cval<'src>(
-            _: &'src super::Snapshot<'alloc, 's>,
+            _: &'src super::Snapshot<'_, '_>,
             v: Self::CVal,
         ) -> crate::error::Result<Option<Self::Value<'src>>> {
             v.try_into().map_err(|_| Error::Unsupported).map(Some)
         }
     }
-    impl<'alloc, 's> Setter<super::Snapshot<'alloc, 's>> for Dirty {
+    impl Setter<super::Snapshot<'_, '_>> for Dirty {
         const TAG: std::ffi::c_int = ffi::RenderStateOption::DIRTY;
 
-        fn cval(_: Self::Seed, v: Self::Value<'_>) -> crate::error::Result<Self::CVal> {
+        fn cval((): Self::Seed, v: Self::Value<'_>) -> crate::error::Result<Self::CVal> {
             Ok(v as ffi::RenderStateDirty::Type)
         }
     }
-    impl<'alloc, 's> Key<super::RowIteration<'alloc, 's>> for Dirty {
+    impl Key<super::RowIteration<'_, '_>> for Dirty {
         type Seed = ();
         type CVal = bool;
         type Value<'src> = bool;
     }
-    impl<'alloc, 's> value::AutoGetter<super::RowIteration<'alloc, 's>> for Dirty {
+    impl value::AutoGetter<super::RowIteration<'_, '_>> for Dirty {
         const TAG: std::ffi::c_int = ffi::RenderStateRowData::DIRTY;
     }
-    impl<'alloc, 's> value::AutoSetter<super::RowIteration<'alloc, 's>> for Dirty {
+    impl value::AutoSetter<super::RowIteration<'_, '_>> for Dirty {
         const TAG: std::ffi::c_int = ffi::RenderStateRowOption::DIRTY;
     }
 
@@ -942,16 +942,16 @@ pub mod keys {
     #[derive(Debug, Clone, Copy)]
     pub struct Cursor;
     impl Sealed for Cursor {}
-    impl<'alloc, 's> Key<super::Snapshot<'alloc, 's>> for Cursor {
+    impl Key<super::Snapshot<'_, '_>> for Cursor {
         type Seed = ();
         type CVal = ffi::RenderStateCursor;
         type Value<'src> = super::Cursor;
     }
-    impl<'alloc, 's> Getter<super::Snapshot<'alloc, 's>> for Cursor {
+    impl Getter<super::Snapshot<'_, '_>> for Cursor {
         const TAG: std::ffi::c_int = ffi::RenderStateData::CURSOR;
 
         fn from_cval<'src>(
-            _: &'src super::Snapshot<'alloc, 's>,
+            _: &'src super::Snapshot<'_, '_>,
             raw: Self::CVal,
         ) -> crate::error::Result<Option<Self::Value<'src>>> {
             Ok(Some(super::Cursor {
@@ -974,7 +974,7 @@ pub mod keys {
             }))
         }
 
-        fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+        fn init_cval((): Self::Seed) -> MaybeUninit<Self::CVal> {
             MaybeUninit::new(ffi::sized!(Self::CVal))
         }
     }
@@ -985,16 +985,16 @@ pub mod keys {
     #[derive(Debug, Clone, Copy)]
     pub struct Colors;
     impl Sealed for Colors {}
-    impl<'alloc, 's> Key<super::Snapshot<'alloc, 's>> for Colors {
+    impl Key<super::Snapshot<'_, '_>> for Colors {
         type Seed = ();
         type CVal = ffi::RenderStateColors;
         type Value<'src> = super::Colors;
     }
-    impl<'alloc, 's> Getter<super::Snapshot<'alloc, 's>> for Colors {
+    impl Getter<super::Snapshot<'_, '_>> for Colors {
         const TAG: std::ffi::c_int = ffi::RenderStateData::COLORS;
 
         fn from_cval<'src>(
-            _: &'src super::Snapshot<'alloc, 's>,
+            _: &'src super::Snapshot<'_, '_>,
             colors: Self::CVal,
         ) -> crate::error::Result<Option<Self::Value<'src>>> {
             Ok(Some(super::Colors {
@@ -1009,7 +1009,7 @@ pub mod keys {
             }))
         }
 
-        fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+        fn init_cval((): Self::Seed) -> MaybeUninit<Self::CVal> {
             MaybeUninit::new(ffi::sized!(Self::CVal))
         }
     }
@@ -1020,22 +1020,22 @@ pub mod keys {
     #[derive(Debug, Clone, Copy)]
     pub struct Selection;
     impl Sealed for Selection {}
-    impl<'alloc, 's> Key<super::RowIteration<'alloc, 's>> for Selection {
+    impl Key<super::RowIteration<'_, '_>> for Selection {
         type Seed = ();
         type CVal = ffi::RenderStateRowSelection;
         type Value<'src> = super::RowSelection;
     }
-    impl<'alloc, 's> Getter<super::RowIteration<'alloc, 's>> for Selection {
+    impl Getter<super::RowIteration<'_, '_>> for Selection {
         const TAG: std::ffi::c_int = ffi::RenderStateRowData::SELECTION;
 
         fn from_cval<'src>(
-            _: &'src super::RowIteration<'alloc, 's>,
+            _: &'src super::RowIteration<'_, '_>,
             v: Self::CVal,
         ) -> crate::error::Result<Option<Self::Value<'src>>> {
             super::RowSelection::from_raw(v).map(Some)
         }
 
-        fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+        fn init_cval((): Self::Seed) -> MaybeUninit<Self::CVal> {
             MaybeUninit::new(ffi::sized!(Self::CVal))
         }
     }

@@ -231,16 +231,16 @@ pub(crate) mod terminal_keys {
     #[derive(Debug, Clone, Copy)]
     pub struct Selection;
     impl value::sealed::Sealed for Selection {}
-    impl<'alloc> value::Key<Terminal<'alloc>> for Selection {
+    impl value::Key<Terminal<'_>> for Selection {
         type Seed = ();
         type CVal = ffi::Selection;
         type Value<'src> = super::Selection<'src>;
     }
-    impl<'alloc> value::Getter<Terminal<'alloc>> for Selection {
+    impl value::Getter<Terminal<'_>> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
 
         fn from_cval<'src>(
-            src: &'src Terminal<'alloc>,
+            src: &'src Terminal<'_>,
             v: Self::CVal,
         ) -> Result<Option<Self::Value<'src>>> {
             Ok(Some(unsafe {
@@ -248,18 +248,18 @@ pub(crate) mod terminal_keys {
             }))
         }
     }
-    impl<'alloc> value::Setter<Terminal<'alloc>> for Selection {
+    impl value::Setter<Terminal<'_>> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
 
-        fn cval(_: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+        fn cval((): Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(v.inner)
         }
     }
-    impl<'alloc> value::OptionalSetter<Terminal<'alloc>> for Selection {}
+    impl value::OptionalSetter<Terminal<'_>> for Selection {}
 }
 
 /// Methods related to [selections](crate::selection).
-impl<'alloc> Terminal<'alloc> {
+impl Terminal<'_> {
     /// Get the active screen's current selection.
     ///
     /// On success, returns an untracked snapshot of the terminal-owned selection.

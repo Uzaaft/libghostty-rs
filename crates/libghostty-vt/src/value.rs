@@ -193,12 +193,13 @@ pub trait Getter<S: Source + ?Sized>: Key<S> {
     ///
     /// A borrow of the source is required for certain keys and their return values.
     #[doc(hidden)] // impl detail
-    fn from_cval<'src>(src: &'src S, v: Self::CVal) -> Result<Option<Self::Value<'src>>>;
+    fn from_cval(src: &S, v: Self::CVal) -> Result<Option<Self::Value<'_>>>;
 
     /// Optionally initialize the C value with the given seed.
     ///
     /// Defaults to returning an uninitialized [`MaybeUninit`].
     #[doc(hidden)] // impl detail
+    #[must_use]
     fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
         MaybeUninit::uninit()
     }
@@ -259,7 +260,7 @@ where
 {
     const TAG: std::ffi::c_int = K::TAG;
     fn cval(_: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
-        v.try_into().map_err(|e| e.into())
+        v.try_into().map_err(Into::into)
     }
 }
 /// A [`Getter`] that works for most types.
@@ -287,8 +288,8 @@ where
     for<'src> <K::CVal as TryInto<K::Value<'src>>>::Error: Into<Error>,
 {
     const TAG: std::ffi::c_int = K::TAG;
-    fn from_cval<'src>(_: &'src S, v: Self::CVal) -> Result<Option<Self::Value<'src>>> {
-        v.try_into().map_err(|e| e.into()).map(Some)
+    fn from_cval(_: &S, v: Self::CVal) -> Result<Option<Self::Value<'_>>> {
+        v.try_into().map_err(Into::into).map(Some)
     }
 }
 
@@ -307,6 +308,10 @@ macro_rules! keys {
         $(#[$kmeta])*
         impl<$($impl_lt),*> $crate::value::Getter<$source> for $name {
             const TAG: ::core::ffi::c_int = $crate::ffi::$gmod::$gtag;
+            #[allow(
+                clippy::elidable_lifetime_names,
+                reason = "required when $source has its own lifetime parameters"
+            )]
             fn from_cval<'src>(
                 _src: &'src $source,
                 $gv: Self::CVal
@@ -327,7 +332,7 @@ macro_rules! keys {
         $(#[$kmeta])*
         impl<$($impl_lt),*> $crate::value::Setter<$source> for $name {
             const TAG: ::core::ffi::c_int = $crate::ffi::$smod::$stag;
-            fn cval(_: Self::Seed, $sv: Self::Value<'_>) -> $crate::error::Result<Self::CVal> { $sbody }
+            fn cval((): Self::Seed, $sv: Self::Value<'_>) -> $crate::error::Result<Self::CVal> { $sbody }
         }
         $crate::value::keys! { @opt_setter_impl [$(#[$kmeta])*] [$($impl_lt),*], $source, $name, [$($sreq)?] }
     };
@@ -610,6 +615,7 @@ pub trait MultiGetter<S: Source + ?Sized> {
     /// Optionally initialize the tuple of C values given a tuple of seeds,
     /// delegating to each tuple member's [`Getter::init_cval`] implementation.
     #[doc(hidden)] // impl detail
+    #[must_use]
     fn init_cvals(seeds: Self::Seeds) -> Self::CVals;
 
     /// Convert a mutable tuple of (possibly uninitialized) C values
@@ -619,7 +625,7 @@ pub trait MultiGetter<S: Source + ?Sized> {
 
     /// Convert the tuple of C values back into Rust values.
     #[doc(hidden)] // impl detail
-    fn from_cvals<'src>(src: &'src S, raw: Self::CVals) -> Result<Self::Values<'src>>;
+    fn from_cvals(src: &S, raw: Self::CVals) -> Result<Self::Values<'_>>;
 }
 
 /// We love macros in this household.
@@ -652,10 +658,10 @@ macro_rules! impl_multi_getter {
                 [(&raw mut raw.$i0).cast() $(, (&raw mut raw.$in).cast())*]
             }
 
-            fn from_cvals<'src>(
-                src: &'src S,
+            fn from_cvals(
+                src: &S,
                 raw: Self::CVals,
-            ) -> $crate::error::Result<Self::Values<'src>> {
+            ) -> $crate::error::Result<Self::Values<'_>> {
                 Ok((
                     $T0::from_cval(src, unsafe { raw.$i0.assume_init() })?,
                     $( $Tn::from_cval(src, unsafe { raw.$in.assume_init() })?, )*

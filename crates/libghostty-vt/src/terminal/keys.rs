@@ -105,7 +105,7 @@ keys! {
                 SCROLLBAR as scrollbar
             }
         }
-        ActiveScreen: Screen {
+        ActiveScreen: Screen = ffi::TerminalScreen::Type {
             get {
                 /// Get the currently active screen.
                 ACTIVE_SCREEN as active_screen |v| {
@@ -575,21 +575,21 @@ keys! {
 #[derive(Debug, Clone, Copy)]
 pub struct MemoryUsage;
 impl Sealed for MemoryUsage {}
-impl<'alloc> Key<Terminal<'alloc>> for MemoryUsage {
+impl Key<Terminal<'_>> for MemoryUsage {
     type Seed = ();
     type CVal = ffi::TerminalMemoryUsage;
     type Value<'src> = super::MemoryUsage;
 }
-impl<'alloc> Getter<Terminal<'alloc>> for MemoryUsage {
+impl Getter<Terminal<'_>> for MemoryUsage {
     const TAG: std::ffi::c_int = ffi::TerminalData::MEMORY_USAGE;
 
     fn from_cval<'src>(
-        _: &'src Terminal<'alloc>,
+        _: &'src Terminal<'_>,
         v: Self::CVal,
     ) -> crate::error::Result<Option<Self::Value<'src>>> {
         super::MemoryUsage::from_raw(v).map(Some)
     }
-    fn init_cval(_: Self::Seed) -> MaybeUninit<Self::CVal> {
+    fn init_cval((): Self::Seed) -> MaybeUninit<Self::CVal> {
         MaybeUninit::new(ffi::sized!(Self::CVal))
     }
 }
