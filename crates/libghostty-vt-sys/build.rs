@@ -122,6 +122,16 @@ fn main() {
         #[cfg(feature = "vendored")]
         build_vendored(link_mode, &target);
     } else {
+        // gen-bindings legitimately reads headers from GHOSTTY_SOURCE_DIR
+        // without vendored; warn everywhere else so a local checkout override
+        // is not silently ignored in favor of the system library.
+        if !cfg!(feature = "bindgen-tool") && env::var_os("GHOSTTY_SOURCE_DIR").is_some() {
+            println!(
+                "cargo:warning=GHOSTTY_SOURCE_DIR is ignored without the `vendored` feature; \
+                 enable `vendored` to build from local sources"
+            );
+        }
+
         // Explicit paths support installations without pkg-config, including
         // Windows and split library/header outputs from package managers.
         let lib_dir = env::var_os("GHOSTTY_LIB_DIR").map(PathBuf::from);
