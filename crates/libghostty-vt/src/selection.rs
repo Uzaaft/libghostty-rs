@@ -249,7 +249,7 @@ pub(crate) mod terminal_keys {
         }
     }
     impl value::Setter<Terminal<'_>> for Selection {
-        const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
+        const TAG: std::ffi::c_int = ffi::TerminalOption::SELECTION;
 
         fn cval((): Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(v.inner)
@@ -652,4 +652,29 @@ pub enum Order {
     MirroredForward = ffi::SelectionOrder::MIRRORED_FORWARD,
     /// Rectangular selection from bottom-left to top-right.
     MirroredReverse = ffi::SelectionOrder::MIRRORED_REVERSE,
+}
+
+#[cfg(all(test, not(miri)))]
+mod tests {
+    use super::*;
+
+    /// Setting and clearing a selection round-trips and does not overwrite
+    /// `PROGRESS_REPORT` (previously `TerminalData::SELECTION` = 31 collided
+    /// with `TerminalOption::PROGRESS_REPORT`, crashing on OSC 9;4).
+    #[test]
+    fn set_selection_round_trips_and_does_not_corrupt_progress_callback() {
+        let mut terminal = Terminal::new(20, 4).unwrap();
+        terminal.vt_write(b"hello world");
+
+        let sel = terminal.select_all().unwrap().unwrap();
+        terminal.set_selection(Some(sel)).unwrap();
+
+        let installed = terminal.selection().unwrap().unwrap();
+        assert!(installed.equals(&sel).unwrap());
+
+        terminal.vt_write(b"\x1b]9;4;1;50\x07");
+
+        terminal.set_selection(None).unwrap();
+        assert!(terminal.selection().unwrap().is_none());
+    }
 }
