@@ -5,9 +5,11 @@ Raw FFI bindings for libghostty-vt.
 - Uses an installed library by default, discovered automatically through
   pkg-config. Static builds probe `libghostty-vt-static`; shared builds probe
   `libghostty-vt`. Missing libraries stop the build without downloading anything.
-- Set both `GHOSTTY_LIB_DIR` and `GHOSTTY_INCLUDE_DIR` to use an installation
-  without pkg-config. The header directory must contain `ghostty/vt.h`.
-  The library must match the Rust target and the checked-in bindings.
+- Set `GHOSTTY_DIR` to an installation prefix (containing `lib/` and `include/`),
+  or set both `GHOSTTY_LIB_DIR` and `GHOSTTY_INCLUDE_DIR` for split layouts, to
+  use an installation without pkg-config. The header directory must contain
+  `ghostty/vt.h`. The library must match the Rust target and the checked-in
+  bindings.
 - Enable `vendored` to compile a static library from the pinned sources with
   Zig 0.17.x. This takes precedence over installed libraries and enables the
   HTTP, checksum, and archive dependencies. No prebuilt libraries are downloaded.
