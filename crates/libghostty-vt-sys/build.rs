@@ -471,6 +471,7 @@ fn zig_optimize_mode() -> &'static str {
 fn fetch_ghostty() -> PathBuf {
     eprintln!("Using Ghostty {GHOSTTY_VERSION} (source revision {GHOSTTY_COMMIT})");
     fetch_release(
+        "src",
         &format!("libghostty-vt-{GHOSTTY_VERSION}.tar.gz"),
         "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e",
     )
@@ -481,11 +482,14 @@ fn fetch_ghostty() -> PathBuf {
 /// A failed download or extraction never writes the completion stamp, and
 /// network failures never silently switch to a different library or source.
 #[cfg(feature = "vendored")]
-fn fetch_release(name: &str, checksum: &str) -> PathBuf {
+fn fetch_release(dir_name: &str, name: &str, checksum: &str) -> PathBuf {
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR must be set"));
-    let unpacked = out_dir.join(checksum);
+    // Keep the unpacked directory name short rather than using the 64-char
+    // SHA-256: Cargo's OUT_DIR on Windows is already deep, and a long parent
+    // pushes Zig's `zig-pkg/uucode-...` working directory past MAX_PATH.
+    let unpacked = out_dir.join(dir_name);
     let stamp = unpacked.join(".complete");
-    if stamp.is_file() {
+    if std::fs::read_to_string(&stamp).ok().as_deref() == Some(checksum) {
         return unpacked;
     }
     let archive = out_dir.join(name);
