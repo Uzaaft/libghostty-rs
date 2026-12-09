@@ -891,7 +891,7 @@ impl value::MultiSource for PlacementIteration<'_, '_> {
     }
 }
 impl value::Target for PlacementIteration<'_, '_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {

@@ -293,7 +293,7 @@ impl<'alloc> PressEvent<'alloc> {
 
 impl value::sealed::Sealed for PressEvent<'_> {}
 impl value::Target for PressEvent<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {
@@ -404,7 +404,7 @@ impl<'alloc> DragEvent<'alloc> {
 
 impl value::sealed::Sealed for DragEvent<'_> {}
 impl value::Target for DragEvent<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {
@@ -469,7 +469,7 @@ impl<'alloc> AutoscrollTickEvent<'alloc> {
 
 impl value::sealed::Sealed for AutoscrollTickEvent<'_> {}
 impl value::Target for AutoscrollTickEvent<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {
@@ -518,7 +518,7 @@ impl<'alloc> DeepPressEvent<'alloc> {
 
 impl value::sealed::Sealed for DeepPressEvent<'_> {}
 impl value::Target for DeepPressEvent<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {

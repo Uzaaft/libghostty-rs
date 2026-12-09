@@ -386,7 +386,7 @@ impl MultiSource for Terminal<'_> {
     }
 }
 impl Target for Terminal<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
         S: Setter<Self>,
     {
