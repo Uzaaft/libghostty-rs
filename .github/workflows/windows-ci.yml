@@ -60,14 +60,19 @@ jobs:
 
       # The vendored build installs both artifacts. Reuse that installation
       # without vendored for the system-library path; the runner has no
-      # preinstalled target library or pkg-config metadata.
+      # preinstalled target library or pkg-config metadata. Search recursively
+      # because Cargo 1.96+ nests build outputs under `libghostty-vt-sys/<hash>/out`
+      # instead of `libghostty-vt-sys-<hash>/out`.
       - name: Locate installed libghostty-vt
         shell: pwsh
         run: |
-          $install = @(Get-Item "target/${{ matrix.target }}/debug/build/libghostty-vt-sys-*/out/ghostty-install" -ErrorAction Stop)
-          if ($install.Count -ne 1) { throw "Expected one Ghostty installation" }
+          $install = @(Get-ChildItem -Path "target/${{ matrix.target }}/debug/build" -Directory -Recurse -Depth 3 -Filter "ghostty-install" -ErrorAction Stop)
+          if ($install.Count -ne 1) { throw "Expected one Ghostty installation, found $($install.Count)" }
           "GHOSTTY_LIB_DIR=$($install.FullName)/lib" >> $env:GITHUB_ENV
           "GHOSTTY_INCLUDE_DIR=$($install.FullName)/include" >> $env:GITHUB_ENV
+
+      - name: Test libghostty-vt (system static)
+        run: cargo test --locked -p libghostty-vt --lib --target ${{ matrix.target }}
 
       # Upstream exercises both link modes (c-vt-static links the archive,
       # c-vt and most other examples link the shared library), so cover the
