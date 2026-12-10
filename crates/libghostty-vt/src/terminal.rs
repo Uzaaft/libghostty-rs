@@ -2138,25 +2138,17 @@ mod tests {
     }
 }
 
-/// Soundness regression tests for
-/// <https://github.com/Uzaaft/libghostty-rs/issues/74>.
-///
-/// These tests are gated on `cfg(miri)` because they construct the exact
-/// shapes the C API produces and feed them into the safe wrappers, which was
-/// UB before the wrappers stopped building slices and `&str` from unvalidated
-/// FFI input. The module also holds tests that need the mock C API to produce
-/// shapes real libghostty can't yet (e.g. unknown upstream tags). Run with:
-///
-/// ```sh
-/// cargo +nightly miri test -p libghostty-vt miri_soundness
-/// ```
-#[cfg(all(test, miri))]
-mod miri_soundness {
+// Run the ownership regressions against real Ghostty natively and a small
+// synchronous boundary under Miri. The boundary also supports the existing
+// effect::soundness_tests for unknown tags and uninitialized unions.
+#[cfg(test)]
+mod soundness_tests {
     use super::*;
 
     // Miri cannot run Zig. These shims implement only native handle ownership
     // and synchronous callback dispatch; the constructor, registration,
     // trampolines and destructor under test are the actual Rust wrapper.
+    #[cfg(miri)]
     struct MockTerminal {
         userdata: *mut std::ffi::c_void,
         write: ffi::TerminalWritePtyFn,
@@ -2165,13 +2157,18 @@ mod miri_soundness {
         unknown: ffi::TerminalUnknownSequenceFn,
     }
 
+    #[cfg(miri)]
     #[unsafe(no_mangle)]
     unsafe extern "C" fn ghostty_terminal_new(
-        _: *const ffi::Allocator,
+        alloc: *const ffi::Allocator,
         out: *mut ffi::Terminal,
         _: u16,
         _: u16,
     ) -> ffi::Result::Type {
+        assert!(
+            alloc.is_null(),
+            "test boundary only supports the default allocator"
+        );
         let terminal = Box::new(MockTerminal {
             userdata: std::ptr::null_mut(),
             write: None,
@@ -2184,12 +2181,14 @@ mod miri_soundness {
         ffi::Result::SUCCESS
     }
 
+    #[cfg(miri)]
     #[unsafe(no_mangle)]
     unsafe extern "C" fn ghostty_terminal_free(terminal: ffi::Terminal) {
         // SAFETY: The wrapper frees the handle from new exactly once.
         unsafe { drop(Box::from_raw(terminal.cast::<MockTerminal>())) };
     }
 
+    #[cfg(miri)]
     #[unsafe(no_mangle)]
     unsafe extern "C" fn ghostty_terminal_set(
         terminal: ffi::Terminal,
@@ -2232,12 +2231,14 @@ mod miri_soundness {
             | ffi::TerminalOption::SEMANTIC_PROMPT
             | ffi::TerminalOption::SIZE
             | ffi::TerminalOption::TITLE_CHANGED
-            | ffi::TerminalOption::XTVERSION => {}
-            _ => return ffi::Result::INVALID_VALUE,
+            | ffi::TerminalOption::XTVERSION
+                if value.is_null() => {}
+            _ => panic!("unexpected option in Miri test boundary: {option}"),
         }
         ffi::Result::SUCCESS
     }
 
+    #[cfg(miri)]
     unsafe extern "C" fn reply_to_read(
         read: *const ffi::ClipboardRead,
         _: *const ffi::ClipboardReadReply,
@@ -2245,9 +2246,15 @@ mod miri_soundness {
         // SAFETY: The synchronous request stores the live mock handle in ctx.
         let terminal = unsafe { (*read).ctx.cast_mut().cast::<ffi::TerminalImpl>() };
         // SAFETY: This models a clipboard reply's nested pty write dispatch.
-        unsafe { ghostty_terminal_vt_write(terminal, b"reply".as_ptr(), 5) };
+        unsafe {
+            let mock = &*terminal.cast::<MockTerminal>();
+            let (userdata, write) = (mock.userdata, mock.write.unwrap());
+            let bytes = b"\x1b]52;c;\x1b\\";
+            write(terminal, userdata, bytes.as_ptr(), bytes.len());
+        }
     }
 
+    #[cfg(miri)]
     #[unsafe(no_mangle)]
     unsafe extern "C" fn ghostty_terminal_vt_write(
         terminal: ffi::Terminal,
@@ -2340,7 +2347,7 @@ mod miri_soundness {
             // the sequence and its static content remain live throughout
             // synchronous dispatch.
             unsafe { unknown.unwrap()(terminal, userdata, p.cast_const()) };
-        } else if bytes == b"clipboard" {
+        } else if bytes == b"\x1b]52;c;?\x1b\\" {
             let request = ffi::ClipboardRead {
                 ctx: terminal.cast(),
                 reply: Some(reply_to_read),
@@ -2349,9 +2356,113 @@ mod miri_soundness {
             // SAFETY: Registration provided this callback and its userdata;
             // the request remains live throughout synchronous dispatch.
             unsafe { read.unwrap()(terminal, userdata, &raw const request) };
-        } else {
+        } else if bytes == b"\x1b[5n" {
             // SAFETY: Registration provided this callback and its userdata.
-            unsafe { write.unwrap()(terminal, userdata, data, len) };
+            let bytes = b"\x1b[0n";
+            unsafe { write.unwrap()(terminal, userdata, bytes.as_ptr(), bytes.len()) };
+        } else {
+            panic!("unexpected input in Miri test boundary");
         }
+    }
+
+    #[test]
+    fn moved_terminal_callbacks_and_destruction() {
+        use crate::effect::OnPtyWrite;
+        use std::{cell::Cell, rc::Rc};
+
+        struct Handler {
+            drops: Rc<Cell<usize>>,
+            calls: Rc<Cell<usize>>,
+            increment: usize,
+        }
+        impl Drop for Handler {
+            fn drop(&mut self) {
+                self.drops.set(self.drops.get() + 1);
+            }
+        }
+        impl OnPtyWrite for Handler {
+            fn on_pty_write(&mut self, _: &Terminal<'_>, bytes: &[u8]) {
+                assert_eq!(bytes, b"\x1b[0n");
+                self.calls.set(self.calls.get() + self.increment);
+            }
+        }
+        fn dispatch(mut terminal: Terminal<'_>) -> Terminal<'_> {
+            terminal.vt_write(b"\x1b[5n");
+            terminal
+        }
+
+        let drops = Rc::new(Cell::new(0));
+        let calls = Rc::new(Cell::new(0));
+        let mut terminal = Terminal::new(8, 2).unwrap();
+        terminal
+            .register_effects(Handler {
+                drops: drops.clone(),
+                calls: calls.clone(),
+                increment: 1,
+            })
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap();
+        let mut terminal = dispatch(terminal);
+        assert_eq!(calls.get(), 1);
+        assert_eq!(drops.get(), 0);
+        terminal
+            .register_effects(Handler {
+                drops: drops.clone(),
+                calls: calls.clone(),
+                increment: 10,
+            })
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap();
+        assert_eq!(drops.get(), 1);
+        drop(dispatch(terminal));
+        assert_eq!(calls.get(), 11);
+        assert_eq!(drops.get(), 2);
+        drop(Terminal::new(8, 2).unwrap());
+    }
+
+    #[test]
+    fn moved_terminal_nested_clipboard_reply() {
+        use crate::effect::{ClipboardRead, OnClipboardRead, OnPtyWrite, Replied};
+        use std::{cell::RefCell, rc::Rc};
+
+        struct Handler(Rc<RefCell<Vec<usize>>>);
+        impl OnPtyWrite for Handler {
+            fn on_pty_write(&mut self, _: &Terminal<'_>, bytes: &[u8]) {
+                assert_eq!(bytes, b"\x1b]52;c;\x1b\\");
+                self.0.borrow_mut().push(2);
+            }
+        }
+        impl OnClipboardRead for Handler {
+            fn on_clipboard_read<'t>(
+                &mut self,
+                _: &'t Terminal<'_>,
+                request: ClipboardRead<'t>,
+            ) -> Replied {
+                self.0.borrow_mut().push(1);
+                // Replying dispatches OnPtyWrite before this handler returns.
+                // Keep this nested call visible to Miri: both callbacks use
+                // the same registered handler under the effects API.
+                let replied = request.reply(Ok(&[])).finish();
+                self.0.borrow_mut().push(3);
+                replied
+            }
+        }
+        fn dispatch(mut terminal: Terminal<'_>) {
+            terminal.vt_write(b"\x1b]52;c;?\x1b\\");
+        }
+
+        let order = Rc::new(RefCell::new(Vec::new()));
+        let mut terminal = Terminal::new(8, 2).unwrap();
+        terminal
+            .register_effects(Handler(order.clone()))
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap()
+            .with_on_clipboard_read()
+            .unwrap();
+        dispatch(terminal);
+        assert_eq!(*order.borrow(), [1, 2, 3]);
     }
 }
