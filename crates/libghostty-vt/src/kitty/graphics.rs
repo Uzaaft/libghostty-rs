@@ -13,7 +13,7 @@
 #![doc = crate::guide_ref!("Images", "images")]
 #![cfg(feature = "kitty-graphics")]
 
-use std::{ffi::OsStr, mem::MaybeUninit, path::Path};
+use std::mem::MaybeUninit;
 
 use crate::{
     Terminal,
@@ -21,6 +21,7 @@ use crate::{
     error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
     ffi,
     selection::Selection,
+    value::{self, Source},
 };
 
 /// Opaque reference to a Kitty graphics image storage.
@@ -63,154 +64,159 @@ pub struct PlacementIteration<'t, 'alloc> {
     terminal: ffi::Terminal,
 }
 
-/// Methods related to the [Kitty graphics protocol](crate::kitty::graphics).
-impl Terminal<'_> {
-    /// The Kitty graphics image storage for the active screen.
-    ///
-    /// Returns a borrowed reference to the image storage.
-    /// The pointer is valid until the next mutating terminal call (e.g.
-    /// [`Terminal::vt_write`] or [`Terminal::reset`]).
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn kitty_graphics(&self) -> Result<Graphics<'_>> {
-        let inner = self.get::<ffi::KittyGraphics>(ffi::TerminalData::KITTY_GRAPHICS)?;
+pub(crate) mod terminal_keys {
+    use crate::{Terminal, alloc::Ref, ffi};
+    use std::{ffi::OsStr, path::Path};
 
-        Ok(Graphics {
-            inner: Ref::new(inner)?,
-            terminal: self.inner.as_raw(),
-        })
-    }
+    crate::value::keys! {
+        /// Methods related to the [Kitty graphics protocol](crate::kitty::graphics).
+        impl<'alloc> Terminal<'alloc> {
+            tags get = TerminalData, set = TerminalOption;
 
-    /// The Kitty image storage limit in bytes for the active screen.
-    ///
-    /// A value of zero means the Kitty graphics protocol is disabled.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn kitty_image_storage_limit(&self) -> Result<u64> {
-        self.get(ffi::TerminalData::KITTY_IMAGE_STORAGE_LIMIT)
-    }
+            KittyGraphics<'t>: super::Graphics<'t> = ffi::KittyGraphics {
+                get {
+                    /// The Kitty graphics image storage for the active screen.
+                    ///
+                    /// Returns a borrowed reference to the image storage.
+                    /// The pointer is valid until the next mutating terminal call (e.g.
+                    /// [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
+                    KITTY_GRAPHICS as kitty_graphics |v, src| Ok(Some(super::Graphics {
+                        inner: Ref::new(v)?,
+                        terminal: src.inner.as_raw(),
+                    }))
+                }
+            }
+            KittyImageStorageLimit: u64 {
+                get {
+                    /// The Kitty image storage limit in bytes for the active screen.
+                    ///
+                    /// A value of zero means the Kitty graphics protocol is disabled.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
+                    KITTY_IMAGE_STORAGE_LIMIT as kitty_image_storage_limit
+                }
+                set {
+                    /// Set the Kitty image storage limit in bytes.
+                    ///
+                    /// Applied to all initialized screens (primary and alternate).
+                    /// A value of zero disables the Kitty graphics protocol entirely,
+                    /// deleting all stored images and placements. The default is 10 MB
+                    /// (10,000,000 bytes), and a `None` value restores it. Values too large
+                    /// for the platform's address space are treated as the largest possible
+                    /// limit.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
+                    KITTY_IMAGE_STORAGE_LIMIT as set_kitty_image_storage_limit
+                }
+            }
+            KittyImageFromFileAllowed: bool {
+                get {
+                    /// Whether the file medium is enabled for Kitty image loading on the
+                    /// active screen.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
+                    KITTY_IMAGE_MEDIUM_FILE as is_kitty_image_from_file_allowed
+                }
+                set {
+                    /// Enable or disable Kitty image loading via the file medium.
+                    ///
+                    /// Has no effect when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_FILE as allow_kitty_image_from_file (required)
+                }
+            }
+            KittyImageTempFileDir<'t>: &'t Path = ffi::String {
+                get {
+                    /// The directory allowed for Kitty image loading via the temporary file
+                    /// medium on the active screen, or `None` when the medium is disabled.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// Returns a borrowed path, valid until the next mutating terminal call
+                    /// (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
+                    KITTY_IMAGE_MEDIUM_TEMP_FILE as kitty_image_temp_file_dir (optional) |v| {
+                        // If not disabled at build time yet the string is empty,
+                        // then the medium itself is disabled. Return None in this case.
+                        if v.len == 0 {
+                            return Ok(None);
+                        }
 
-    /// Whether the file medium is enabled for Kitty image loading on the
-    /// active screen.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn is_kitty_image_from_file_allowed(&self) -> Result<bool> {
-        self.get(ffi::TerminalData::KITTY_IMAGE_MEDIUM_FILE)
-    }
+                        // SAFETY: We trust libghostty to return a valid borrowed string,
+                        // while we uphold that no mutation could happen during its lifetime.
+                        let bytes = unsafe { std::slice::from_raw_parts(v.ptr, v.len) };
 
-    /// The directory allowed for Kitty image loading via the temporary file
-    /// medium on the active screen, or `None` when the medium is disabled.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    ///
-    /// Returns a borrowed path, valid until the next mutating terminal call
-    /// (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
-    pub fn kitty_image_temp_file_dir(&self) -> Result<Option<&Path>> {
-        let str = self.get::<ffi::String>(ffi::TerminalData::KITTY_IMAGE_MEDIUM_TEMP_FILE)?;
-
-        // If not disabled at build time yet the string is empty,
-        // then the medium itself is disabled. Return None in this case.
-        if str.len == 0 {
-            return Ok(None);
+                        // SAFETY:
+                        // Whilst the `OsStr::from_encoded_bytes_unchecked` function states that the
+                        // exact OsStr encoding format is an implementation detail and no external bytes
+                        // should rely on which exact encoding is used... In reality this should always
+                        // work without issue, since both Zig and Rust basically share the same underlying
+                        // string format.
+                        //
+                        // On Unix-like platforms, both Zig and Rust agree that a file path is just an
+                        // arbitrary sequence of bytes without any NULs in between. The tricky part is
+                        // that Windows uses (noncompliant) UTF-16 file paths natively and it just so
+                        // happens both Zig and Rust use WTF-8 as a workaround against that whole can
+                        // of worms, though in Rust it's more of an implementation detail.
+                        // The Kitty graphics protocol itself is poorly defined on Windows, but for all
+                        // intents and purposes, the bytes are always valid `OsStr`s and `Path`s.
+                        let os_str = unsafe { OsStr::from_encoded_bytes_unchecked(bytes) };
+                        Ok(Some(Path::new(os_str)))
+                    }
+                }
+                set {
+                    /// Enable Kitty image loading via the temporary file medium, restricted
+                    /// to the given directory. A `None` value disables the medium. The
+                    /// string is copied into the terminal.
+                    ///
+                    /// Has no effect when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_TEMP_FILE as set_kitty_image_temp_file_dir |v| {
+                        Ok(ffi::String::from(v.as_os_str().as_encoded_bytes()))
+                    }
+                }
+            }
+            KittyImageFromSharedMemAllowed: bool {
+                get {
+                    /// Whether the shared memory medium is enabled for Kitty image loading
+                    /// on the active screen.
+                    ///
+                    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
+                    ///
+                    /// [`Error::Unsupported`]: crate::error::Error::Unsupported
+                    KITTY_IMAGE_MEDIUM_SHARED_MEM as is_kitty_image_from_shared_mem_allowed
+                }
+                set {
+                    /// Enable or disable Kitty image loading via the shared memory medium.
+                    ///
+                    /// Has no effect when Kitty graphics are disabled at build time.
+                    KITTY_IMAGE_MEDIUM_SHARED_MEM as allow_kitty_image_from_shared_mem
+                }
+            }
+            ApcMaxBytesKitty: usize {
+                set {
+                    /// Set the maximum bytes the APC handler will buffer for Kitty graphics
+                    /// protocol data.
+                    ///
+                    /// This prevents malicious input from causing unbounded memory allocation.
+                    /// A `None` value removes all overrides, reverting to the built-in defaults.
+                    APC_MAX_BYTES_KITTY as set_kitty_apc_max_bytes
+                }
+            }
         }
-
-        // SAFETY: We trust libghostty to return a valid borrowed string,
-        // while we uphold that no mutation could happen during its lifetime.
-        let bytes = unsafe { std::slice::from_raw_parts(str.ptr, str.len) };
-
-        // SAFETY:
-        // Whilst the `OsStr::from_encoded_bytes_unchecked` function states that the
-        // exact OsStr encoding format is an implementation detail and no external bytes
-        // should rely on which exact encoding is used... In reality this should always
-        // work without issue, since both Zig and Rust basically share the same underlying
-        // string format.
-        //
-        // On Unix-like platforms, both Zig and Rust agree that a file path is just an
-        // arbitrary sequence of bytes without any NULs in between. The tricky part is
-        // that Windows uses (noncompliant) UTF-16 file paths natively and it just so
-        // happens both Zig and Rust use WTF-8 as a workaround against that whole can
-        // of worms, though in Rust it's more of an implementation detail.
-        // The Kitty graphics protocol itself is poorly defined on Windows, but for all
-        // intents and purposes, the bytes are always valid `OsStr`s and `Path`s.
-        let os_str = unsafe { OsStr::from_encoded_bytes_unchecked(bytes) };
-        Ok(Some(Path::new(os_str)))
-    }
-
-    /// Whether the shared memory medium is enabled for Kitty image loading
-    /// on the active screen.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn is_kitty_image_from_shared_mem_allowed(&self) -> Result<bool> {
-        self.get(ffi::TerminalData::KITTY_IMAGE_MEDIUM_SHARED_MEM)
-    }
-    /// Set the Kitty image storage limit in bytes.
-    ///
-    /// Applied to all initialized screens (primary and alternate).
-    /// A value of zero disables the Kitty graphics protocol entirely,
-    /// deleting all stored images and placements. The default is 10 MB
-    /// (10,000,000 bytes), and a `None` value restores it. Values too large
-    /// for the platform's address space are treated as the largest possible
-    /// limit.
-    ///
-    /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_storage_limit(&mut self, limit: Option<u64>) -> Result<&mut Self> {
-        self.set_optional(
-            ffi::TerminalOption::KITTY_IMAGE_STORAGE_LIMIT,
-            limit.as_ref(),
-        )?;
-        Ok(self)
-    }
-    /// Enable or disable Kitty image loading via the file medium.
-    ///
-    /// Has no effect when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_from_file_allowed(&mut self, allowed: bool) -> Result<&mut Self> {
-        self.set(ffi::TerminalOption::KITTY_IMAGE_MEDIUM_FILE, &allowed)?;
-        Ok(self)
-    }
-    /// Enable Kitty image loading via the temporary file medium, restricted
-    /// to the given directory. A `None` value disables the medium. The
-    /// string is copied into the terminal.
-    ///
-    /// Has no effect when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_temp_file_dir(&mut self, dir: Option<&Path>) -> Result<&mut Self> {
-        let dir = dir.map(|dir| ffi::String::from(dir.as_os_str().as_encoded_bytes()));
-
-        self.set_optional(
-            ffi::TerminalOption::KITTY_IMAGE_MEDIUM_TEMP_FILE,
-            dir.as_ref(),
-        )?;
-        Ok(self)
-    }
-    /// Enable or disable Kitty image loading via the shared memory medium.
-    ///
-    /// Has no effect when Kitty graphics are disabled at build time.
-    pub fn set_kitty_image_from_shared_mem_allowed(&mut self, allowed: bool) -> Result<&mut Self> {
-        self.set(ffi::TerminalOption::KITTY_IMAGE_MEDIUM_SHARED_MEM, &allowed)?;
-        Ok(self)
-    }
-
-    /// Set the maximum bytes the APC handler will buffer for Kitty graphics
-    /// protocol data.
-    ///
-    /// This prevents malicious input from causing unbounded memory allocation.
-    /// A `None` value removes all overrides, reverting to the built-in defaults.
-    pub fn set_apc_max_bytes_kitty(&mut self, max: Option<usize>) -> Result<&mut Self> {
-        self.set_optional(ffi::TerminalOption::APC_MAX_BYTES_KITTY, max.as_ref())?;
-        Ok(self)
     }
 }
 
 impl Graphics<'_> {
-    fn get<T>(&self, tag: ffi::KittyGraphicsData::Type) -> Result<T> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        crate::sys::GATE.freeze();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_get(self.inner.as_raw(), tag, value.as_mut_ptr().cast())
-        };
-        from_result(result)?;
-        Ok(unsafe { value.assume_init() })
-    }
-
     /// Look up a Kitty graphics image by its image ID.
     ///
     /// Returns `None` if no image with the given ID exists.
@@ -222,28 +228,6 @@ impl Graphics<'_> {
         Some(Image {
             inner: Ref::new(image.cast_mut()).ok()?,
         })
-    }
-
-    /// A value that changes whenever a program sends, replaces, places or
-    /// deletes an image.
-    ///
-    /// It is 0 if nothing has changed the storage yet, which means the storage
-    /// is empty.
-    ///
-    /// If the value matches the last one you read, the storage holds the same
-    /// images and placements as before. The placements may still have moved on
-    /// screen, because scrolling and resizing move them without changing the
-    /// storage. So this value can't tell you when to read the render state's
-    /// image list again. For that, use
-    /// [`Snapshot::image_placements_generation`](crate::render::Snapshot::image_placements_generation).
-    /// See [Knowing what changed].
-    ///
-    #[doc = crate::guide_ref!("Knowing what changed", "images", "changes")]
-    ///
-    /// A value is never reused, not even by another screen, after a reset, or
-    /// by another terminal. You can use it as a cache key on its own.
-    pub fn generation(&self) -> Result<u64> {
-        self.get(ffi::KittyGraphicsData::GENERATION)
     }
 
     /// Advance playing animations and get the time of the next frame.
@@ -287,58 +271,50 @@ impl Graphics<'_> {
         };
         from_optional_result_uninit(result, next_ms)
     }
+
+    /// A value that changes whenever a program sends, replaces, places or
+    /// deletes an image.
+    ///
+    /// It is 0 if nothing has changed the storage yet, which means the storage
+    /// is empty.
+    ///
+    /// If the value matches the last one you read, the storage holds the same
+    /// images and placements as before. The placements may still have moved on
+    /// screen, because scrolling and resizing move them without changing the
+    /// storage. So this value can't tell you when to read the render state's
+    /// image list again. For that, use
+    /// [`Snapshot::image_placements_generation`](crate::render::Snapshot::image_placements_generation).
+    /// See [Knowing what changed].
+    ///
+    #[doc = crate::guide_ref!("Knowing what changed", "images", "changes")]
+    ///
+    /// A value is never reused, not even by another screen, after a reset, or
+    /// by another terminal. You can use it as a cache key on its own.
+    pub fn generation(&self) -> Result<u64> {
+        self.get::<keys::Generation>(())
+    }
 }
 
-impl<'g> Image<'g> {
-    fn get<T>(&self, tag: ffi::KittyGraphicsImageData::Type) -> Result<T> {
+impl value::sealed::Sealed for Graphics<'_> {}
+impl value::Source for Graphics<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
         crate::sys::GATE.freeze();
-        let mut value = MaybeUninit::<T>::zeroed();
+        let mut value = G::init_cval(seed);
         let result = unsafe {
-            ffi::ghostty_kitty_graphics_image_get(
-                self.inner.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
+            ffi::ghostty_kitty_graphics_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
         };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
-    /// Like [`Image::get`], but for keys upstream documents as able to
-    /// return `NO_VALUE` for a valid image. That code means "no value right
-    /// now" rather than a failure, so it becomes `Ok(None)`. Every other
-    /// error, such as `INVALID_VALUE` for a bad handle, stays an `Err`.
-    fn get_optional<T>(&self, tag: ffi::KittyGraphicsImageData::Type) -> Result<Option<T>> {
-        crate::sys::GATE.freeze();
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_image_get(
-                self.inner.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        from_optional_result_uninit(result, value)
-    }
+}
 
-    /// The image ID.
-    pub fn id(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::ID)
-    }
-    /// The image number.
-    pub fn number(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::NUMBER)
-    }
-    /// Image width in pixels.
-    pub fn width(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::WIDTH)
-    }
-    /// Image height in pixels.
-    pub fn height(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsImageData::HEIGHT)
-    }
-
+impl Image<'_> {
     /// A value that changes whenever this image's pixels may have changed.
     ///
     /// When a program sends the image or replaces it, and when an animation
@@ -359,58 +335,270 @@ impl<'g> Image<'g> {
     /// and [`Image::data`] starts returning the pixels. [`Image::generation`]
     /// changes when that happens, so read [`Image::data`] again then.
     pub fn generation(&self) -> Result<u64> {
-        self.get(ffi::KittyGraphicsImageData::GENERATION)
+        self.get::<keys::Generation>(())
+    }
+}
+impl value::sealed::Sealed for Image<'_> {}
+impl value::Source for Image<'_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_image_get(
+                self.inner.as_raw(),
+                G::TAG,
+                value.as_mut_ptr().cast(),
+            )
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl value::MultiSource for Image<'_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_image_get_multi(
+                self.inner.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+
+/// Accessor keys for [`Graphics`], [`Image`], and [`PlacementIteration`].
+pub mod keys {
+    use crate::{error::Error, ffi, value};
+
+    /// Key type for [`Graphics`](super::Graphics) and [`Image`](super::Image).
+    ///
+    /// Corresponding getters: [`Graphics::generation`](super::Graphics::generation),
+    /// [`Image::generation`](super::Image::generation).
+    #[derive(Debug, Clone, Copy)]
+    pub struct Generation;
+    impl value::sealed::Sealed for Generation {}
+    impl value::Key<super::Graphics<'_>> for Generation {
+        type Seed = ();
+        type CVal = u64;
+        type Value<'src> = u64;
+    }
+    impl value::AutoGetter<super::Graphics<'_>> for Generation {
+        const TAG: std::ffi::c_int = ffi::KittyGraphicsData::GENERATION;
+    }
+    impl value::Key<super::Image<'_>> for Generation {
+        type Seed = ();
+        type CVal = u64;
+        type Value<'src> = u64;
+    }
+    impl value::AutoGetter<super::Image<'_>> for Generation {
+        const TAG: std::ffi::c_int = ffi::KittyGraphicsImageData::GENERATION;
     }
 
-    /// Pixel format of the image.
-    pub fn format(&self) -> Result<ImageFormat> {
-        self.get::<ffi::KittyImageFormat::Type>(ffi::KittyGraphicsImageData::FORMAT)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
-    /// Compression of the image.
-    pub fn compression(&self) -> Result<Compression> {
-        self.get::<ffi::KittyImageCompression::Type>(ffi::KittyGraphicsImageData::COMPRESSION)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
+    value::keys! {
+        impl<'g> super::Image<'g> {
+            tags get = KittyGraphicsImageData, set = DoesntExist;
+
+            Id: u32 {
+                get {
+                    /// The image ID.
+                    ID as id
+                }
+            }
+            Number: u32 {
+                get {
+                    /// The image number.
+                    NUMBER as number
+                }
+            }
+            Width: u32 {
+                get {
+                    /// Image width in pixels.
+                    WIDTH as width
+                }
+            }
+            Height: u32 {
+                get {
+                    /// Image height in pixels.
+                    HEIGHT as height
+                }
+            }
+            Format: super::ImageFormat = ffi::KittyImageFormat::Type {
+                get {
+                    /// Pixel format of the image.
+                    FORMAT as format |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Compression: super::Compression = ffi::KittyImageCompression::Type {
+                get {
+                    /// Compression of the image.
+                    COMPRESSION as compression |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Data: &'g [u8] = ffi::String {
+                get {
+                    /// The image's pixel data.
+                    ///
+                    /// Valid as long as the underlying terminal and graphics storage
+                    /// are not mutated.
+                    ///
+                    /// Returns `None` if the image's pixels have not arrived yet. The expected
+                    /// size is still available through [`Image::expected_len`].
+                    ///
+                    /// The data is always fully decoded, uncompressed pixels in the format
+                    /// reported by [`Image::format`]: zlib payloads are inflated and PNG
+                    /// payloads are decoded to RGBA at transmission time, before the image
+                    /// is stored. Consumers can upload this directly to the GPU without any
+                    /// decode step.
+                    ///
+                    /// For an animated image (Kitty graphics animation, actions a=f/a=a) this
+                    /// is the pixel data of the current animation frame. The image's
+                    /// [generation](super::Image::generation) changes whenever the current frame
+                    /// changes, so generation-keyed caches remain coherent.
+                    ///
+                    /// [`Image::format`]: super::Image::format
+                    /// [`Image::expected_len`]: super::Image::expected_len
+                    PIXELS as data (optional) |v| Ok(Some(unsafe {
+                        // SAFETY: The pixels remain valid until the terminal is
+                        // mutated, and `'t` borrows the terminal immutably.
+                        v.to_bytes()
+                    }))
+                }
+            }
+            ExpectedLen: usize {
+                get {
+                    /// The size of the image's pixel data in bytes, which is
+                    /// `width * height * bytes per pixel` for the reported format.
+                    ///
+                    /// This is available even before the pixels arrive, when [`Image::data`]
+                    /// still returns `None`. In that case the image already counts this many
+                    /// bytes against the storage limit. Once the pixels arrive, this equals
+                    /// the length of [`Image::data`].
+                    ///
+                    /// [`Image::data`]: super::Image::data
+                    EXPECTED_LEN as expected_len
+                }
+            }
+        }
     }
 
-    /// The image's pixel data.
-    ///
-    /// Valid as long as the underlying terminal and graphics storage
-    /// are not mutated.
-    ///
-    /// Returns `None` if the image's pixels have not arrived yet. The expected
-    /// size is still available through [`Image::expected_len`].
-    ///
-    /// The data is always fully decoded, uncompressed pixels in the format
-    /// reported by [`Image::format`]: zlib payloads are inflated and PNG
-    /// payloads are decoded to RGBA at transmission time, before the image
-    /// is stored. Consumers can upload this directly to the GPU without any
-    /// decode step.
-    ///
-    /// For an animated image (Kitty graphics animation, actions a=f/a=a) this
-    /// is the pixel data of the current animation frame. The image's
-    /// [generation](Image::generation) changes whenever the current frame
-    /// changes, so generation-keyed caches remain coherent.
-    pub fn data(&self) -> Result<Option<&'g [u8]>> {
-        self.get_optional::<ffi::String>(ffi::KittyGraphicsImageData::PIXELS)
-            .map(|pixels| {
-                pixels.map(|pixels| {
-                    // SAFETY: The pixels remain valid until the terminal is
-                    // mutated, and `'t` borrows the terminal immutably.
-                    unsafe { pixels.to_bytes() }
-                })
-            })
-    }
+    value::keys! {
+        impl<'t, 'alloc> super::PlacementIteration<'t, 'alloc> {
+            tags get = KittyGraphicsPlacementData, set = KittyGraphicsPlacementIteratorOption;
 
-    /// The size of the image's pixel data in bytes, which is
-    /// `width * height * bytes per pixel` for the reported format.
-    ///
-    /// This is available even before the pixels arrive, when [`Image::data`]
-    /// still returns `None`. In that case the image already counts this many
-    /// bytes against the storage limit. Once the pixels arrive, this equals
-    /// the length of [`Image::data`].
-    pub fn expected_len(&self) -> Result<usize> {
-        self.get(ffi::KittyGraphicsImageData::EXPECTED_LEN)
+            ImageId: u32 {
+                get {
+                    /// The image ID this placement belongs to.
+                    IMAGE_ID as image_id
+                }
+            }
+            PlacementId: u32 {
+                get {
+                    /// The placement ID.
+                    PLACEMENT_ID as placement_id
+                }
+            }
+            IsVirtual: bool {
+                get {
+                    /// Whether this is a virtual placement, which a program shows with
+                    /// Unicode placeholder cells.
+                    ///
+                    /// A virtual placement appears wherever its placeholder cells are, so the
+                    /// storage has no position for it. The render state's image list
+                    /// positions it from its cells like any other placement, so a renderer
+                    /// doesn't need to check this. See [Placeholders].
+                    ///
+                    #[doc = crate::guide_ref!("Placeholders", "images", "placeholders")]
+                    IS_VIRTUAL as is_virtual
+                }
+            }
+            XOffset: u32 {
+                get {
+                    /// Pixel offset from the left edge of the cell.
+                    X_OFFSET as x_offset
+                }
+            }
+            YOffset: u32 {
+                get {
+                    /// Pixel offset from the top edge of the cell.
+                    Y_OFFSET as y_offset
+                }
+            }
+            SourceX: u32 {
+                get {
+                    /// Source rectangle x origin in pixels.
+                    SOURCE_X as source_x
+                }
+            }
+            SourceY: u32 {
+                get {
+                    /// Source rectangle y origin in pixels.
+                    SOURCE_Y as source_y
+                }
+            }
+            SourceWidth: u32 {
+                get {
+                    /// Source rectangle width in pixels (0 = full image width).
+                    SOURCE_WIDTH as source_width
+                }
+            }
+            SourceHeight: u32 {
+                get {
+                    /// Source rectangle height in pixels (0 = full image height).
+                    SOURCE_HEIGHT as source_height
+                }
+            }
+            Columns: u32 {
+                get {
+                    /// Number of columns this placement occupies.
+                    COLUMNS as columns
+                }
+            }
+            Rows: u32 {
+                get {
+                    /// Number of rows this placement occupies.
+                    ROWS as rows
+                }
+            }
+            Z: i32 {
+                get {
+                    /// Z-index for this placement.
+                    Z as z
+                }
+            }
+            Layer: super::Layer = u32 {
+                set {
+                    /// Only return placements in the selected layers. See [`Layer`].
+                    ///
+                    /// Passing `None` or an empty mask disables the filter and visits
+                    /// every placement. Unknown bits return [`Error::InvalidValue`] and
+                    /// keep the current filter.
+                    LAYER as set_layer |v| Ok(v.bits())
+                }
+            }
+        }
     }
 }
 
@@ -487,49 +675,6 @@ impl<'t> PlacementIteration<'t, '_> {
         } else {
             None
         }
-    }
-
-    fn set<T>(
-        &self,
-        tag: ffi::KittyGraphicsPlacementIteratorOption::Type,
-        value: &T,
-    ) -> Result<()> {
-        crate::sys::GATE.freeze();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_placement_iterator_set(
-                self.iterator.inner.as_raw(),
-                tag,
-                std::ptr::from_ref(value).cast(),
-            )
-        };
-        from_result(result)
-    }
-    fn get<T>(&self, tag: ffi::KittyGraphicsPlacementData::Type) -> Result<T> {
-        crate::sys::GATE.freeze();
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_kitty_graphics_placement_get(
-                self.iterator.inner.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        // Since we manually model every possible query, this should never fail.
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
-
-    /// Only return placements in the selected layers. See [`Layer`].
-    ///
-    /// An empty mask disables the filter and visits every placement.
-    /// Unknown bits return [`Error::InvalidValue`] and keep the current filter.
-    pub fn set_layer(&mut self, layer: Layer) -> Result<&mut Self> {
-        self.set::<u32>(
-            ffi::KittyGraphicsPlacementIteratorOption::LAYER,
-            &layer.bits(),
-        )?;
-        Ok(self)
     }
 
     /// Compute the rendered pixel size of the current placement.
@@ -693,62 +838,71 @@ impl<'t> PlacementIteration<'t, '_> {
         from_result(result)?;
         PlacementRenderInfo::from_raw(info)
     }
+}
 
-    /// The image ID this placement belongs to.
-    pub fn image_id(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::IMAGE_ID)
+impl value::sealed::Sealed for PlacementIteration<'_, '_> {}
+impl value::Source for PlacementIteration<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_placement_get(
+                self.iterator.inner.as_raw(),
+                G::TAG,
+                value.as_mut_ptr().cast(),
+            )
+        };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
-    /// The image ID this placement belongs to.
-    pub fn placement_id(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::PLACEMENT_ID)
+}
+impl value::MultiSource for PlacementIteration<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_kitty_graphics_placement_get_multi(
+                self.iterator.inner.as_raw(),
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
     }
-    /// Whether this is a virtual placement, which a program shows with
-    /// Unicode placeholder cells.
-    ///
-    /// A virtual placement appears wherever its placeholder cells are, so the
-    /// storage has no position for it. The render state's image list
-    /// positions it from its cells like any other placement, so a renderer
-    /// doesn't need to check this. See [Placeholders].
-    ///
-    #[doc = crate::guide_ref!("Placeholders", "images", "placeholders")]
-    pub fn is_virtual(&self) -> Result<bool> {
-        self.get(ffi::KittyGraphicsPlacementData::IS_VIRTUAL)
-    }
-    /// Pixel offset from the left edge of the cell.
-    pub fn x_offset(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::X_OFFSET)
-    }
-    /// Pixel offset from the top edge of the cell.
-    pub fn y_offset(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::Y_OFFSET)
-    }
-    /// Source rectangle x origin in pixels.
-    pub fn source_x(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_X)
-    }
-    /// Source rectangle y origin in pixels.
-    pub fn source_y(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_Y)
-    }
-    /// Source rectangle width in pixels (0 = full image width).
-    pub fn source_width(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_WIDTH)
-    }
-    /// Source rectangle height in pixels (0 = full image height).
-    pub fn source_height(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::SOURCE_HEIGHT)
-    }
-    /// Number of columns this placement occupies.
-    pub fn columns(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::COLUMNS)
-    }
-    /// Number of rows this placement occupies.
-    pub fn rows(&self) -> Result<u32> {
-        self.get(ffi::KittyGraphicsPlacementData::ROWS)
-    }
-    /// Z-index for this placement.
-    pub fn z(&self) -> Result<i32> {
-        self.get(ffi::KittyGraphicsPlacementData::Z)
+}
+impl value::Target for PlacementIteration<'_, '_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_kitty_graphics_placement_iterator_set(
+                self.iterator.inner.as_raw(),
+                S::TAG,
+                v.cast(),
+            )
+        })
     }
 }
 

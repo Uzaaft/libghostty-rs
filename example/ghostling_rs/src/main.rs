@@ -170,8 +170,8 @@ async fn main() -> Result<()> {
     // cursor, styles, modes) but knows nothing about the pty or the window.
     let mut terminal = Terminal::new(cols, rows)?;
     terminal
-        .set_scrollback_max_lines(Some(1000))?
-        .set_terminfo_name(TERM)?;
+        .set_scrollback_max_lines(1000)?
+        .set_terminfo_name(TERM.as_bytes())?;
 
     // The terminal options don't include cell pixel dimensions, so
     // issue an initial resize to set them.  Kitty image sizes depend on
@@ -182,13 +182,13 @@ async fn main() -> Result<()> {
     terminal
         // Enable Kitty graphics by setting a storage limit.  Without this the
         // terminal rejects all image data.  64 MiB is a generous default.
-        .set_kitty_image_storage_limit(Some(64 * 1024 * 1024))?
+        .set_kitty_image_storage_limit(64 * 1024 * 1024)?
         // Allow images to be transmitted via file, temp file, and shared
         // memory mediums in addition to the default inline (direct) medium.
         // The temp file medium is restricted to the system temp directory.
-        .set_kitty_image_from_file_allowed(true)?
-        .set_kitty_image_temp_file_dir(Some(&std::env::temp_dir()))?
-        .set_kitty_image_from_shared_mem_allowed(true)?;
+        .allow_kitty_image_from_file(true)?
+        .set_kitty_image_temp_file_dir(&*std::env::temp_dir())?
+        .allow_kitty_image_from_shared_mem(true)?;
 
     // Register effects so the terminal can respond to VT queries (device
     // attributes, mode reports, size queries, etc.) that programs like
@@ -1267,7 +1267,8 @@ impl SelectionState<'_> {
 
     /// Whether we currently have a selection and the mouse is kept down.
     fn is_selecting(&self, terminal: &Terminal<'_>) -> Result<bool> {
-        Ok(self.gesture.click_count(terminal)? > 0 && is_mouse_button_down(MouseButton::Left))
+        Ok(self.gesture.query(terminal).click_count()? > 0
+            && is_mouse_button_down(MouseButton::Left))
     }
 
     /// Update the selection state upon a left click.
@@ -1283,7 +1284,7 @@ impl SelectionState<'_> {
 
         terminal.set_selection(
             self.press_event
-                .set_repeat_distance(dims.cell_width.into())?
+                .set_repeat_distance(dims.cell_width as f64)?
                 .set_time(self.start_time.elapsed())?
                 .set_position(x.into(), y.into())?
                 .apply(&mut self.gesture, terminal, grid_ref)?,

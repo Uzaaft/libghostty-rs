@@ -111,10 +111,10 @@ and a column reflow that needs fewer rows reveals it too.
 Most programs want this and can skip this section. But if your pty keeps its own
 screen buffer without scrollback, it can't pull rows back, and it will disagree
 with the terminal about the screen after a resize. Windows ConPTY is the case
-that needs this. Call [`Terminal::set_resize_pull_scrollback()`] with false:
+that needs this. Call [`Terminal::enable_resize_pull_scrollback()`] with false:
 
 ```rust,ignore
-terminal.set_resize_pull_scrollback(false)?;
+terminal.enable_resize_pull_scrollback(false)?;
 ```
 
 Now growing the rows always appends blank rows at the bottom, and a column

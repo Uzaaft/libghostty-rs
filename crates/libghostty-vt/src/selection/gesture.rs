@@ -9,16 +9,17 @@
 //! [`Selection`] is a snapshot; the embedder decides whether to render it,
 //! format/copy it, or install it as the terminal's active selection.
 
-use std::{mem::MaybeUninit, time::Duration};
+use std::marker::PhantomData;
 
 use crate::{
     alloc::{Allocator, Object},
-    error::{Error, Result, from_optional_result, from_result},
+    error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
     ffi,
     grid_ref::GridRef,
     point,
     selection::Selection,
     terminal::Terminal,
+    value::{self, Target},
 };
 
 #[doc(inline)]
@@ -67,20 +68,16 @@ impl<'alloc> Gesture<'alloc> {
         })
     }
 
-    fn get<T>(&self, terminal: &Terminal<'_>, tag: ffi::SelectionGestureData::Type) -> Result<T> {
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe {
-            ffi::ghostty_selection_gesture_get(
-                self.inner.as_raw(),
-                terminal.inner.as_raw(),
-                tag,
-                value.as_mut_ptr().cast(),
-            )
-        };
-        from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
+    /// Bind this gesture to a [`Terminal`] for querying gesture state.
+    #[must_use]
+    pub fn query<'g, 't>(&'g self, terminal: &'t Terminal<'_>) -> Query<'g, 't> {
+        Query {
+            gesture: self.inner.as_raw(),
+            terminal: terminal.inner.as_raw(),
+            _phan: PhantomData,
+        }
     }
+
     /// Reset any active selection gesture state.
     ///
     /// This cancels the active click sequence and releases any tracked terminal
@@ -90,48 +87,70 @@ impl<'alloc> Gesture<'alloc> {
             ffi::ghostty_selection_gesture_reset(self.inner.as_raw(), terminal.inner.as_raw());
         }
     }
+}
 
-    /// Get the current click count. 0 means inactive.
-    pub fn click_count(&self, terminal: &Terminal<'_>) -> Result<u8> {
-        self.get(terminal, ffi::SelectionGestureData::CLICK_COUNT)
-    }
-    /// Whether the current/last left-click gesture has dragged.
-    pub fn dragged(&self, terminal: &Terminal<'_>) -> Result<bool> {
-        self.get(terminal, ffi::SelectionGestureData::DRAGGED)
-    }
-    /// Get the current autoscroll request.
-    pub fn autoscroll(&self, terminal: &Terminal<'_>) -> Result<Autoscroll> {
-        let v = self.get::<ffi::SelectionGestureAutoscroll::Type>(
-            terminal,
-            ffi::SelectionGestureData::AUTOSCROLL,
-        )?;
-        Autoscroll::try_from(v).map_err(|_| Error::Unsupported)
-    }
-    /// Get the current gesture behavior.
-    pub fn behavior(&self, terminal: &Terminal<'_>) -> Result<Behavior> {
-        let v = self.get::<ffi::SelectionGestureBehavior::Type>(
-            terminal,
-            ffi::SelectionGestureData::BEHAVIOR,
-        )?;
-        Behavior::try_from(v).map_err(|_| Error::Unsupported)
-    }
-    /// Get the current left-click anchor.
-    ///
-    /// Returns `None` if there is no valid active anchor.
-    pub fn anchor<'t>(&self, terminal: &'t Terminal<'_>) -> Result<Option<GridRef<'t>>> {
-        let mut grid_ref = ffi::GridRef::default();
+/// A [`Gesture`] bound to a [`Terminal`] for querying gesture state.
+///
+/// Obtain one with [`Gesture::query`]. Also implements
+/// [`Source`](value::Source) and [`MultiSource`](value::MultiSource) for
+/// batched queries.
+#[derive(Clone, Copy, Debug)]
+pub struct Query<'g, 't> {
+    gesture: ffi::SelectionGesture,
+    terminal: ffi::Terminal,
+    _phan: PhantomData<(&'g Gesture<'static>, &'t Terminal<'static>)>,
+}
+
+impl value::sealed::Sealed for Query<'_, '_> {}
+impl value::Source for Query<'_, '_> {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
         let result = unsafe {
             ffi::ghostty_selection_gesture_get(
-                self.inner.as_raw(),
-                terminal.inner.as_raw(),
-                ffi::SelectionGestureData::ANCHOR,
-                (&raw mut grid_ref).cast(),
+                self.gesture,
+                self.terminal,
+                G::TAG,
+                value.as_mut_ptr().cast(),
             )
         };
-        let grid_ref = from_optional_result(result, grid_ref)?;
-        // SAFETY: We trust libghostty to return a GridRef
-        // with the correct lifetime requirements.
-        Ok(grid_ref.map(|v| unsafe { GridRef::from_raw(v) }))
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl value::MultiSource for Query<'_, '_> {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_selection_gesture_get_multi(
+                self.gesture,
+                self.terminal,
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
+        from_result(result)?;
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
     }
 }
 impl Drop for Gesture<'_> {
@@ -169,16 +188,20 @@ impl Event<'_> {
         })
     }
 
+    unsafe fn set_ptr(
+        &self,
+        field: ffi::SelectionGestureEventOption::Type,
+        v: *const std::ffi::c_void,
+    ) -> Result<()> {
+        crate::sys::GATE.freeze();
+        let result =
+            unsafe { ffi::ghostty_selection_gesture_event_set(self.inner.as_raw(), field, v) };
+        from_result(result)
+    }
+
     fn set<T>(&mut self, field: ffi::SelectionGestureEventOption::Type, v: &T) -> Result<()> {
-        let result = unsafe {
-            ffi::ghostty_selection_gesture_event_set(
-                self.inner.as_raw(),
-                field,
-                std::ptr::from_ref(v).cast(),
-            )
-        };
-        from_result(result)?;
-        Ok(())
+        // SAFETY: `v` points to a valid value for `field`.
+        unsafe { self.set_ptr(field, std::ptr::from_ref(v).cast()) }
     }
 
     fn unset(&mut self, field: ffi::SelectionGestureEventOption::Type) -> Result<()> {
@@ -250,73 +273,7 @@ impl<'alloc> PressEvent<'alloc> {
     /// Set the surface-space pointer position.
     #[inline]
     pub fn set_position(&mut self, x: f64, y: f64) -> Result<&mut Self> {
-        let value = ffi::SurfacePosition { x, y };
-        self.base
-            .set(ffi::SelectionGestureEventOption::POSITION, &value)?;
-        Ok(self)
-    }
-
-    /// Set the maximum repeat-click distance in pixels.
-    #[inline]
-    pub fn set_repeat_distance(&mut self, value: f64) -> Result<&mut Self> {
-        self.base
-            .set(ffi::SelectionGestureEventOption::REPEAT_DISTANCE, &value)?;
-        Ok(self)
-    }
-
-    /// Set the monotonic event time.
-    ///
-    /// If unset, press treats the event as untimed and only single-click behavior
-    /// is available.
-    ///
-    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
-    /// that.
-    #[inline]
-    pub fn set_time(&mut self, value: Duration) -> Result<&mut Self> {
-        let nanos = u64::try_from(value.as_nanos()).unwrap_or(u64::MAX);
-        self.base
-            .set(ffi::SelectionGestureEventOption::TIME_NS, &nanos)?;
-        Ok(self)
-    }
-
-    /// Set the maximum interval between repeat clicks.
-    ///
-    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
-    /// that.
-    #[inline]
-    pub fn set_repeat_interval(&mut self, value: Duration) -> Result<&mut Self> {
-        let nanos = u64::try_from(value.as_nanos()).unwrap_or(u64::MAX);
-        self.base
-            .set(ffi::SelectionGestureEventOption::REPEAT_INTERVAL_NS, &nanos)?;
-        Ok(self)
-    }
-
-    /// Set the word-boundary codepoints.
-    ///
-    /// The codepoints are copied into event-owned storage when set.
-    /// If unset, operations that need word boundaries use Ghostty's defaults.
-    #[inline]
-    pub fn set_word_boundary_codepoints(&mut self, value: &[char]) -> Result<&mut Self> {
-        let cp = ffi::Codepoints {
-            // It is safe to cast char -> u32 in a readonly fashion.
-            ptr: value.as_ptr().cast(),
-            len: value.len(),
-        };
-
-        self.base.set(
-            ffi::SelectionGestureEventOption::WORD_BOUNDARY_CODEPOINTS,
-            &cp,
-        )?;
-        Ok(self)
-    }
-
-    /// Set the selection behavior table.
-    ///
-    /// If unset, press uses the default behavior table: cell, word, line.
-    #[inline]
-    pub fn set_behaviors(&mut self, value: &Behaviors) -> Result<&mut Self> {
-        self.base
-            .set(ffi::SelectionGestureEventOption::BEHAVIORS, &value.inner)?;
+        self.set::<keys::Position>((), (x, y))?;
         Ok(self)
     }
 
@@ -331,6 +288,16 @@ impl<'alloc> PressEvent<'alloc> {
         self.base
             .set(ffi::SelectionGestureEventOption::REF, &grid_ref.inner)?;
         self.base.apply(gesture, terminal)
+    }
+}
+
+impl value::sealed::Sealed for PressEvent<'_> {}
+impl value::Target for PressEvent<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        unsafe { self.base.set_ptr(S::TAG, v.cast()) }
     }
 }
 
@@ -414,36 +381,7 @@ impl<'alloc> DragEvent<'alloc> {
     /// Set the surface-space pointer position.
     #[inline]
     pub fn set_position(&mut self, x: f64, y: f64) -> Result<&mut Self> {
-        let value = ffi::SurfacePosition { x, y };
-        self.base
-            .set(ffi::SelectionGestureEventOption::POSITION, &value)?;
-        Ok(self)
-    }
-
-    /// Set the whether this drag should produce a rectangular selection.
-    #[inline]
-    pub fn set_rectangle(&mut self, value: bool) -> Result<&mut Self> {
-        self.base
-            .set(ffi::SelectionGestureEventOption::RECTANGLE, &value)?;
-        Ok(self)
-    }
-
-    /// Set the word-boundary codepoints.
-    ///
-    /// The codepoints are copied into event-owned storage when set.
-    /// If unset, operations that need word boundaries use Ghostty's defaults.
-    #[inline]
-    pub fn set_word_boundary_codepoints(&mut self, value: &[char]) -> Result<&mut Self> {
-        let cp = ffi::Codepoints {
-            // It is safe to cast char -> u32 in a readonly fashion.
-            ptr: value.as_ptr().cast(),
-            len: value.len(),
-        };
-
-        self.base.set(
-            ffi::SelectionGestureEventOption::WORD_BOUNDARY_CODEPOINTS,
-            &cp,
-        )?;
+        self.set::<keys::Position>((), (x, y))?;
         Ok(self)
     }
 
@@ -461,6 +399,16 @@ impl<'alloc> DragEvent<'alloc> {
         self.base
             .set(ffi::SelectionGestureEventOption::GEOMETRY, &geometry)?;
         self.base.apply(gesture, terminal)
+    }
+}
+
+impl value::sealed::Sealed for DragEvent<'_> {}
+impl value::Target for DragEvent<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        unsafe { self.base.set_ptr(S::TAG, v.cast()) }
     }
 }
 
@@ -497,36 +445,7 @@ impl<'alloc> AutoscrollTickEvent<'alloc> {
     /// Set the surface-space pointer position.
     #[inline]
     pub fn set_position(&mut self, x: f64, y: f64) -> Result<&mut Self> {
-        let value = ffi::SurfacePosition { x, y };
-        self.base
-            .set(ffi::SelectionGestureEventOption::POSITION, &value)?;
-        Ok(self)
-    }
-
-    /// Set the whether this drag should produce a rectangular selection.
-    #[inline]
-    pub fn set_rectangle(&mut self, value: bool) -> Result<&mut Self> {
-        self.base
-            .set(ffi::SelectionGestureEventOption::RECTANGLE, &value)?;
-        Ok(self)
-    }
-
-    /// Set the word-boundary codepoints.
-    ///
-    /// The codepoints are copied into event-owned storage when set.
-    /// If unset, operations that need word boundaries use Ghostty's defaults.
-    #[inline]
-    pub fn set_word_boundary_codepoints(&mut self, value: &[char]) -> Result<&mut Self> {
-        let cp = ffi::Codepoints {
-            // It is safe to cast char -> u32 in a readonly fashion.
-            ptr: value.as_ptr().cast(),
-            len: value.len(),
-        };
-
-        self.base.set(
-            ffi::SelectionGestureEventOption::WORD_BOUNDARY_CODEPOINTS,
-            &cp,
-        )?;
+        self.set::<keys::Position>((), (x, y))?;
         Ok(self)
     }
 
@@ -545,6 +464,16 @@ impl<'alloc> AutoscrollTickEvent<'alloc> {
         self.base
             .set(ffi::SelectionGestureEventOption::GEOMETRY, &geometry)?;
         self.base.apply(gesture, terminal)
+    }
+}
+
+impl value::sealed::Sealed for AutoscrollTickEvent<'_> {}
+impl value::Target for AutoscrollTickEvent<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        unsafe { self.base.set_ptr(S::TAG, v.cast()) }
     }
 }
 
@@ -576,25 +505,6 @@ impl<'alloc> DeepPressEvent<'alloc> {
         })
     }
 
-    /// Set the word-boundary codepoints.
-    ///
-    /// The codepoints are copied into event-owned storage when set.
-    /// If unset, operations that need word boundaries use Ghostty's defaults.
-    #[inline]
-    pub fn set_word_boundary_codepoints(&mut self, value: &[char]) -> Result<&mut Self> {
-        let cp = ffi::Codepoints {
-            // It is safe to cast char -> u32 in a readonly fashion.
-            ptr: value.as_ptr().cast(),
-            len: value.len(),
-        };
-
-        self.base.set(
-            ffi::SelectionGestureEventOption::WORD_BOUNDARY_CODEPOINTS,
-            &cp,
-        )?;
-        Ok(self)
-    }
-
     /// Apply a selection gesture deep press event and return the resulting selection snapshot.
     #[inline]
     pub fn apply<'t>(
@@ -603,6 +513,162 @@ impl<'alloc> DeepPressEvent<'alloc> {
         terminal: &'t Terminal<'_>,
     ) -> Result<Option<Selection<'t>>> {
         self.base.apply(gesture, terminal)
+    }
+}
+
+impl value::sealed::Sealed for DeepPressEvent<'_> {}
+impl value::Target for DeepPressEvent<'_> {
+    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    where
+        S: value::Setter<Self>,
+    {
+        unsafe { self.base.set_ptr(S::TAG, v.cast()) }
+    }
+}
+
+/// Accessor keys for [`Query`] and selection gesture events ([`PressEvent`],
+/// [`DragEvent`], [`AutoscrollTickEvent`], and [`DeepPressEvent`]).
+pub mod keys {
+    use std::time::Duration;
+
+    use crate::{error::Error, ffi, grid_ref::GridRef, value};
+
+    value::keys! {
+        impl<'g, 't> super::Query<'g, 't> {
+            tags get = SelectionGestureData, set = DoesntExist;
+
+            ClickCount: u8 {
+                get {
+                    /// Get the current click count. 0 means inactive.
+                    CLICK_COUNT as click_count
+                }
+            }
+            Dragged: bool {
+                get {
+                    /// Whether the current/last left-click gesture has dragged.
+                    DRAGGED as dragged
+                }
+            }
+            Autoscroll: super::Autoscroll = ffi::SelectionGestureAutoscroll::Type {
+                get {
+                    /// Get the current autoscroll request.
+                    AUTOSCROLL as autoscroll |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Behavior: super::Behavior = ffi::SelectionGestureBehavior::Type {
+                get {
+                    /// Get the current gesture behavior.
+                    BEHAVIOR as behavior |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Anchor: GridRef<'t> = ffi::GridRef {
+                get {
+                    /// Get the current left-click anchor.
+                    ///
+                    /// Returns `None` if there is no valid active anchor.
+                    ANCHOR as anchor (optional) |v| Ok(Some(unsafe {
+                        // SAFETY: We trust libghostty to return a GridRef valid
+                        // for the terminal borrow `'t`.
+                        GridRef::from_raw(v)
+                    }))
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> super::PressEvent<'alloc> {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            RepeatDistance: f64 {
+                set {
+                    /// Set the maximum repeat-click distance in pixels.
+                    REPEAT_DISTANCE as set_repeat_distance
+                }
+            }
+            Time: Duration = u64 {
+                set {
+                    /// Set the monotonic event time.
+                    ///
+                    /// If unset or `None`, press treats the event as untimed and only
+                    /// single-click behavior is available.
+                    ///
+                    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
+                    /// that.
+                    TIME_NS as set_time |v| Ok(u64::try_from(v.as_nanos()).unwrap_or(u64::MAX))
+                }
+            }
+            RepeatInterval: Duration = u64 {
+                set {
+                    /// Set the maximum interval between repeat clicks.
+                    ///
+                    /// Intervals above [`u64::MAX`] nanoseconds in length are clamped to
+                    /// that.
+                    REPEAT_INTERVAL_NS as set_repeat_interval |v| {
+                        Ok(u64::try_from(v.as_nanos()).unwrap_or(u64::MAX))
+                    }
+                }
+            }
+            Behaviors<'s>: &'s super::Behaviors = ffi::SelectionGestureBehaviors {
+                set {
+                    /// Set the selection behavior table.
+                    ///
+                    /// If unset or `None`, press uses the default behavior table: cell, word, line.
+                    BEHAVIORS as set_behaviors |v| Ok(v.inner)
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> [super::PressEvent<'alloc>, super::DragEvent<'alloc>, super::AutoscrollTickEvent<'alloc>] {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            // Keep `set_position(x, y)` two-argument for API compatibility.
+            Position: (f64, f64) = ffi::SurfacePosition {
+                set {
+                    POSITION |v| Ok(ffi::SurfacePosition { x: v.0, y: v.1 })
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> [super::DragEvent<'alloc>, super::AutoscrollTickEvent<'alloc>] {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            Rectangle: bool {
+                set {
+                    /// Set whether this drag should produce a rectangular selection.
+                    RECTANGLE as set_rectangle
+                }
+            }
+        }
+    }
+
+    value::keys! {
+        impl<'alloc> [
+            super::PressEvent<'alloc>,
+            super::DragEvent<'alloc>,
+            super::AutoscrollTickEvent<'alloc>,
+            super::DeepPressEvent<'alloc>,
+        ] {
+            tags get = SelectionGestureEventOption, set = SelectionGestureEventOption;
+
+            WordBoundaryCodepoints<'s>: &'s [char] = ffi::Codepoints {
+                set {
+                    /// Set the word-boundary codepoints.
+                    ///
+                    /// The codepoints are copied into event-owned storage when set.
+                    /// If unset or `None`, operations that need word boundaries use Ghostty's defaults.
+                    WORD_BOUNDARY_CODEPOINTS as set_word_boundary_codepoints |v| Ok(ffi::Codepoints {
+                        // It is safe to cast char -> u32 in a readonly fashion.
+                        ptr: v.as_ptr().cast(),
+                        len: v.len(),
+                    })
+                }
+            }
+        }
     }
 }
 

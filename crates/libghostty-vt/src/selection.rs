@@ -25,6 +25,7 @@ use crate::{
     grid_ref::GridRef,
     point::Point,
     terminal::Terminal,
+    value::{Source, Target},
 };
 
 pub mod gesture;
@@ -221,6 +222,42 @@ impl<'t> Selection<'t> {
     }
 }
 
+pub(crate) mod terminal_keys {
+    use crate::{Terminal, error::Result, ffi, value};
+
+    /// Key type for [`Terminal<'alloc>`].
+    ///
+    /// Corresponding getter: [`Terminal<'alloc>::selection`]. Corresponding setter: [`Terminal<'alloc>::set_selection`].
+    #[derive(Debug, Clone, Copy)]
+    pub struct Selection;
+    impl value::sealed::Sealed for Selection {}
+    impl value::Key<Terminal<'_>> for Selection {
+        type Seed = ();
+        type CVal = ffi::Selection;
+        type Value<'src> = super::Selection<'src>;
+    }
+    impl value::Getter<Terminal<'_>> for Selection {
+        const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
+
+        fn from_cval<'src>(
+            src: &'src Terminal<'_>,
+            v: Self::CVal,
+        ) -> Result<Option<Self::Value<'src>>> {
+            Ok(Some(unsafe {
+                super::Selection::from_raw(src.inner.as_raw(), v)
+            }))
+        }
+    }
+    impl value::Setter<Terminal<'_>> for Selection {
+        const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
+
+        fn cval((): Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+            Ok(v.inner)
+        }
+    }
+    impl value::OptionalSetter<Terminal<'_>> for Selection {}
+}
+
 /// Methods related to [selections](crate::selection).
 impl Terminal<'_> {
     /// Get the active screen's current selection.
@@ -234,10 +271,8 @@ impl Terminal<'_> {
     ///
     /// Returns `Ok(None)` when there is no active selection.
     pub fn selection(&self) -> Result<Option<Selection<'_>>> {
-        self.get_optional::<ffi::Selection>(ffi::TerminalData::SELECTION)
-            .map(|v| v.map(|raw| unsafe { Selection::from_raw(self.inner.as_raw(), raw) }))
+        self.get_optional::<terminal_keys::Selection>(())
     }
-
     /// Set the active screen selection.
     ///
     /// The selection's grid references must be valid for this terminal's
@@ -247,11 +282,8 @@ impl Terminal<'_> {
     ///
     /// This function does not take `&mut self` since it does not invalidate
     /// any state that relies on the terminal.
-    pub fn set_selection(&self, selection: Option<Selection<'_>>) -> Result<&Self> {
-        self.set_optional(
-            ffi::TerminalOption::SELECTION,
-            selection.as_ref().map(|v| &v.inner),
-        )?;
+    pub fn set_selection(&self, sel: Option<Selection<'_>>) -> Result<&'_ Self> {
+        self.set_optional::<terminal_keys::Selection>((), sel)?;
         Ok(self)
     }
 

@@ -33,6 +33,15 @@ pub enum Error {
     Unsupported,
 }
 
+// Used in `crate::value` as a hypergeneric way to handle both infallible
+// and fallible conversions for AutoGetters and AutoSetters.
+// Is this cursed? Yes.
+impl From<std::convert::Infallible> for Error {
+    fn from(nope: std::convert::Infallible) -> Self {
+        nope
+    }
+}
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -75,6 +84,7 @@ pub(crate) fn from_optional_result_uninit<T>(
         ffi::Result::OUT_OF_MEMORY => Err(Error::OutOfMemory),
         ffi::Result::OUT_OF_SPACE => Err(Error::OutOfSpace { required: 0 }),
         ffi::Result::NO_VALUE => Ok(None),
+        ffi::Result::INVALID_VALUE => Err(Error::InvalidValue),
         ffi::Result::IO_ERROR => Err(Error::IoError),
         ffi::Result::REJECTED => Err(Error::Rejected),
         ffi::Result::LIMIT_EXCEEDED => Err(Error::LimitExceeded),
@@ -89,6 +99,7 @@ pub(crate) fn from_optional_result<T>(code: ffi::Result::Type, v: T) -> Result<O
         ffi::Result::OUT_OF_MEMORY => Err(Error::OutOfMemory),
         ffi::Result::OUT_OF_SPACE => Err(Error::OutOfSpace { required: 0 }),
         ffi::Result::NO_VALUE => Ok(None),
+        ffi::Result::INVALID_VALUE => Err(Error::InvalidValue),
         ffi::Result::IO_ERROR => Err(Error::IoError),
         ffi::Result::REJECTED => Err(Error::Rejected),
         ffi::Result::LIMIT_EXCEEDED => Err(Error::LimitExceeded),
@@ -117,6 +128,7 @@ pub(crate) fn from_optional_result_with_len(
         ffi::Result::OUT_OF_MEMORY => Err(Error::OutOfMemory),
         ffi::Result::OUT_OF_SPACE => Err(Error::OutOfSpace { required: len }),
         ffi::Result::NO_VALUE => Ok(None),
+        ffi::Result::INVALID_VALUE => Err(Error::InvalidValue),
         ffi::Result::IO_ERROR => Err(Error::IoError),
         ffi::Result::REJECTED => Err(Error::Rejected),
         ffi::Result::LIMIT_EXCEEDED => Err(Error::LimitExceeded),
