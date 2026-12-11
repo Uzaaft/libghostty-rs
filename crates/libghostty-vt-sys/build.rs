@@ -554,6 +554,7 @@ mod vendored {
             "x86_64-unknown-linux-musl" => "x86_64-linux-musl",
             "aarch64-unknown-linux-gnu" => "aarch64-linux-gnu",
             "aarch64-unknown-linux-musl" => "aarch64-linux-musl",
+            "armv7-unknown-linux-gnueabihf" => "arm-linux-gnueabihf",
             "aarch64-apple-darwin" => "aarch64-macos-none",
             "x86_64-apple-darwin" => "x86_64-macos-none",
             "x86_64-pc-windows-gnu" => "x86_64-windows-gnu",
