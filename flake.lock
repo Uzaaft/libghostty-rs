@@ -75,17 +75,17 @@
         "zon2nix": "zon2nix"
       },
       "locked": {
-        "lastModified": 1795542927,
-        "narHash": "sha256-/l6pAeGSLe2+ttGl/GvJJzXdHP8rg6wPhuKeyQ42QAo=",
+        "lastModified": 1796932325,
+        "narHash": "sha256-hRDIEARWdJJ46XNc8NIYT7jVFsB8dL/Vsye8zNywfoc=",
         "owner": "ghostty-org",
         "repo": "ghostty",
-        "rev": "573c4a21e02311ae87844af26b6a7a179f82858e",
+        "rev": "58deb5fb92503433c9da25047f9e7932b0ef1a2c",
         "type": "github"
       },
       "original": {
         "owner": "ghostty-org",
         "repo": "ghostty",
-        "rev": "573c4a21e02311ae87844af26b6a7a179f82858e",
+        "rev": "58deb5fb92503433c9da25047f9e7932b0ef1a2c",
         "type": "github"
       }
     },

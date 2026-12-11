@@ -968,6 +968,21 @@ mod layout_0 {
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {
+        ["Size of KeyEventWin32"][::core::mem::size_of::<KeyEventWin32>() - 8usize];
+        ["Alignment of KeyEventWin32"][::core::mem::align_of::<KeyEventWin32>() - 2usize];
+        ["Offset of field: KeyEventWin32::virtual_key"]
+            [::core::mem::offset_of!(KeyEventWin32, virtual_key) - 0usize];
+        ["Offset of field: KeyEventWin32::scan_code"]
+            [::core::mem::offset_of!(KeyEventWin32, scan_code) - 2usize];
+        ["Offset of field: KeyEventWin32::extended"]
+            [::core::mem::offset_of!(KeyEventWin32, extended) - 4usize];
+        ["Offset of field: KeyEventWin32::has_unicode_char"]
+            [::core::mem::offset_of!(KeyEventWin32, has_unicode_char) - 5usize];
+        ["Offset of field: KeyEventWin32::unicode_char"]
+            [::core::mem::offset_of!(KeyEventWin32, unicode_char) - 6usize];
+    };
+    #[allow(clippy::unnecessary_operation, clippy::identity_op)]
+    const _: () = {
         ["Size of MousePosition"][::core::mem::size_of::<MousePosition>() - 8usize];
         ["Alignment of MousePosition"][::core::mem::align_of::<MousePosition>() - 4usize];
         ["Offset of field: MousePosition::x"][::core::mem::offset_of!(MousePosition, x) - 0usize];
@@ -1847,6 +1862,21 @@ mod layout_1 {
         ["Offset of field: SysImage::data"][::core::mem::offset_of!(SysImage, data) - 8usize];
         ["Offset of field: SysImage::data_len"]
             [::core::mem::offset_of!(SysImage, data_len) - 12usize];
+    };
+    #[allow(clippy::unnecessary_operation, clippy::identity_op)]
+    const _: () = {
+        ["Size of KeyEventWin32"][::core::mem::size_of::<KeyEventWin32>() - 8usize];
+        ["Alignment of KeyEventWin32"][::core::mem::align_of::<KeyEventWin32>() - 2usize];
+        ["Offset of field: KeyEventWin32::virtual_key"]
+            [::core::mem::offset_of!(KeyEventWin32, virtual_key) - 0usize];
+        ["Offset of field: KeyEventWin32::scan_code"]
+            [::core::mem::offset_of!(KeyEventWin32, scan_code) - 2usize];
+        ["Offset of field: KeyEventWin32::extended"]
+            [::core::mem::offset_of!(KeyEventWin32, extended) - 4usize];
+        ["Offset of field: KeyEventWin32::has_unicode_char"]
+            [::core::mem::offset_of!(KeyEventWin32, has_unicode_char) - 5usize];
+        ["Offset of field: KeyEventWin32::unicode_char"]
+            [::core::mem::offset_of!(KeyEventWin32, unicode_char) - 6usize];
     };
     #[allow(clippy::unnecessary_operation, clippy::identity_op)]
     const _: () = {

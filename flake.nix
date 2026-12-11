@@ -19,8 +19,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     ghostty = {
-      # vt-1.0.2, pinned by commit so tag changes cannot alter the source.
-      url = "github:ghostty-org/ghostty/573c4a21e02311ae87844af26b6a7a179f82858e";
+      # vt-1.1.0, pinned by commit so tag changes cannot alter the source.
+      url = "github:ghostty-org/ghostty/58deb5fb92503433c9da25047f9e7932b0ef1a2c";
     };
   };
 
@@ -97,11 +97,11 @@
         ghosttyLib =
           if pkgs.stdenv.isDarwin
           then
-            assert ghostty.rev == "573c4a21e02311ae87844af26b6a7a179f82858e";
-              pkgs.runCommand "libghostty-vt-1.0.2-macos" {
+            assert ghostty.rev == "58deb5fb92503433c9da25047f9e7932b0ef1a2c";
+              pkgs.runCommand "libghostty-vt-1.1.0-macos" {
                 src = pkgs.fetchurl {
-                  url = "https://release.files.ghostty.org/libghostty-vt/1.0.2/ghostty-vt-1.0.2.xcframework.zip";
-                  sha256 = "sha256-FUdyCc6GrRyUTyF+klyErPeW7MUaunqTWqoad2mJC9Y=";
+                  url = "https://release.files.ghostty.org/libghostty-vt/1.1.0/ghostty-vt-1.1.0.xcframework.zip";
+                  sha256 = "sha256-tfOLQ4sVKpgU7LF7l7gwPmGlZTNhMDT0SGr0OV3vI2o=";
                 };
                 nativeBuildInputs = [pkgs.unzip];
               } ''
@@ -117,7 +117,7 @@
 
                 Name: libghostty-vt-static
                 Description: Ghostty VT library (static)
-                Version: 1.0.2
+                Version: 1.1.0
                 Libs: -L\''${libdir} -lghostty-vt
                 Cflags: -I\''${includedir}
                 EOF
