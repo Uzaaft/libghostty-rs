@@ -1010,14 +1010,25 @@ mod layout_0 {
             [::core::mem::offset_of!(Paste, allow_unsafe) - 48usize];
     };
 }
-#[cfg(all(
-    target_abi = "",
-    target_arch = "wasm32",
-    target_endian = "little",
-    target_env = "",
-    target_os = "unknown",
-    target_pointer_width = "32",
-    target_vendor = "unknown"
+#[cfg(any(
+    all(
+        target_abi = "eabihf",
+        target_arch = "arm",
+        target_endian = "little",
+        target_env = "gnu",
+        target_os = "linux",
+        target_pointer_width = "32",
+        target_vendor = "unknown"
+    ),
+    all(
+        target_abi = "",
+        target_arch = "wasm32",
+        target_endian = "little",
+        target_env = "",
+        target_os = "unknown",
+        target_pointer_width = "32",
+        target_vendor = "unknown"
+    )
 ))]
 mod layout_1 {
     use crate::bindings::*;

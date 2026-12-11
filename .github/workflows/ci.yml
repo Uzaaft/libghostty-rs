@@ -74,6 +74,10 @@ jobs:
         if: runner.os == 'macOS'
         run: nix develop -c cargo check --locked -p libghostty-vt-sys --features vendored --target aarch64-apple-ios
 
+      - name: Check armv7 vendored build
+        if: matrix.name == 'Linux x86_64'
+        run: nix develop -c cargo check --locked -p libghostty-vt --features vendored --target armv7-unknown-linux-gnueabihf
+
       - name: Test vendored source build
         if: matrix.name == 'Linux x86_64'
         run: nix develop -c cargo test --locked --workspace --all-targets --features libghostty-vt/vendored
