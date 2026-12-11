@@ -35,6 +35,8 @@ pub trait DecodePng: Sync + 'static {
     /// Return `None`, and the image is rejected. An image whose buffer comes
     /// from any allocator other than `alloc` is also rejected, as if decoding
     /// failed.
+    ///
+    /// A panic is treated as a failed decode. The decoder stays installed.
     fn decode_png<'alloc>(
         &self,
         alloc: &'alloc Allocator<'_>,
@@ -78,7 +80,15 @@ unsafe extern "C" fn trampoline(
     let alloc = unsafe { Allocator::from_raw(allocator) };
     let data = unsafe { std::slice::from_raw_parts(data, data_len) };
 
-    match decoder.decode_png(&alloc, data) {
+    // The PNG data comes straight from the pty, so any program the user
+    // runs can send it. Decoders may panic on malformed input (png 0.18.1
+    // does on a PLTE whose length is not a multiple of 3), and unwinding
+    // out of this `extern "C"` callback aborts the whole host. Treat a
+    // panic as a failed decode instead.
+    let image = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        decoder.decode_png(&alloc, data)
+    }));
+    match image.unwrap_or(None) {
         // libghostty frees the buffer with the allocator it passed
         // in, so a buffer from any other allocator would be freed
         // with the wrong one. `DecodePng` is a safe trait and
@@ -170,8 +180,8 @@ impl DecodePng for RustPngDecoder {
             (ColorType::GrayscaleAlpha, BitDepth::Eight) => (pixels.checked_mul(2)?, true),
             _ => return None,
         };
-        // Bail out instead of letting slicing panic below, since a panic
-        // here would abort through the `extern "C"` callback.
+        // Bail out instead of letting slicing panic below: `DecodePng`
+        // promises `None` on bad input, and callers may call this directly.
         if reader.output_buffer_size()? != decoded_len {
             return None;
         }
