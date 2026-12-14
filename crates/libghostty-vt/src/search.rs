@@ -483,7 +483,7 @@ impl value::MultiSource for Search<'_> {
     }
 }
 impl value::Target for Search<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {

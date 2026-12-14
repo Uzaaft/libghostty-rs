@@ -25,7 +25,7 @@ use crate::{
     grid_ref::GridRef,
     point::Point,
     terminal::Terminal,
-    value::{Source, Target},
+    value::Source,
 };
 
 pub mod gesture;
@@ -283,7 +283,16 @@ impl Terminal<'_> {
     /// This function does not take `&mut self` since it does not invalidate
     /// any state that relies on the terminal.
     pub fn set_selection(&self, sel: Option<Selection<'_>>) -> Result<&'_ Self> {
-        self.set_optional::<terminal_keys::Selection>((), sel)?;
+        crate::sys::GATE.freeze();
+        let ptr = sel
+            .as_ref()
+            .map_or(std::ptr::null(), |v| std::ptr::from_ref(&v.inner).cast());
+        // SAFETY: `ptr` is either NULL or points to a valid `ffi::Selection`;
+        // libghostty copies it immediately.
+        let result = unsafe {
+            ffi::ghostty_terminal_set(self.inner.as_raw(), ffi::TerminalOption::SELECTION, ptr)
+        };
+        from_result(result)?;
         Ok(self)
     }
 

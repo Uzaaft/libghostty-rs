@@ -156,7 +156,7 @@ impl Drop for Parser<'_> {
 
 impl value::sealed::Sealed for Parser<'_> {}
 impl value::Target for Parser<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {

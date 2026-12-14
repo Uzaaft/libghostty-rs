@@ -116,7 +116,7 @@ pub trait Target: sealed::Sealed {
     /// Caller must ensure that either `v` is null, or `v` points to a valid
     /// value of `S::CVal`, as expected by the C API.
     #[doc(hidden)]
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
         S: Setter<Self>;
 
@@ -124,7 +124,18 @@ pub trait Target: sealed::Sealed {
     ///
     /// Note that since all [`OptionalSetter`]s are also [`Setter`]s, an
     /// optional setter key can be set via either this method or [`Self::set_optional`].
-    fn set<S>(&self, seed: S::Seed, v: S::Value<'_>) -> Result<()>
+    ///
+    /// Mutating a target requires exclusive access, so a setter cannot invalidate
+    /// live borrows from the same object:
+    ///
+    /// ```compile_fail,E0502
+    /// use libghostty_vt::{Terminal, terminal::keys, value::Target};
+    /// let mut terminal = Terminal::new(80, 24).unwrap();
+    /// let title = terminal.title().unwrap();
+    /// terminal.set::<keys::Title>((), b"new title").unwrap();
+    /// let _ = title;
+    /// ```
+    fn set<S>(&mut self, seed: S::Seed, v: S::Value<'_>) -> Result<()>
     where
         S: Setter<Self>,
     {
@@ -137,7 +148,7 @@ pub trait Target: sealed::Sealed {
     /// Some keys may only implement [`Setter`] instead of [`OptionalSetter`]
     /// as the C API forbids setting them to a null value, which makes this method
     /// impossible to call with them. Use [`Self::set`] instead.
-    fn set_optional<S>(&self, seed: S::Seed, v: Option<S::Value<'_>>) -> Result<()>
+    fn set_optional<S>(&mut self, seed: S::Seed, v: Option<S::Value<'_>>) -> Result<()>
     where
         S: OptionalSetter<Self>,
     {

@@ -9,7 +9,7 @@ use crate::{
     ffi,
     screen::Cell,
     terminal::{CursorStyle, Terminal},
-    value::{self, Source, Target},
+    value::{self, Source},
 };
 
 /// Represents the state required to render a visible screen (a viewport) of
@@ -866,7 +866,7 @@ impl value::MultiSource for RenderState<'_> {
     }
 }
 impl value::Target for RenderState<'_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {
@@ -1592,7 +1592,15 @@ impl Snapshot<'_, '_> {
     pub fn set_dirty(&self, dirty: Dirty) -> Result<()> {
         // Takes `&self` so renderers can mark frames clean through a shared
         // snapshot handle (interior mutability of dirty flags only).
-        self.set::<keys::Dirty>((), dirty)
+        crate::sys::GATE.freeze();
+        let raw = dirty as ffi::RenderStateDirty::Type;
+        from_result(unsafe {
+            ffi::ghostty_render_state_set(
+                self.0.0.as_raw(),
+                ffi::RenderStateOption::DIRTY,
+                (&raw const raw).cast(),
+            )
+        })
     }
 }
 
@@ -1643,7 +1651,7 @@ impl value::MultiSource for Snapshot<'_, '_> {
     }
 }
 impl value::Target for Snapshot<'_, '_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {
@@ -1775,7 +1783,14 @@ impl RowIteration<'_, '_> {
     pub fn set_dirty(&self, dirty: bool) -> Result<()> {
         // Takes `&self` because `RowIteration::next` yields `&Self` and dirty
         // flags live outside cell data.
-        self.set::<keys::Dirty>((), dirty)
+        crate::sys::GATE.freeze();
+        from_result(unsafe {
+            ffi::ghostty_render_state_row_set(
+                self.iter.0.as_raw(),
+                ffi::RenderStateRowOption::DIRTY,
+                (&raw const dirty).cast(),
+            )
+        })
     }
 }
 
@@ -1830,7 +1845,7 @@ impl value::MultiSource for RowIteration<'_, '_> {
     }
 }
 impl value::Target for RowIteration<'_, '_> {
-    unsafe fn set_ptr<S>(&self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
+    unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: value::sealed::Private) -> Result<()>
     where
         S: value::Setter<Self>,
     {
