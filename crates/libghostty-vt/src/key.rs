@@ -40,11 +40,10 @@
 //! println!("{}", buf[0..len].escape_ascii());
 //! # Ok(()) }
 //! ```
-use std::mem::MaybeUninit;
 
 use crate::{
-    Error,
     alloc::{Allocator, Object},
+    buf::{Buffer, write_buf},
     error::{Result, from_result, from_result_with_len},
     ffi::{self, KeyEncoderOption as Opt},
     terminal::TerminalView,
@@ -91,58 +90,33 @@ impl<'alloc> Encoder<'alloc> {
 
     /// Encode a key event into a terminal escape sequence.
     ///
-    /// Converts a key event into the appropriate terminal escape sequence
-    /// based on the encoder's current options.
+    /// Converts a key event into the appropriate terminal escape sequence based
+    /// on the encoder's current options. The sequence is written to the provided
+    /// [buffer](Buffer).
     ///
-    /// Not all key events produce output. For example, unmodified modifier
-    /// keys typically don't generate escape sequences. Check the returned
-    /// `Vec` to determine if any data was written.
-    pub fn encode_to_vec(&mut self, event: &Event, vec: &mut Vec<u8>) -> Result<()> {
-        let written = match self.encode_to_uninit_buf(event, vec.spare_capacity_mut()) {
-            Ok(v) => Ok(v),
-            Err(Error::OutOfSpace { required }) => {
-                // `required` is the whole encoding, and `reserve` counts from
-                // `len`, not from the end of the current capacity, so ask for
-                // all of it. Subtracting the spare capacity undershoots
-                // whenever the vector isn't full, and the retry fails again.
-                vec.reserve(required);
-                self.encode_to_uninit_buf(event, vec.spare_capacity_mut())
-            }
-            Err(e) => Err(e),
-        };
-
-        // SAFETY: A successful call to `encode_to_uninit_buf` assures us
-        // that a `written` number of bytes have been initialized.
-        unsafe { vec.set_len(vec.len() + written?) };
-        Ok(())
+    /// Not all key events produce output. For example, unmodified modifier keys
+    /// typically don't generate escape sequences. For those events this returns
+    /// `Ok(0)`.
+    ///
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// to make room for the encoded data when possible (e.g. when using a
+    /// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+    /// while growing the buffer, this method returns [`crate::Error::OutOfSpace`]
+    /// containing the minimum size of the buffer. The buffer may then hold
+    /// part of the sequence, which you should discard.
+    ///
+    /// To get the size without encoding anything, pass [`crate::buf::Counter`]
+    /// as the buffer. An event with no output still returns `Ok` in that case,
+    /// because it needs no space. See its documentation for a usage example.
+    pub fn encode<B>(&mut self, event: &Event, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `encode_inner` writes at most `len` bytes into `ptr` without
+        // reading from it, and initializes the returned number of bytes on `Ok`.
+        unsafe { write_buf(buf, |ptr, len| self.encode_inner(event, ptr, len)) }
     }
-
-    /// Encode a key event into a terminal escape sequence.
-    ///
-    /// Converts a key event into the appropriate terminal escape sequence
-    /// based on the encoder's current options. The sequence is written to
-    /// the provided buffer.
-    ///
-    /// Not all key events produce output. For example, unmodified modifier
-    /// keys typically don't generate escape sequences. Check the returned
-    /// `usize` to determine if any data was written.
-    ///
-    /// If the output buffer is too small, this returns
-    /// `Err(Error::OutOfSpace { required })` where `required` is the required
-    /// buffer size. The caller can then allocate a larger buffer and call
-    /// the method again.
-    pub fn encode(&mut self, event: &Event, buf: &mut [u8]) -> Result<usize> {
-        // SAFETY: It is always safe to reinterpret T as a MaybeUninit<T>.
-        self.encode_to_uninit_buf(event, unsafe {
-            std::slice::from_raw_parts_mut(buf.as_mut_ptr().cast(), buf.len())
-        })
-    }
-
-    fn encode_to_uninit_buf(
-        &mut self,
-        event: &Event,
-        buf: &mut [MaybeUninit<u8>],
-    ) -> Result<usize> {
+    fn encode_inner(&mut self, event: &Event, buf: *mut u8, len: usize) -> Result<usize> {
         crate::sys::GATE.freeze();
 
         let mut written: usize = 0;
@@ -150,8 +124,8 @@ impl<'alloc> Encoder<'alloc> {
             ffi::ghostty_key_encoder_encode(
                 self.0.as_raw(),
                 event.inner.as_raw(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
+                buf,
+                len,
                 &raw mut written,
             )
         };
@@ -722,6 +696,8 @@ bitflags::bitflags! {
 
 #[cfg(all(test, not(miri)))]
 mod tests {
+    use crate::buf::Append;
+
     use super::*;
 
     /// `encode_to_vec` appends to a vector that already holds bytes and has
@@ -742,7 +718,7 @@ mod tests {
         // The premise: not full, but too little room for the 6 bytes.
         assert!((1..6).contains(&(vec.capacity() - vec.len())));
 
-        encoder.encode_to_vec(&event, &mut vec).unwrap();
+        encoder.encode(&event, Append(&mut vec)).unwrap();
         assert_eq!(vec, b"abcd\x1b[1;5A");
     }
 }

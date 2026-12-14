@@ -13,6 +13,7 @@
 //!
 #![doc = crate::guide_ref!("Input", "input")]
 use crate::{
+    buf::{Buffer, write_buf},
     error::{Result, from_result_with_len},
     ffi,
 };
@@ -152,15 +153,21 @@ impl Mode {
 
     /// Encode a DECRPM (DEC Private Mode Report) response sequence.
     ///
-    /// Writes a mode report escape sequence into the provided buffer.
+    /// Writes a mode report escape sequence into the provided [buffer](Buffer).
     /// The generated sequence has the form:
     /// - DEC private mode: `CSI ? Ps1 ; Ps2 $ y`
     /// - ANSI mode: `CSI Ps1 ; Ps2 $ y`
     ///
-    /// If the buffer is too small, returns
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// to make room for the encoded data when possible (e.g. when using a
+    /// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+    /// while growing the buffer, this method returns
     /// [`Error::OutOfSpace`](crate::error::Error::OutOfSpace) with the
-    /// required buffer size. The caller can then retry with a sufficiently
-    /// sized buffer.
+    /// required buffer size. The buffer may then hold part of the sequence,
+    /// which you should discard.
+    ///
+    /// To get the size without encoding anything, pass [`crate::buf::Counter`]
+    /// as the buffer.
     ///
     /// ```
     /// use libghostty_vt::mode::{Mode, ReportState};
@@ -174,26 +181,31 @@ impl Mode {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn encode(self, state: ReportState, buf: &mut [u8]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    pub fn encode<B>(self, state: ReportState, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `ghostty_mode_report_encode` only writes within `len` bytes
+        // starting at `ptr` (even on `OUT_OF_SPACE`, and accepts a zero-length
+        // or NULL buffer as a size query), never reads from `ptr`, and
+        // initializes `written` bytes on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut written = 0;
-        // SAFETY: The pointer and length describe `buf`, a valid writable
-        // region, and upstream only writes within `buf_len`, even when it
-        // runs out of space partway through (an empty `buf` is fine too:
-        // upstream accepts a zero-length or NULL buffer as a size query).
-        let result = unsafe {
-            ffi::ghostty_mode_report_encode(
-                self.0,
-                state.into(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-                &raw mut written,
-            )
-        };
-        // `written` doubles as the required size on `OUT_OF_SPACE`, so it
-        // must be threaded into the error rather than dropped.
-        from_result_with_len(result, written)
+                let mut written = 0;
+                let result = ffi::ghostty_mode_report_encode(
+                    self.0,
+                    state.into(),
+                    ptr.cast(),
+                    len,
+                    &raw mut written,
+                );
+                // `written` doubles as the required size on `OUT_OF_SPACE`, so it
+                // must be threaded into the error rather than dropped.
+                from_result_with_len(result, written)
+            })
+        }
     }
 
     /// Keyboard action (disable keyboard)
@@ -356,7 +368,7 @@ mod tests {
         let result = Mode::DECCKM.encode(ReportState::Set, &mut [0u8; 2]);
         assert!(matches!(result, Err(Error::OutOfSpace { required: 8 })));
 
-        let result = Mode::DECCKM.encode(ReportState::Set, &mut []);
+        let result = Mode::DECCKM.encode(ReportState::Set, &mut [0u8; 0]);
         assert!(matches!(result, Err(Error::OutOfSpace { required: 8 })));
     }
 }
