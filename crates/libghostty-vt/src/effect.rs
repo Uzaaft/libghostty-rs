@@ -44,6 +44,13 @@ use crate::{
     report::{ColorScheme, SizeReportSize},
 };
 
+// Keep the identity in the existing stable userdata allocation so borrowed
+// callback views represent the same terminal as their owning Rust handle.
+struct HandlerState<H> {
+    terminal_id: u64,
+    handler: H,
+}
+
 impl<'alloc> Terminal<'alloc> {
     /// Register [effect handlers](crate::effect) for the terminal.
     ///
@@ -63,7 +70,10 @@ impl<'alloc> Terminal<'alloc> {
     #[doc = crate::guide_ref!("Effects guide", "effects")]
     pub fn register_effects<H: 'static>(&mut self, effs: H) -> Result<Effects<'_, 'alloc, H>> {
         self.unregister_effects()?;
-        let effs = self.effect_handler.insert(Box::new(effs));
+        let effs = self.effect_handler.insert(Box::new(HandlerState {
+            terminal_id: self.id,
+            handler: effs,
+        }));
 
         // SAFETY: Let's talk about how this is safe aliasing-wise.
         // The only situations where a mutable reference is created are either
@@ -89,7 +99,8 @@ impl<'alloc> Terminal<'alloc> {
     pub fn effect_handler<H: 'static>(&self) -> Result<&H> {
         self.effect_handler
             .as_ref()
-            .and_then(|h| h.downcast_ref::<H>())
+            .and_then(|h| h.downcast_ref::<HandlerState<H>>())
+            .map(|state| &state.handler)
             .ok_or(Error::InvalidValue)
     }
 
@@ -102,7 +113,8 @@ impl<'alloc> Terminal<'alloc> {
     pub fn effect_handler_mut<H: 'static>(&mut self) -> Result<&mut H> {
         self.effect_handler
             .as_mut()
-            .and_then(|h| h.downcast_mut::<H>())
+            .and_then(|h| h.downcast_mut::<HandlerState<H>>())
+            .map(|state| &mut state.handler)
             .ok_or(Error::InvalidValue)
     }
 }
@@ -183,11 +195,14 @@ macro_rules! effects {
                     let obj = $crate::alloc::Object::new(terminal)
                         .expect("received null terminal ptr in callback - this is a bug!");
 
+                    let state = userdata.cast::<HandlerState<H>>();
                     // Build a temporary borrowed Terminal view for the callback
                     // without taking ownership of the underlying ghostty terminal.
                     let term = ::core::mem::ManuallyDrop::new($crate::terminal::Terminal::<'_> {
                         inner: obj,
                         effect_handler: ::core::option::Option::None,
+                        // SAFETY: Userdata points to the registered HandlerState<H>.
+                        id: unsafe { (*state).terminal_id },
                     });
 
                     $($(
@@ -203,7 +218,7 @@ macro_rules! effects {
                         // Similarly, `effect_handler_mut` cannot be called when
                         // the terminal is being mutated and effect callbacks are
                         // called.
-                        let handler = unsafe { &mut *userdata.cast::<H>() };
+                        let handler = unsafe { &mut (*state).handler };
                         <H as $trait>::$fn(handler, &term, $($($arg1, $($args),*)?)?)
                     };
                     $($post)?
