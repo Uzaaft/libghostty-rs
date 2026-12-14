@@ -15,6 +15,7 @@ use std::{
 
 use crate::{
     alloc::{Allocator, Bytes, Object},
+    buf::{Buffer, write_buf_optional},
     error::{
         Error, Result, from_optional_result, from_optional_result_uninit,
         from_optional_result_with_len, from_result,
@@ -88,27 +89,36 @@ impl TerminalView<'_> {
 
     /// Encode a complete terminal snapshot to a caller-provided buffer.
     ///
-    /// Pass an empty `buf` to query the required size. A size query returns
-    /// [`Error::OutOfSpace`] with the required size, including zero when the
-    /// stream is at ground. If a non-empty buffer is too small, the function
-    /// has the same result and reports the full required size.
+    /// Pass [`crate::buf::Counter`] to query the required size. If the given
+    /// buffer is too small and more space is required, this function may try
+    /// to grow the underlying buffer to make room for the encoded data when
+    /// the [`Buffer`] implementation allows (e.g. when using a [`Vec<u8>`]).
+    ///
+    /// If the buffer cannot grow in size or an error occurred while growing
+    /// the buffer, this method returns [`Error::OutOfSpace`] containing the
+    /// minimum size of the buffer. An undersized buffer may contain a partial
+    /// snapshot prefix.
     ///
     /// A terminal can be encoded with tracking disabled when its VT parser
     /// and UTF-8 decoder are both at ground. If either is unfinished, tracking
     /// must have been enabled before the input that produced that state was
     /// written; otherwise this returns [`Error::InvalidValue`].
-    pub fn encode_snapshot_buf(&self, buf: &mut [u8]) -> Result<Option<usize>> {
+    pub fn encode_snapshot_buf<B>(&self, buf: B) -> Result<Option<B::Output>>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `encode_inner` writes at most `len` bytes into `ptr` without
+        // reading from it, and initializes the returned number of bytes on
+        // `Ok(Some(written))`.
+        unsafe { write_buf_optional(buf, |ptr, len| self.encode_inner(ptr, len)) }
+    }
+
+    fn encode_inner(&self, buf: *mut u8, len: usize) -> Result<Option<usize>> {
         crate::sys::GATE.freeze();
 
         let mut written = 0usize;
-        let result = unsafe {
-            ffi::ghostty_snapshot_encode_buf(
-                self.as_raw(),
-                buf.as_mut_ptr(),
-                buf.len(),
-                &raw mut written,
-            )
-        };
+        let result =
+            unsafe { ffi::ghostty_snapshot_encode_buf(self.as_raw(), buf, len, &raw mut written) };
 
         from_optional_result_with_len(result, written)
     }
@@ -181,12 +191,16 @@ impl TerminalView<'_> {
         Ok(out.map(|ptr| unsafe { Bytes::from_raw_parts(ptr, out_len, alloc) }))
     }
 
-    /// Copy the terminal's replay-safe VT continuation into a caller buffer.
+    /// Copy the terminal's replay-safe VT continuation into a caller [buffer](Buffer).
     ///
-    /// Pass an empty `buf` to query the required size. A size query returns
-    /// [`Error::OutOfSpace`] with the required size, including zero when the
-    /// stream is at ground. If a non-empty buffer is too small, the function
-    /// has the same result and reports the full required size.
+    /// Pass [`crate::buf::Counter`] to query the required size. If the given
+    /// buffer is too small and more space is required, this function may try
+    /// to grow the underlying buffer when the [`Buffer`] implementation allows
+    /// (e.g. when using a [`Vec<u8>`]). If the buffer cannot grow in size or
+    /// an error occurred while growing the buffer, this method returns
+    /// [`Error::OutOfSpace`] containing the full required size. When the
+    /// stream is at ground, the continuation is empty and returns `Ok(Some(_))`
+    /// with zero bytes written.
     ///
     /// Continuation tracking must have been enabled by calling
     /// [`TerminalView::set_continuation_max_bytes`] to a nonzero value before the
@@ -200,26 +214,27 @@ impl TerminalView<'_> {
     /// This function returns [`Error::OutOfSpace`] for a size query or
     /// insufficient buffer, or [`Error::InvalidValue`] if an argument is invalid,
     /// tracking is disabled, or the current continuation is unavailable.
-    pub fn continuation_buf(&self, buf: &mut [u8]) -> Result<Option<usize>> {
+    pub fn continuation_buf<B>(&self, buf: B) -> Result<Option<B::Output>>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `continuation_buf_inner` writes at most `len` bytes into
+        // `ptr` without reading from it, and initializes the returned number of
+        // bytes on `Ok(Some(written))`.
+        unsafe { write_buf_optional(buf, |ptr, len| self.continuation_buf_inner(ptr, len)) }
+    }
+
+    fn continuation_buf_inner(&self, buf: *mut u8, len: usize) -> Result<Option<usize>> {
         crate::sys::GATE.freeze();
 
         let mut written = 0usize;
         // The C API uses a NULL pointer to distinguish an explicit size query
         // from a zero-capacity destination. Rust empty slices have a non-NULL
         // dangling pointer, so translate that representation at this boundary.
-        let buf_ptr = if buf.is_empty() {
-            std::ptr::null_mut()
-        } else {
-            buf.as_mut_ptr()
-        };
+        let buf_ptr = if len == 0 { std::ptr::null_mut() } else { buf };
 
         let result = unsafe {
-            ffi::ghostty_terminal_continuation_buf(
-                self.as_raw(),
-                buf_ptr,
-                buf.len(),
-                &raw mut written,
-            )
+            ffi::ghostty_terminal_continuation_buf(self.as_raw(), buf_ptr, len, &raw mut written)
         };
 
         from_optional_result_with_len(result, written)

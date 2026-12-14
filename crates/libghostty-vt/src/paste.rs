@@ -117,6 +117,7 @@ use std::{ffi::c_void, io::Write};
 
 use crate::{
     TerminalView,
+    buf::{Buffer, write_buf},
     effect::{ClipboardLocation, ClipboardMime},
     error::{Result, from_result, from_result_with_len},
     ffi,
@@ -162,29 +163,46 @@ pub fn is_safe(data: impl AsRef<[u8]>) -> bool {
 ///
 /// The input `data` buffer is modified in place during encoding. The encoded
 /// result (potentially with bracketed paste prefix/suffix) is written to the
-/// output buffer.
+/// output [buffer](Buffer).
 ///
-/// If the output buffer is too small, the function returns
-/// `Err(Error::OutOfSpace { required })` where `required` is the required size.
-/// The caller can then retry with a sufficiently sized buffer.
+/// If `buf` is too small, this function tries to grow the underlying buffer
+/// to make room for the encoded data when possible (e.g. when using a
+/// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+/// while growing the buffer, this function returns
+/// [`crate::Error::OutOfSpace`] containing the minimum size of the buffer.
+/// Note that `data` is still modified in place on `OutOfSpace`, and retrying
+/// with the modified `data` produces the same result.
+///
+/// To get the size without encoding anything, pass [`crate::buf::Counter`]
+/// as the buffer. An empty result still returns `Ok` in that case, because it
+/// needs no space.
 ///
 /// This is the encoder [`TerminalView::paste`] uses for a text paste;
 /// use it directly when there is no terminal to paste into.
-pub fn encode(data: &mut [u8], bracketed: bool, buf: &mut [u8]) -> Result<usize> {
-    crate::sys::GATE.freeze();
+pub fn encode<B>(data: &mut [u8], bracketed: bool, buf: B) -> Result<B::Output>
+where
+    B: Buffer<u8>,
+{
+    // SAFETY: `ghostty_paste_encode` writes at most `len` bytes into `ptr`
+    // without reading from it, and initializes the returned number of bytes
+    // on `Ok`. Retrying with `data` after `OutOfSpace` is explicitly
+    // documented by upstream to produce the exact same result.
+    unsafe {
+        write_buf(buf, |ptr, len| {
+            crate::sys::GATE.freeze();
 
-    let mut written = 0usize;
-    let result = unsafe {
-        ffi::ghostty_paste_encode(
-            data.as_mut_ptr().cast(),
-            data.len(),
-            bracketed,
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            &raw mut written,
-        )
-    };
-    from_result_with_len(result, written)
+            let mut written = 0usize;
+            let result = ffi::ghostty_paste_encode(
+                data.as_mut_ptr().cast(),
+                data.len(),
+                bracketed,
+                ptr.cast(),
+                len,
+                &raw mut written,
+            );
+            from_result_with_len(result, written)
+        })
+    }
 }
 
 /// Why a paste happened.

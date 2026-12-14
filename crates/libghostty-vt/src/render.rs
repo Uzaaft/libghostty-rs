@@ -4,8 +4,9 @@ use std::marker::PhantomData;
 
 use crate::{
     alloc::{Allocator, Object},
+    buf::{Buffer, write_buf},
     color::Rgb,
-    error::{Error, Result, from_optional_result_uninit, from_result},
+    error::{Error, Result, from_optional_result_uninit, from_result, from_result_with_len},
     ffi,
     screen::Cell,
     terminal::{CursorStyle, TerminalView},
@@ -1984,43 +1985,44 @@ impl CellIteration<'_, '_> {
         from_result(result)
     }
 
-    /// Get the grapheme codepoints.
+    /// Write grapheme codepoints into a caller-provided [buffer](Buffer).
     ///
-    /// The base codepoint is placed first, followed by any extra codepoints.
-    pub fn graphemes(&self) -> Result<Vec<char>> {
-        let len = self.graphemes_len()? as usize;
-        let mut graphemes = vec!['\0'; len];
-        self.graphemes_buf(&mut graphemes)?;
-        Ok(graphemes)
-    }
-
-    /// Write grapheme codepoints into a caller-provided buffer.
-    ///
-    /// The buffer must be at least [`CellIteration::graphemes_len`] elements.
+    /// The buffer must fit at least [`CellIteration::graphemes_len`] elements.
     /// The base codepoint is written first, followed by any extra codepoints.
     ///
-    /// If the buffer is too small, the function returns
-    /// `Err(Error::OutOfSpace { required })` where `required` is the
-    /// required number of codepoints, and `buf` contains the first codepoints. The
-    /// caller can then retry with a sufficiently sized buffer.
-    pub fn graphemes_buf(&self, buf: &mut [char]) -> Result<()> {
-        let mut buffer = ffi::CodepointBuffer {
-            ptr: buf.as_mut_ptr().cast(),
-            cap: buf.len(),
-            len: 0,
-        };
-        // SAFETY: The buffer describes writable chars. The terminal's
-        // grapheme codepoints are Unicode scalar values, and upstream
-        // writes at most `cap` elements, including on OUT_OF_SPACE.
-        let result = unsafe {
-            crate::sys::GATE.freeze();
-            ffi::ghostty_render_state_row_cells_get(
-                self.iter.0.as_raw(),
-                ffi::RenderStateRowCellsData::GRAPHEMES_BUF,
-                (&raw mut buffer).cast(),
-            )
-        };
-        crate::error::from_result_with_len(result, buffer.len).map(|_| ())
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// when possible (e.g. when using a [`Vec<char>`]). If the buffer cannot
+    /// grow in size or an error occurred while growing the buffer, the function
+    /// returns `Err(Error::OutOfSpace { required })` where `required` is the
+    /// required number of codepoints, and `buf` contains the first codepoints.
+    ///
+    /// To get the count without copying anything, pass [`crate::buf::Counter`]
+    /// as the buffer (or call [`CellIteration::graphemes_len`]). A cell with
+    /// no text still returns `Ok` in that case, because it needs no space.
+    pub fn graphemes<B>(&self, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<char>,
+    {
+        // SAFETY: The buffer describes writable `char`s. The terminal's
+        // grapheme codepoints are Unicode scalar values, and upstream writes
+        // at most `len` elements without reading from `ptr` (including on
+        // OUT_OF_SPACE), initializing `buffer.len` elements on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                let mut buffer = ffi::CodepointBuffer {
+                    ptr: ptr.cast(),
+                    cap: len,
+                    len: 0,
+                };
+                crate::sys::GATE.freeze();
+                let result = ffi::ghostty_render_state_row_cells_get(
+                    self.iter.0.as_raw(),
+                    ffi::RenderStateRowCellsData::GRAPHEMES_BUF,
+                    (&raw mut buffer).cast(),
+                );
+                crate::error::from_result_with_len(result, buffer.len)
+            })
+        }
     }
 
     /// Replace the contents of `buf` with the current cell's full grapheme
@@ -2056,16 +2058,15 @@ impl CellIteration<'_, '_> {
                     std::ptr::from_mut(&mut cbuf).cast(),
                 )
             };
-            match result {
-                ffi::Result::SUCCESS => {
-                    // SAFETY: libghostty wrote `cbuf.len <= cap` bytes.
-                    unsafe { bytes.set_len(cbuf.len) };
+            match from_result_with_len(result, cbuf.len) {
+                Ok(len) => {
+                    // SAFETY: libghostty wrote `len <= cap` bytes.
+                    unsafe { bytes.set_len(len) };
                     return Ok(());
                 }
-                // `cbuf.len` is the size needed, and `bytes` is empty.
-                ffi::Result::OUT_OF_SPACE => bytes.reserve(cbuf.len),
-                ffi::Result::OUT_OF_MEMORY => return Err(Error::OutOfMemory),
-                _ => return Err(Error::InvalidValue),
+                // `required` is the size needed, and `bytes` is empty.
+                Err(Error::OutOfSpace { required }) => bytes.reserve(required),
+                Err(e) => return Err(e),
             }
         }
     }
@@ -2920,7 +2921,7 @@ mod tests {
 
         // Exactly the needed size: filled with base then combining mark.
         let mut exact = ['x'; 2];
-        cell_iteration.graphemes_buf(&mut exact).unwrap();
+        assert_eq!(cell_iteration.graphemes_buf(&mut exact).unwrap(), 2);
         assert_eq!(exact, ['e', '\u{301}']);
     }
 
