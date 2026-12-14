@@ -463,6 +463,34 @@ impl<'alloc> Terminal<'alloc> {
     pub fn is_mouse_tracking(&self) -> Result<bool> {
         self.get(Data::MOUSE_TRACKING)
     }
+    /// Whether the program wants mouse events with shift held, as set by
+    /// XTSHIFTESCAPE (`CSI > Ps s`).
+    ///
+    /// If false, shift should bypass mouse tracking, for example to select text.
+    /// Returns `None` if the program hasn't set it.
+    pub fn mouse_shift_capture(&self) -> Result<Option<bool>> {
+        self.get_optional(Data::MOUSE_SHIFT_CAPTURE)
+    }
+    /// Whether the program has turned on xterm's modifyOtherKeys state 2.
+    ///
+    /// In this state the program expects modified keys that the legacy
+    /// encoding can't tell apart, such as Ctrl+Enter, as
+    /// `CSI 27 ; mods ; code ~`.
+    /// [`key::Encoder::set_options_from_terminal`] already copies this state
+    /// into [`key::Encoder::set_modify_other_keys_state_2`]. Read it yourself
+    /// when your own choices depend on it, such as whether to set
+    /// [`key::Encoder::set_win32_input`].
+    ///
+    /// It starts off. The program turns it on with `CSI > 4 ; 2 m`. Any of
+    /// these turn it off:
+    ///
+    /// - `CSI > 4 m`, `CSI > 4 ; 0 m` or `CSI > 4 ; 1 m`
+    /// - `CSI > m`, `CSI > 0 m`, `CSI > 1 m` or `CSI > 2 m`
+    /// - `CSI > n`, with any parameter
+    /// - a soft reset (DECSTR) or a full reset (RIS or [`Terminal::reset`])
+    pub fn modify_other_keys_state_2(&self) -> Result<bool> {
+        self.get(Data::MODIFY_OTHER_KEYS_STATE_2)
+    }
     /// Whether VT processing encountered a non-gracefully handled error that
     /// may have prevented a terminal-owned semantic update.
     ///

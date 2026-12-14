@@ -1093,12 +1093,18 @@ impl<'alloc> Input<'alloc> {
         terminal: &Terminal<'alloc>,
         mods: key::Mods,
     ) -> Result<bool> {
-        let mouse_tracking = terminal.is_mouse_tracking()?;
+        if !terminal.is_mouse_tracking()? {
+            return Ok(true);
+        }
 
         // When an application has enabled mouse tracking, normal mouse events
         // belong to the application.  Holding Shift overrides that so users can
-        // still select text in full-screen apps such as vim and tmux.
-        Ok(!mouse_tracking || mods.contains(key::Mods::SHIFT))
+        // still select text in full-screen apps such as vim and tmux, unless
+        // the application asked for Shift+mouse events too (XTSHIFTESCAPE).
+        // An application that never said either way gets the escape hatch,
+        // like Ghostty's default `mouse-shift-capture = false`.
+        let shift_captured = terminal.mouse_shift_capture()?.unwrap_or(false);
+        Ok(mods.contains(key::Mods::SHIFT) && !shift_captured)
     }
 
     /// Convert the current mouse position to a clamped viewport grid point.

@@ -50,6 +50,9 @@ use crate::{
     terminal::Terminal,
 };
 
+#[doc(inline)]
+pub use ffi::KeyEventWin32 as Win32;
+
 /// Key encoder that converts key events into terminal escape sequences.
 #[derive(Debug)]
 pub struct Encoder<'alloc>(Object<'alloc, ffi::KeyEncoderImpl>);
@@ -168,6 +171,8 @@ impl<'alloc> Encoder<'alloc> {
     /// Note that the `macos_option_as_alt` option cannot be determined from
     /// terminal state and is reset to [`OptionAsAlt::False`] by this call.
     /// Use [`Encoder::set_macos_option_as_alt`] to set it afterward if needed.
+    /// The same goes for [`Encoder::set_win32_input`], which this call resets
+    /// to false.
     pub fn set_options_from_terminal(&mut self, terminal: &Terminal<'_>) -> &mut Self {
         crate::sys::GATE.freeze();
         unsafe {
@@ -247,6 +252,30 @@ impl<'alloc> Encoder<'alloc> {
     pub fn set_backarrow_key_mode(&mut self, value: bool) -> &mut Self {
         unsafe {
             self.setopt(Opt::BACKARROW_KEY_MODE, std::ptr::from_ref(&value).cast());
+        }
+        self
+    }
+    /// win32-input-mode (default: false).
+    ///
+    /// Encode every key event as a Windows key record in the form
+    /// `CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _` according to the spec here:
+    /// <https://github.com/microsoft/terminal/blob/main/doc/specs/%234999%20-%20Improved%20keyboard%20handling%20in%20Conpty.md>
+    ///
+    /// Nonzero Kitty keyboard flags take precedence over this option, as
+    /// in Windows Terminal. ConPTY keeps mode 9001 set for the life of the
+    /// console, so otherwise a program there could never use the Kitty
+    /// protocol.
+    ///
+    /// [`Encoder::set_options_from_terminal`] never enables this option,
+    /// even if the terminal has mode 9001 set, and resets it to false.
+    /// This is because Windows consoles unconditionally set mode 9001,
+    /// but programs running within the consoles can choose to enable
+    /// `ENABLE_VIRTUAL_TERMINAL_INPUT` on the console which would mean they
+    /// want higher fidelity raw input bytes. The terminal state alone can't
+    /// know this, so the caller must figure this out.
+    pub fn set_win32_input(&mut self, value: bool) -> &mut Self {
+        unsafe {
+            self.setopt(Opt::WIN32_INPUT, std::ptr::from_ref(&value).cast());
         }
         self
     }
@@ -432,6 +461,90 @@ impl<'alloc> Event<'alloc> {
                 self.inner.as_raw(),
             ))
         }
+    }
+
+    /// Set the key as a Windows keyboard reported it.
+    ///
+    /// Only the encoder's [`Encoder::set_win32_input`] option uses these
+    /// values. [`Win32`] describes each field and the window message
+    /// it comes from. The struct is copied, and setting a zeroed struct clears
+    /// the values.
+    ///
+    /// For each value that is set, the encoder uses it in the record in place of
+    /// the value it would work out:
+    ///
+    /// - `virtual_key`: the record has this code. A key the encoder has no code
+    ///   for, such as [`Key::Unidentified`], now gets a record too. The key
+    ///   event's text goes in that record when it is a single character, unless
+    ///   the code is `VK_PROCESSKEY` (0xE5). Windows gives that code to a key an
+    ///   input method used, and text from an input method is written as plain
+    ///   text instead.
+    /// - `scan_code`: the record has this code, and `extended` decides whether
+    ///   it is marked as an extended key.
+    /// - `unicode_char`: the record has this character, when `has_unicode_char`
+    ///   is true. Without it, the encoder works the character out, using
+    ///   `virtual_key` if it is set.
+    ///
+    /// Windows repeats the key's character in its release, so give the release
+    /// the character of the press too. A release without one gets the character
+    /// the encoder works out.
+    ///
+    /// In a window procedure, the values come from the key's message and the
+    /// character messages that `TranslateMessage()` posts after it. Most keys
+    /// type one UTF-16 unit, but a character such as an emoji is two, and
+    /// Windows posts one message for each. Take every one of them out of the
+    /// queue, or the rest are handled a second time as ordinary text.
+    ///
+    /// Returns `Err(Error::InvalidValue)` if `virtual_key` or `scan_code` is
+    /// above 0xFF. On error the event is not changed.
+    ///
+    /// # Example
+    ///
+    /// Ctrl with the "#" key of a German keyboard types the control
+    /// character 0x1C. The encoder can't work out either the code or the
+    /// character for this key, so both come from Windows:
+    ///
+    /// ```rust
+    /// use libghostty_vt::key;
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut encoder = key::Encoder::new()?;
+    /// encoder.set_win32_input(true);
+    ///
+    /// let mut event = key::Event::new()?;
+    /// event
+    ///     .set_action(key::Action::Press)
+    ///     .set_mods(key::Mods::CTRL)
+    ///     .set_win32(key::Win32 {
+    ///         virtual_key: 0xBF, // VK_OEM_2
+    ///         scan_code: 0x2B,
+    ///         has_unicode_char: true,
+    ///         unicode_char: 0x1C,
+    ///         ..Default::default()
+    ///     })?;
+    ///
+    /// let mut buf = [0u8; 128];
+    /// let len = encoder.encode(&event, &mut buf)?;
+    /// // Vk ; Sc ; Uc ; Kd (pressed) ; Cs (left Ctrl) ; Rc (repeat count)
+    /// assert_eq!(&buf[..len], b"\x1b[191;43;28;1;8;1_");
+    /// # Ok(()) }
+    /// ```
+    pub fn set_win32(&mut self, win32: Win32) -> Result<&mut Self> {
+        crate::sys::GATE.freeze();
+
+        let result = unsafe { ffi::ghostty_key_event_set_win32(self.inner.as_raw(), win32) };
+        from_result(result)?;
+        Ok(self)
+    }
+
+    /// Get the key as a Windows keyboard reported it.
+    ///
+    /// Returns the values last set with [`Event::set_win32`], or a zeroed
+    /// struct if none were set.
+    #[must_use]
+    pub fn win32(&self) -> Win32 {
+        crate::sys::GATE.freeze();
+
+        unsafe { ffi::ghostty_key_event_get_win32(self.inner.as_raw()) }
     }
 }
 
