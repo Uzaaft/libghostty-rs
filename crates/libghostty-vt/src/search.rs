@@ -332,6 +332,15 @@ impl<'alloc> Search<'alloc> {
         Ok(value)
     }
 
+    fn get_optional<T: Default>(&self, key: ffi::SearchData::Type) -> Result<Option<T>> {
+        crate::sys::GATE.freeze();
+        let mut value = T::default();
+        from_optional_result(
+            unsafe { ffi::ghostty_search_get(self.inner.as_raw(), key, (&raw mut value).cast()) },
+            value,
+        )
+    }
+
     /// Current search status, as of the last feed or tick.
     pub fn status(&self) -> Result<Status> {
         self.get::<ffi::SearchStatus::Type>(ffi::SearchData::STATUS)?
@@ -374,13 +383,36 @@ impl<'alloc> Search<'alloc> {
         Ok(self)
     }
 
+    /// Get the currently selected match.
+    ///
+    /// Returns `false` when no match is currently selected. Call [`Search::select_next`]
+    /// and [`Search::select_prev`] to select a match.
+    pub fn selected<'t>(
+        &self,
+        terminal: &'t Terminal<'_>,
+    ) -> Result<Option<Match<'_, 't, 'alloc>>> {
+        self.check_terminal(terminal)?;
+
+        if self
+            .get_optional::<usize>(ffi::SearchData::SELECTED_INDEX)?
+            .is_none()
+        {
+            return Ok(None);
+        }
+
+        Ok(Some(Match {
+            search: self,
+            _phan: PhantomData,
+        }))
+    }
+
     /// Select the next match, moving toward older content: from the bottom
     /// of the screen upward into history, the direction a search from the
     /// prompt usually wants. Wraps around past the oldest match.
     ///
     /// This catches up with the terminal first, so it is safe to call at any
     /// time relative to feeds. The viewport scrolls to the newly selected
-    /// match according to [`Self::set_scroll`]. Returns `false` when there
+    /// match according to [`Search::set_scroll`]. Returns `false` when there
     /// are no matches.
     pub fn select_next<'t>(
         &mut self,
@@ -402,7 +434,7 @@ impl<'alloc> Search<'alloc> {
 
     /// Select the previous match, moving toward newer content, wrapping
     /// around past the newest match. Otherwise identical to
-    /// [`Self::select_next`].
+    /// [`Search::select_next`].
     pub fn select_prev<'t>(
         &mut self,
         terminal: &'t Terminal<'_>,
