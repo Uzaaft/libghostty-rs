@@ -3,7 +3,7 @@
 //! Encode and restore the complete state of a terminal via a binary format.
 //!
 //! Use this to save a terminal and bring it back later. If the input can
-//! stop partway through a sequence, call [`Terminal::set_continuation_max_bytes`]
+//! stop partway through a sequence, call [`TerminalView::set_continuation_max_bytes`]
 //! before you write it.
 //!
 //! The snapshot byte format is versioned separately from the library and isn't
@@ -21,12 +21,12 @@ use crate::{
     },
     ffi,
     screen::Screen,
-    terminal::Terminal,
+    terminal::{Terminal, TerminalView},
     value::{self, Source},
 };
 
 /// Methods related to [snapshots](crate::snapshot).
-impl Terminal<'_> {
+impl TerminalView<'_> {
     /// Encode a complete terminal snapshot to a writer.
     ///
     /// The terminal's persistent VT stream supplies the continuation bytes
@@ -53,7 +53,7 @@ impl Terminal<'_> {
         crate::sys::GATE.freeze();
 
         let writer = crate::io::to_writer(writer);
-        let result = unsafe { ffi::ghostty_snapshot_encode(self.inner.as_raw(), writer) };
+        let result = unsafe { ffi::ghostty_snapshot_encode(self.as_raw(), writer) };
         from_result(result)
     }
 
@@ -77,12 +77,7 @@ impl Terminal<'_> {
         let alloc = alloc.map_or(std::ptr::null(), super::alloc::Allocator::to_raw);
 
         let result = unsafe {
-            ffi::ghostty_snapshot_encode_alloc(
-                self.inner.as_raw(),
-                alloc,
-                &raw mut out,
-                &raw mut out_len,
-            )
+            ffi::ghostty_snapshot_encode_alloc(self.as_raw(), alloc, &raw mut out, &raw mut out_len)
         };
 
         let out = from_optional_result(result, out)?;
@@ -108,7 +103,7 @@ impl Terminal<'_> {
         let mut written = 0usize;
         let result = unsafe {
             ffi::ghostty_snapshot_encode_buf(
-                self.inner.as_raw(),
+                self.as_raw(),
                 buf.as_mut_ptr(),
                 buf.len(),
                 &raw mut written,
@@ -127,7 +122,7 @@ impl Terminal<'_> {
     /// terminal APIs with the same terminal handle.
     ///
     /// Continuation tracking must have been enabled by calling
-    /// [`Terminal::set_continuation_max_bytes`] with a nonzero value before
+    /// [`TerminalView::set_continuation_max_bytes`] with a nonzero value before
     /// the input that produced the continuation was written.    
     ///
     /// # Errors
@@ -140,8 +135,7 @@ impl Terminal<'_> {
         crate::sys::GATE.freeze();
 
         let writer = crate::io::to_writer(writer);
-        let result =
-            unsafe { ffi::ghostty_terminal_continuation_write(self.inner.as_raw(), writer) };
+        let result = unsafe { ffi::ghostty_terminal_continuation_write(self.as_raw(), writer) };
         from_result(result)
     }
 
@@ -151,7 +145,7 @@ impl Terminal<'_> {
     /// when allocator is `None`. An empty continuation is a successful result
     /// with empty [`Bytes`]; libghostty does not allocate for it.
     /// Continuation tracking must have been enabled by calling
-    /// [`Terminal::set_continuation_max_bytes`] to a nonzero value before the
+    /// [`TerminalView::set_continuation_max_bytes`] to a nonzero value before the
     /// input that produced the continuation was written.
     ///
     /// The caller must serialize this operation with all other access to the same
@@ -174,7 +168,7 @@ impl Terminal<'_> {
 
         let result = unsafe {
             ffi::ghostty_terminal_continuation_alloc(
-                self.inner.as_raw(),
+                self.as_raw(),
                 alloc,
                 &raw mut out,
                 &raw mut out_len,
@@ -195,7 +189,7 @@ impl Terminal<'_> {
     /// has the same result and reports the full required size.
     ///
     /// Continuation tracking must have been enabled by calling
-    /// [`Terminal::set_continuation_max_bytes`] to a nonzero value before the
+    /// [`TerminalView::set_continuation_max_bytes`] to a nonzero value before the
     /// input that produced the continuation was written.
     ///
     /// The caller must serialize this operation with all other access to the same
@@ -221,7 +215,7 @@ impl Terminal<'_> {
 
         let result = unsafe {
             ffi::ghostty_terminal_continuation_buf(
-                self.inner.as_raw(),
+                self.as_raw(),
                 buf_ptr,
                 buf.len(),
                 &raw mut written,
@@ -233,9 +227,9 @@ impl Terminal<'_> {
 }
 
 pub(crate) mod terminal_keys {
-    use crate::Terminal;
+    use crate::TerminalView;
     crate::value::keys! {
-        impl<'alloc> Terminal<'alloc> {
+        impl<'alloc> TerminalView<'alloc> {
             tags get = TerminalData, set = TerminalOption;
 
             ContinuationMaxBytes: usize {
@@ -251,7 +245,7 @@ pub(crate) mod terminal_keys {
                     /// Set the maximum number of replay-safe VT continuation bytes retained.
                     ///
                     /// Continuation bytes reconstruct an escape sequence or UTF-8 codepoint
-                    /// which was unfinished at the end of the most recent [`Terminal::vt_write`]
+                    /// which was unfinished at the end of the most recent [`TerminalView::vt_write`]
                     /// call. They are used automatically by terminal snapshots and may also be
                     /// exported directly with the continuation APIs.
                     ///
@@ -376,7 +370,7 @@ impl<'alloc, 'r> Decoder<'alloc, 'r> {
     /// continuation APIs export the exact current continuation when that limit
     /// is nonzero. Tracking remains enabled even if the exported continuation
     /// is empty. Callers that do not need ongoing tracking must call
-    /// [`Terminal::set_continuation_max_bytes`] with zero after export and
+    /// [`TerminalView::set_continuation_max_bytes`] with zero after export and
     /// before writing any post-snapshot bytes, because later input may change
     /// it.
     ///
@@ -403,13 +397,13 @@ impl<'alloc, 'r> Decoder<'alloc, 'r> {
     ///
     /// The restored parser state may be unfinished. By default, terminal
     /// continuation tracking is disabled and
-    /// [`Terminal::continuation_max_bytes`] returns zero.
+    /// [`TerminalView::continuation_max_bytes`] returns zero.
     /// When [`Self::set_retain_continuation`] is enabled, the decoder's
     /// maximum continuation size is applied to the terminal, and the terminal
     /// continuation APIs export the exact current continuation when that limit
     /// is nonzero. Tracking remains enabled even if the exported continuation
     /// is empty. Callers that do not need ongoing tracking must call
-    /// [`Terminal::set_continuation_max_bytes`] with zero after export and
+    /// [`TerminalView::set_continuation_max_bytes`] with zero after export and
     /// before writing any post-snapshot bytes, because later input may change
     /// it.
     ///
@@ -565,7 +559,7 @@ pub mod keys {
                     /// When true, terminals returned by [`Self::ready`] and [`Self::decode`]
                     /// use [`Self::max_continuation_bytes`] as their continuation tracking
                     /// limit. The existing continuation APIs such as
-                    /// [`Terminal::continuation_buf`](crate::Terminal::continuation_buf) can then export the exact unfinished VT
+                    /// [`TerminalView::continuation_buf`](crate::TerminalView::continuation_buf) can then export the exact unfinished VT
                     /// or UTF-8 input restored from the snapshot.
                     ///
                     /// This is false by default, and `None` restores false. A maximum
@@ -573,7 +567,7 @@ pub mod keys {
                     /// maximum, tracking remains enabled even when the decoded continuation is
                     /// empty. Exporting an empty continuation does not disable it. Callers
                     /// that do not need ongoing tracking must still call
-                    /// [`Terminal::set_continuation_max_bytes`](crate::Terminal::set_continuation_max_bytes) with zero after export and
+                    /// [`TerminalView::set_continuation_max_bytes`](crate::TerminalView::set_continuation_max_bytes) with zero after export and
                     /// before writing post-snapshot input.
                     RETAIN_CONTINUATION as set_retain_continuation
                 }
@@ -592,14 +586,14 @@ pub mod keys {
                     /// By default, restoring a snapshot leaves all of its scrollback history
                     /// uncompressed, even if the terminal that produced the snapshot had
                     /// compressed it. The history stays that size until the application calls
-                    /// [`Terminal::compress`](crate::Terminal::compress). For a terminal with a lot of scrollback, that
+                    /// [`TerminalView::compress`](crate::TerminalView::compress). For a terminal with a lot of scrollback, that
                     /// can be many times more memory than the terminal needed before.
                     ///
                     /// When this option is true, the decoder compresses each history page
                     /// right after restoring it. The restored terminal starts out compressed,
                     /// and the decode never holds more than one uncompressed history page at a
                     /// time. The result is the same as decoding normally and then calling
-                    /// [`Terminal::compress`](crate::Terminal::compress) with
+                    /// [`TerminalView::compress`](crate::TerminalView::compress) with
                     /// [`CompressionMode::Full`](crate::terminal::CompressionMode::Full),
                     /// without the memory spike in between.
                     ///
@@ -674,7 +668,7 @@ pub mod keys {
                     ///
                     /// The default is the storage limit of a new terminal, and `None`
                     /// restores it. Change the limit of a restored terminal later with
-                    /// [`Terminal::set_kitty_image_storage_limit`](crate::Terminal::set_kitty_image_storage_limit).
+                    /// [`TerminalView::set_kitty_image_storage_limit`](crate::TerminalView::set_kitty_image_storage_limit).
                     KITTY_IMAGE_STORAGE_LIMIT as set_kitty_image_storage_limit
                 }
             }
@@ -743,8 +737,9 @@ pub mod keys {
 /// to keep decoding history and image pixels from the snapshot.
 ///
 /// The terminal is accessible for use during the decode process via
-/// [`IncrementalDecoder::terminal`], while obtaining ownership of the terminal
-/// requires halting the decode process via [`IncrementalDecoder::into_terminal`].
+/// [`IncrementalDecoder::terminal`] and [`IncrementalDecoder::terminal_mut`],
+/// while obtaining ownership of the terminal requires halting the decode
+/// process via [`IncrementalDecoder::into_terminal`].
 #[derive(Debug)]
 pub struct IncrementalDecoder<'alloc, 'r> {
     // Drop order is significant here.
@@ -861,10 +856,20 @@ impl<'alloc, 'r> IncrementalDecoder<'alloc, 'r> {
         // once READY has run anyway.
         &self.decoder
     }
-    /// Return a shared reference to the terminal being decoded.
+    /// Return a shared view of the terminal being decoded.
     #[must_use]
-    pub fn terminal(&self) -> &Terminal<'alloc> {
+    pub fn terminal(&self) -> &TerminalView<'alloc> {
         &self.terminal
+    }
+    /// Return a mutable view of the terminal being decoded.
+    ///
+    /// Returns `&mut TerminalView` rather than `&mut Terminal` so callers can
+    /// resize, render, and feed live input between [`Self::next`] calls without
+    /// being able to swap out or drop the underlying terminal while the decoder
+    /// is still populating it.
+    #[must_use]
+    pub fn terminal_mut(&mut self) -> &mut TerminalView<'alloc> {
+        &mut self.terminal
     }
     /// Stop decoding and obtain the final, fully decoded terminal.
     #[must_use]
@@ -1038,7 +1043,7 @@ mod tests {
         bytes
     }
 
-    fn continuation(terminal: &Terminal<'_>) -> Option<Vec<u8>> {
+    fn continuation(terminal: &TerminalView<'_>) -> Option<Vec<u8>> {
         let mut buf = [0; 16];
         let len = terminal.continuation_buf(&mut buf).unwrap()?;
         Some(buf[..len].to_vec())
@@ -1496,5 +1501,40 @@ mod tests {
         let payload = 10 + RECORD_HEADER_LEN;
         bytes[payload] ^= 0x01;
         assert!(Decoder::new_buf(&bytes).unwrap().decode().is_err());
+    }
+
+    #[test]
+    fn incremental_decoder_allows_mutating_terminal_between_steps() {
+        let mut source = Terminal::new(80, 24).unwrap();
+        for i in 0..5000 {
+            source.vt_write(format!("line {i}\r\n").as_bytes());
+        }
+        let mut snapshot = Vec::new();
+        source.encode_snapshot(&mut snapshot).unwrap();
+
+        let mut incremental = Decoder::new_buf(&snapshot).unwrap().ready().unwrap();
+        assert!(incremental.next().unwrap().is_some());
+
+        // Mutate the terminal in place via `terminal_mut()` between `next()` calls.
+        incremental.terminal_mut().vt_write(b"live update");
+        incremental.terminal_mut().resize(90, 25, 8, 16).unwrap();
+        assert_eq!(incremental.terminal().cols().unwrap(), 90);
+        assert_eq!(incremental.terminal().rows().unwrap(), 25);
+
+        // Format the terminal view directly while still inside the incremental decoder.
+        {
+            let mut formatter = crate::fmt::Formatter::new(incremental.terminal()).unwrap();
+            let out = formatter.format_alloc(None).unwrap();
+            assert!(
+                out.windows(b"live update".len())
+                    .any(|w| w == b"live update")
+            );
+        }
+
+        // Continue decoding cleanly to completion.
+        while incremental.next().unwrap().is_some() {}
+        let terminal = incremental.into_terminal();
+        assert_eq!(terminal.cols().unwrap(), 90);
+        assert_eq!(terminal.rows().unwrap(), 25);
     }
 }

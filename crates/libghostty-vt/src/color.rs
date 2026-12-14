@@ -24,11 +24,11 @@ use crate::{error::Result, ffi};
 
 pub(crate) mod terminal_keys {
     use super::{Palette, RawPalette, Rgb};
-    use crate::{Terminal, ffi};
+    use crate::{TerminalView, ffi};
 
     crate::value::keys! {
         /// Methods related to [colors](crate::color).
-        impl<'alloc> Terminal<'alloc> {
+        impl<'alloc> TerminalView<'alloc> {
             tags get = TerminalData, set = TerminalOption;
 
             FgColor: Rgb = ffi::ColorRgb {

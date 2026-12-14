@@ -148,7 +148,11 @@ pub mod unicode;
 pub mod value;
 
 #[doc(inline)]
-pub use crate::{error::Error, render::RenderState, terminal::Terminal};
+pub use crate::{
+    error::Error,
+    render::RenderState,
+    terminal::{Terminal, TerminalView},
+};
 
 /// Get the URL to a specific page in the book.
 macro_rules! book {

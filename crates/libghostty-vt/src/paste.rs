@@ -4,7 +4,7 @@
 //! # Pasting into a terminal
 //!
 //! What a paste writes to the pty depends on the terminal's state, so the
-//! recommended way to paste is [`Terminal::paste`]. The embedder hands over the
+//! recommended way to paste is [`TerminalView::paste`]. The embedder hands over the
 //! MIME types the clipboard holds (just `text/plain` for an ordinary paste), a
 //! reader that produces the data of any one of them, and where the paste came
 //! from, and the terminal decides how its current modes apply:
@@ -41,7 +41,7 @@
 //!
 //! ```rust
 //! use libghostty_vt::{
-//!     Error, Terminal,
+//!     Error, Terminal, TerminalView,
 //!     effect,
 //!     paste::Options,
 //! };
@@ -49,7 +49,7 @@
 //!
 //! struct Handler;
 //! impl effect::OnPtyWrite for Handler {
-//!     fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
+//!     fn on_pty_write<'t>(&mut self, _terminal: &'t TerminalView<'_>, data: &'t [u8]) {
 //!         // Write the bytes to the pty.
 //! #       let _ = data;
 //!     }
@@ -116,7 +116,7 @@
 use std::{ffi::c_void, io::Write};
 
 use crate::{
-    Terminal,
+    TerminalView,
     effect::{ClipboardLocation, ClipboardMime},
     error::{Result, from_result, from_result_with_len},
     ffi,
@@ -134,7 +134,7 @@ use crate::mode::Mode;
 ///     mode and inject commands
 ///
 /// This check is conservative and considers data unsafe regardless of current terminal state.
-/// [`Terminal::paste`] applies the terminal-state-aware rule itself (line terminators are safe
+/// [`TerminalView::paste`] applies the terminal-state-aware rule itself (line terminators are safe
 /// inside a bracketed paste); use this to apply the stricter rule on top.
 #[must_use]
 pub fn is_safe(data: impl AsRef<[u8]>) -> bool {
@@ -168,7 +168,7 @@ pub fn is_safe(data: impl AsRef<[u8]>) -> bool {
 /// `Err(Error::OutOfSpace { required })` where `required` is the required size.
 /// The caller can then retry with a sufficiently sized buffer.
 ///
-/// This is the encoder [`Terminal::paste`] uses for a text paste;
+/// This is the encoder [`TerminalView::paste`] uses for a text paste;
 /// use it directly when there is no terminal to paste into.
 pub fn encode(data: &mut [u8], bracketed: bool, buf: &mut [u8]) -> Result<usize> {
     crate::sys::GATE.freeze();
@@ -203,9 +203,9 @@ pub enum Source {
     Text = ffi::PasteSource::TEXT,
 }
 
-/// Options for [`Terminal::paste`].
+/// Options for [`TerminalView::paste`].
 ///
-/// The MIME types and the reader are passed to [`Terminal::paste`] instead,
+/// The MIME types and the reader are passed to [`TerminalView::paste`] instead,
 /// since they are only borrowed for that call.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
@@ -259,7 +259,7 @@ impl Default for Options {
 }
 
 /// Methods related to [pasting](crate::paste).
-impl Terminal<'_> {
+impl TerminalView<'_> {
     /// Paste into the terminal according to its current state: a Kitty
     /// clipboard protocol paste event if [`Mode::PASTE_EVENTS`] is enabled and
     /// a [clipboard read effect](crate::effect::OnClipboardRead) is installed,
@@ -365,7 +365,7 @@ impl Terminal<'_> {
         // SAFETY: The request, the MIME types and the reader all outlive this
         // synchronous call, and the exclusive terminal borrow serializes it.
         from_result(unsafe {
-            ffi::ghostty_terminal_paste(self.inner.as_raw(), &raw const raw, &raw mut written)
+            ffi::ghostty_terminal_paste(self.as_raw(), &raw const raw, &raw mut written)
         })?;
         Ok(written)
     }
@@ -405,7 +405,7 @@ impl Write for PasteWriter {
 mod tests {
     use super::*;
     use crate::{
-        Error,
+        Error, Terminal,
         effect::{self, ClipboardReadError},
         mode::Mode,
     };
@@ -637,14 +637,14 @@ mod tests {
             granted: Vec<bool>,
         }
         impl effect::OnPtyWrite for Handler {
-            fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
+            fn on_pty_write<'t>(&mut self, _terminal: &'t TerminalView<'_>, data: &'t [u8]) {
                 self.output.extend_from_slice(data);
             }
         }
         impl effect::OnClipboardRead for Handler {
             fn on_clipboard_read<'t>(
                 &mut self,
-                _terminal: &'t Terminal<'_>,
+                _terminal: &'t TerminalView<'_>,
                 request: effect::ClipboardRead<'t>,
             ) -> effect::Replied {
                 self.granted.push(request.granted());

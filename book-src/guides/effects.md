@@ -24,11 +24,11 @@ Then install a handler object with the terminal with [`Terminal::register_effect
 and call the corresponding **register function**, prefixed with `with_on_`:
 
 ```rust,ignore
-use libghostty::{effect, Terminal};
+use libghostty_vt::{effect, Terminal, TerminalView};
 
 struct Handler;
 impl effect::OnBell for Handler {
-    fn on_bell(&mut self, _terminal: &Terminal<'_>) {
+    fn on_bell(&mut self, _terminal: &TerminalView<'_>) {
         println!("Ring-a-ding-a-ding!");
     }
 }
@@ -38,7 +38,7 @@ terminal
     .with_on_bell()?;
 ```
 
-The handlers always receive a shared reference to the [`Terminal`] as their
+The handlers always receive a shared [`TerminalView`] as their
 first parameter, as well as other parameters depending on the exact callback.
 
 ## The rules for handlers {#guide-effects-rules}

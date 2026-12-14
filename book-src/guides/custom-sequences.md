@@ -47,13 +47,13 @@ The rules from [The rules for handlers](effects.md#guide-effects-rules)
 all apply here.
 
 ```rust,ignore
-use libghostty_vt::effect;
+use libghostty_vt::{effect, TerminalView};
 
 struct Handler;
 impl effect::OnUnknownSequence for Handler {
     fn on_unknown_sequence<'t>(
         &mut self,
-        _terminal: &'t Terminal<'_>,
+        _terminal: &'t TerminalView<'_>,
         seq: effect::UnknownSequence<'t>,
     ) {
         let UnknownSequence::Osc { content, truncated, .. } = seq else {

@@ -4,7 +4,7 @@ use libghostty_vt::{
     error::Error,
     kitty::graphics::Graphics,
     render::{ImageIterator, ImageProtocol, RenderState, Snapshot},
-    sys, Terminal,
+    sys, Terminal, TerminalView,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -278,7 +278,7 @@ fn main() -> Result<(), Error> {
     struct Handler;
 
     impl effect::OnPtyWrite for Handler {
-        fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
+        fn on_pty_write<'t>(&mut self, _terminal: &'t TerminalView<'_>, data: &'t [u8]) {
             println!("  response ({} bytes): {}", data.len(), data.escape_ascii());
         }
     }

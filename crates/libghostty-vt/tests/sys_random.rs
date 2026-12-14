@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use libghostty_vt::{
-    Error, Terminal,
+    Error, Terminal, TerminalView,
     effect::{self, ClipboardMime, ClipboardReadError},
     paste::Options,
     sys,
@@ -46,7 +46,7 @@ fn paste_event() -> (Result<bool, Error>, Vec<u8>) {
         output: Vec<u8>,
     }
     impl effect::OnPtyWrite for Handler {
-        fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
+        fn on_pty_write<'t>(&mut self, _terminal: &'t TerminalView<'_>, data: &'t [u8]) {
             self.output.extend_from_slice(data);
         }
     }
@@ -55,7 +55,7 @@ fn paste_event() -> (Result<bool, Error>, Vec<u8>) {
     impl effect::OnClipboardRead for Handler {
         fn on_clipboard_read<'t>(
             &mut self,
-            _terminal: &'t Terminal<'_>,
+            _terminal: &'t TerminalView<'_>,
             read: effect::ClipboardRead<'t>,
         ) -> effect::Replied {
             read.reply(Err(ClipboardReadError::Denied)).finish()

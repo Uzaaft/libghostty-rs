@@ -114,7 +114,7 @@
 use std::marker::PhantomData;
 
 use crate::{
-    Terminal,
+    TerminalView,
     alloc::{Allocator, Object},
     error::{
         Error, Result, from_optional_result, from_optional_result_uninit, from_result,
@@ -182,7 +182,7 @@ impl<'alloc> Search<'alloc> {
     /// The search starts idle with no needle: it reports [`Status::Complete`]
     /// and finds nothing. Set a needle with [`Self::set_needle`] to start
     /// searching.
-    pub fn new(terminal: &Terminal<'_>) -> Result<Self> {
+    pub fn new(terminal: &TerminalView<'_>) -> Result<Self> {
         // SAFETY: A NULL allocator is always valid
         unsafe { Self::new_inner(terminal, std::ptr::null()) }
     }
@@ -194,29 +194,27 @@ impl<'alloc> Search<'alloc> {
     #[doc = crate::book_ref!("Memory", "memory")]
     pub fn new_in<'ctx: 'alloc>(
         alloc: &'alloc Allocator<'ctx>,
-        terminal: &Terminal<'_>,
+        terminal: &TerminalView<'_>,
     ) -> Result<Self> {
         // SAFETY: Borrow checking should forbid invalid allocators
         unsafe { Self::new_inner(terminal, alloc.to_raw()) }
     }
 
-    unsafe fn new_inner(terminal: &Terminal<'_>, alloc: *const ffi::Allocator) -> Result<Self> {
+    unsafe fn new_inner(terminal: &TerminalView<'_>, alloc: *const ffi::Allocator) -> Result<Self> {
         crate::sys::GATE.freeze();
 
         let mut raw = std::ptr::null_mut();
         // SAFETY: The exclusive terminal borrow serializes the registration
         // with all other access to the terminal.
-        from_result(unsafe {
-            ffi::ghostty_search_new(alloc, &raw mut raw, terminal.inner.as_raw())
-        })?;
+        from_result(unsafe { ffi::ghostty_search_new(alloc, &raw mut raw, terminal.as_raw()) })?;
         Ok(Self {
             inner: Object::new(raw)?,
-            terminal: terminal.inner.as_raw(),
+            terminal: terminal.as_raw(),
         })
     }
 
-    fn check_terminal(&self, terminal: &Terminal<'_>) -> Result<()> {
-        if terminal.inner.as_raw() == self.terminal {
+    fn check_terminal(&self, terminal: &TerminalView<'_>) -> Result<()> {
+        if terminal.as_raw() == self.terminal {
             Ok(())
         } else {
             Err(Error::InvalidValue)
@@ -233,7 +231,7 @@ impl<'alloc> Search<'alloc> {
     /// search to idle.
     pub fn set_needle(
         &mut self,
-        terminal: &mut Terminal<'_>,
+        terminal: &mut TerminalView<'_>,
         needle: impl AsRef<[u8]>,
     ) -> Result<&mut Self> {
         self.check_terminal(terminal)?;
@@ -266,7 +264,7 @@ impl<'alloc> Search<'alloc> {
     /// use, even after it reports complete.
     ///
     /// Each call does a bounded amount of work.
-    pub fn feed(&mut self, terminal: &Terminal<'_>) -> Result<()> {
+    pub fn feed(&mut self, terminal: &TerminalView<'_>) -> Result<()> {
         self.check_terminal(terminal)?;
         crate::sys::GATE.freeze();
         from_result(unsafe { ffi::ghostty_search_feed(self.inner.as_raw()) })
@@ -299,7 +297,7 @@ impl<'alloc> Search<'alloc> {
     /// is [`Status::Complete`]. Searching a large scrollback can take a while,
     /// so interactive embedders should drive [`Self::tick`] and
     /// [`Self::feed`] themselves.
-    pub fn run(&mut self, terminal: &Terminal<'_>) -> Result<()> {
+    pub fn run(&mut self, terminal: &TerminalView<'_>) -> Result<()> {
         self.check_terminal(terminal)?;
         crate::sys::GATE.freeze();
         from_result(unsafe { ffi::ghostty_search_run(self.inner.as_raw()) })
@@ -315,7 +313,7 @@ impl<'alloc> Search<'alloc> {
     /// are no matches.
     pub fn select_next<'t>(
         &mut self,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Option<Match<'_, 't, 'alloc>>> {
         self.check_terminal(terminal)?;
         // SAFETY: The exclusive terminal borrow serializes reading and scrolling it.
@@ -336,7 +334,7 @@ impl<'alloc> Search<'alloc> {
     /// [`Self::select_next`].
     pub fn select_prev<'t>(
         &mut self,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Option<Match<'_, 't, 'alloc>>> {
         self.check_terminal(terminal)?;
         // SAFETY: The exclusive terminal borrow serializes reading and scrolling it.
@@ -354,7 +352,7 @@ impl<'alloc> Search<'alloc> {
 
     fn read_matches<'t>(
         &self,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         storage: &'t mut MatchBuffer,
         key: ffi::SearchData::Type,
     ) -> Result<Matches<'t>> {
@@ -394,7 +392,7 @@ impl<'alloc> Search<'alloc> {
             // read. On success libghostty wrote `len <= cap` entries.
             let values = &storage.inner[..buffer.len];
             return Ok(Matches {
-                terminal: terminal.inner.as_raw(),
+                terminal: terminal.as_raw(),
                 inner: values.iter(),
             });
         }
@@ -408,7 +406,7 @@ impl<'alloc> Search<'alloc> {
     /// in use.
     pub fn matches<'t>(
         &self,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         storage: &'t mut MatchBuffer,
     ) -> Result<Matches<'t>> {
         self.read_matches(terminal, storage, ffi::SearchData::MATCHES)
@@ -420,14 +418,14 @@ impl<'alloc> Search<'alloc> {
     /// Matches are found a page at a time, so the list can include matches
     /// slightly outside the visible viewport when they share a page with it.
     /// Ghostty's own renderer behaves the same way. Converting each match to
-    /// viewport coordinates with [`Terminal::point_from_grid_ref`] clips this
+    /// viewport coordinates with [`TerminalView::point_from_grid_ref`] clips this
     /// naturally: skip matches that fail the conversion or whose row is
     /// beyond the visible row count.
     ///
     /// Storage is reused and borrowed like with [`Self::matches`].
     pub fn viewport_matches<'t>(
         &self,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         storage: &'t mut MatchBuffer,
     ) -> Result<Matches<'t>> {
         self.read_matches(terminal, storage, ffi::SearchData::VIEWPORT_MATCHES)
@@ -694,6 +692,7 @@ impl std::iter::FusedIterator for Matches<'_> {}
 #[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
+    use crate::Terminal;
 
     /// Drive a search with feeds and ticks, as an interactive embedder would.
     fn drive(search: &mut Search<'_>, terminal: &mut Terminal<'_>) {
@@ -906,7 +905,7 @@ mod tests {
             search: Option<Search<'static>>,
         }
         impl crate::effect::OnBell for Handler {
-            fn on_bell(&mut self, _terminal: &Terminal<'_>) {
+            fn on_bell(&mut self, _terminal: &TerminalView<'_>) {
                 drop(self.search.take());
             }
         }

@@ -107,8 +107,9 @@ This is the path that gets a terminal on screen first:
 
 1. [`snapshot::Decoder::ready()`] decodes through READY and gives
    you an [`snapshot::IncrementalDecoder`].
-   [`snapshot::IncrementalDecoder::terminal()`] gives you
-   a reference to the underlying terminal, usable right away for rendering and live input.
+   [`snapshot::IncrementalDecoder::terminal()`] and
+   [`snapshot::IncrementalDecoder::terminal_mut()`] give you shared and mutable
+   views of the underlying terminal, usable right away for rendering and live input.
 2. [`snapshot::IncrementalDecoder::next()`] decodes one record per call: a history page with the
    Kitty graphics placements pinned to it, or the pixels of one image or animation frame.
    The current progress is returned as a [`snapshot::Progress`] struct.
