@@ -333,6 +333,14 @@ mod vendored {
             .arg(&zig_cache_dir)
             .current_dir(&ghostty_dir);
 
+        // The release tarball has no `.git`, so Ghostty's version detection
+        // would walk up into the repository enclosing OUT_DIR and reject its
+        // tags. Stopping git at OUT_DIR makes Ghostty fall back to a dev
+        // version. A GHOSTTY_SOURCE_DIR checkout keeps its own git version.
+        if env::var("GHOSTTY_SOURCE_DIR").is_err() {
+            build.env("GIT_CEILING_DIRECTORIES", &out_dir);
+        }
+
         // Package managers can provide Ghostty's Zig package cache ahead of time
         // and ask Zig to resolve packages from that immutable store path instead
         // of fetching during this Cargo build script. Those sandboxes usually
