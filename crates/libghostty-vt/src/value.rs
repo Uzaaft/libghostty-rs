@@ -595,7 +595,7 @@ pub(crate) use keys;
 /// Trait for tuples of [`Getter`] keys.
 ///
 /// Methods are for internal use only and have been hidden.
-pub trait MultiGetter<S: Source + ?Sized> {
+pub trait MultiGetter<S: Source + ?Sized>: sealed::Sealed {
     /// Array of getter tags for this key tuple.
     const TAGS: &'static [::std::ffi::c_int];
 
@@ -642,11 +642,17 @@ pub trait MultiGetter<S: Source + ?Sized> {
 /// We love macros in this household.
 macro_rules! impl_multi_getter {
     ($N:literal; ($T0:ident, $i0:tt) $(, ($Tn:ident, $in:tt))* $(,)?) => {
-        impl<S, $T0 $(, $Tn)*> MultiGetter<S> for ($T0, $($Tn,)*)
+        impl<$T0 $(, $Tn)*> $crate::value::sealed::Sealed for ($T0, $($Tn,)*)
         where
-            S: Source + ?Sized,
-            $T0: Getter<S>,
-            $( $Tn: Getter<S>, )*
+            $T0: $crate::value::sealed::Sealed,
+            $( $Tn: $crate::value::sealed::Sealed, )*
+        {}
+
+        impl<S, $T0 $(, $Tn)*> $crate::value::MultiGetter<S> for ($T0, $($Tn,)*)
+        where
+            S: $crate::value::Source + ?::core::marker::Sized,
+            $T0: $crate::value::Getter<S>,
+            $( $Tn: $crate::value::Getter<S>, )*
         {
             const TAGS: &'static [::core::ffi::c_int] = &[$T0::TAG, $($Tn::TAG),*];
 
