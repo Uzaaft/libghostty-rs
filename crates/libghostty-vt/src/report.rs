@@ -19,6 +19,7 @@
 //! need it to answer a `CSI ? 996 n` query. A terminal does that for you through
 //! [`crate::effect::OnColorScheme`].
 use crate::{
+    buf::{Buffer, write_buf},
     error::{Result, from_result_with_len},
     ffi,
 };
@@ -52,12 +53,18 @@ impl SizeReport {
     /// Encode a terminal size report into an escape sequence.
     ///
     /// Encodes a size report in the format specified by `self` into the
-    /// provided buffer.
+    /// provided [buffer](Buffer).
     ///
-    /// If the buffer is too small, returns
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// to make room for the encoded data when possible (e.g. when using a
+    /// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+    /// while growing the buffer, this method returns
     /// [`Error::OutOfSpace`](crate::error::Error::OutOfSpace) with the
-    /// required buffer size. The caller can then retry with a sufficiently
-    /// sized buffer.
+    /// required buffer size. The buffer may then hold part of the sequence,
+    /// which you should discard.
+    ///
+    /// To get the size without encoding anything, pass [`crate::buf::Counter`]
+    /// as the buffer.
     ///
     /// ```
     /// use libghostty_vt::report::{SizeReport, SizeReportSize};
@@ -77,27 +84,32 @@ impl SizeReport {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn encode(self, size: &SizeReportSize, buf: &mut [u8]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    pub fn encode<B>(self, size: &SizeReportSize, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `ghostty_size_report_encode` only writes within `len` bytes
+        // starting at `ptr` (even on `OUT_OF_SPACE`, and accepts a zero-length
+        // or NULL buffer as a size query), never reads from `ptr`, and
+        // initializes `written` bytes on `Ok`. `size` remains borrowed for the
+        // duration of the call.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut written = 0;
-        // SAFETY: The pointer and length describe `buf`, a valid writable
-        // region, and upstream only writes within `buf_len`, even when it
-        // runs out of space partway through (an empty `buf` is fine too:
-        // upstream accepts a zero-length or NULL buffer as a size query).
-        // `size` remains borrowed for the duration of the call.
-        let result = unsafe {
-            ffi::ghostty_size_report_encode(
-                self.into(),
-                size,
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-                &raw mut written,
-            )
-        };
-        // `written` doubles as the required size on `OUT_OF_SPACE`, so it
-        // must be threaded into the error rather than dropped.
-        from_result_with_len(result, written)
+                let mut written = 0;
+                let result = ffi::ghostty_size_report_encode(
+                    self.into(),
+                    size,
+                    ptr.cast(),
+                    len,
+                    &raw mut written,
+                );
+                // `written` doubles as the required size on `OUT_OF_SPACE`, so it
+                // must be threaded into the error rather than dropped.
+                from_result_with_len(result, written)
+            })
+        }
     }
 }
 
@@ -113,31 +125,45 @@ pub enum ColorScheme {
 impl ColorScheme {
     /// Encode a color scheme report into an escape sequence.
     ///
-    /// Encodes a color scheme report into the provided buffer. Dark color
-    /// schemes emit `ESC [ ? 997 ; 1 n`, and light color schemes emit
+    /// Encodes a color scheme report into the provided [buffer](Buffer). Dark
+    /// color schemes emit `ESC [ ? 997 ; 1 n`, and light color schemes emit
     /// `ESC [ ? 997 ; 2 n`. The encoded bytes are identical to the terminal's
     /// internal `CSI ? 996 n` query response.
     ///
     /// Hosts should gate unsolicited sends on mode 2031 being set, which can
     /// be checked via the mode getters.
     ///
-    /// If the buffer is too small, returns
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// to make room for the encoded data when possible (e.g. when using a
+    /// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+    /// while growing the buffer, this method returns
     /// [`Error::OutOfSpace`](crate::error::Error::OutOfSpace) with the
-    /// required buffer size. The caller can then retry with a sufficiently
-    /// sized buffer.
-    pub fn encode(self, buf: &mut [u8]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    /// required buffer size. The buffer may then hold part of the sequence,
+    /// which you should discard.
+    ///
+    /// To get the size without encoding anything, pass [`crate::buf::Counter`]
+    /// as the buffer.
+    pub fn encode<B>(self, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `ghostty_color_scheme_report_encode` writes at most `len`
+        // bytes into `ptr` without reading from it, accepts NULL/0 as a size
+        // query, and initializes `written` bytes on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut written = 0;
-        let result = unsafe {
-            ffi::ghostty_color_scheme_report_encode(
-                self.into(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-                &raw mut written,
-            )
-        };
-        from_result_with_len(result, written)
+                let mut written = 0;
+                let result = ffi::ghostty_color_scheme_report_encode(
+                    self.into(),
+                    ptr.cast(),
+                    len,
+                    &raw mut written,
+                );
+                from_result_with_len(result, written)
+            })
+        }
     }
 }
 
@@ -190,7 +216,7 @@ mod tests {
         let result = SizeReport::Mode2048.encode(&SIZE_REPORT_SIZE, &mut [0u8; 4]);
         assert!(matches!(result, Err(Error::OutOfSpace { required: 19 })));
 
-        let result = SizeReport::Mode2048.encode(&SIZE_REPORT_SIZE, &mut []);
+        let result = SizeReport::Mode2048.encode(&SIZE_REPORT_SIZE, &mut [0u8; 0]);
         assert!(matches!(result, Err(Error::OutOfSpace { required: 19 })));
     }
 }
