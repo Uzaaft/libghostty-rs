@@ -5,7 +5,7 @@
 //!
 //! The number alone isn't enough. ANSI mode 4 is insert mode, and DEC private
 //! mode 4 is slow scroll. Use these to name a mode when you read or set one
-//! on a terminal with [`Terminal::set_mode`](super::Terminal::set_mode), or to
+//! on a terminal with [`TerminalView::set_mode`](super::TerminalView::set_mode), or to
 //! encode a DECRPM report with [`Mode::encode`]. You don't need a
 //! terminal to pack one.
 //!
@@ -22,28 +22,28 @@ pub(crate) mod terminal_keys {
     use std::mem::MaybeUninit;
 
     use crate::{
-        Terminal,
+        TerminalView,
         error::Result,
         ffi,
         value::{self, Source, Target},
     };
 
-    /// Key type for [`Terminal<'alloc>`].
+    /// Key type for [`TerminalView<'alloc>`].
     ///
-    /// Corresponding getter: [`Terminal<'alloc>::mode`]. Corresponding setter: [`Terminal<'alloc>::set_mode`].
+    /// Corresponding getter: [`TerminalView<'alloc>::mode`]. Corresponding setter: [`TerminalView<'alloc>::set_mode`].
     #[derive(Clone, Copy, Debug)]
     pub struct Mode;
     impl value::sealed::Sealed for Mode {}
-    impl value::Key<Terminal<'_>> for Mode {
+    impl value::Key<TerminalView<'_>> for Mode {
         type Seed = super::Mode;
         type CVal = ffi::TerminalModeConfig;
         type Value<'src> = bool;
     }
-    impl value::Getter<Terminal<'_>> for Mode {
+    impl value::Getter<TerminalView<'_>> for Mode {
         const TAG: std::ffi::c_int = ffi::TerminalData::MODE;
 
         fn from_cval<'src>(
-            _: &'src Terminal<'_>,
+            _: &'src TerminalView<'_>,
             v: Self::CVal,
         ) -> Result<Option<Self::Value<'src>>> {
             Ok(Some(v.value))
@@ -55,7 +55,7 @@ pub(crate) mod terminal_keys {
             })
         }
     }
-    impl value::Setter<Terminal<'_>> for Mode {
+    impl value::Setter<TerminalView<'_>> for Mode {
         const TAG: std::ffi::c_int = ffi::TerminalOption::MODE;
 
         fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
@@ -66,18 +66,18 @@ pub(crate) mod terminal_keys {
         }
     }
 
-    /// Key type for [`Terminal<'alloc>`].
+    /// Key type for [`TerminalView<'alloc>`].
     ///
-    /// Corresponding setter: [`Terminal<'alloc>::set_default_mode`].
+    /// Corresponding setter: [`TerminalView<'alloc>::set_default_mode`].
     #[derive(Clone, Copy, Debug)]
     pub struct DefaultMode;
     impl value::sealed::Sealed for DefaultMode {}
-    impl value::Key<Terminal<'_>> for DefaultMode {
+    impl value::Key<TerminalView<'_>> for DefaultMode {
         type Seed = super::Mode;
         type CVal = ffi::TerminalModeConfig;
         type Value<'src> = bool;
     }
-    impl value::Setter<Terminal<'_>> for DefaultMode {
+    impl value::Setter<TerminalView<'_>> for DefaultMode {
         const TAG: std::ffi::c_int = ffi::TerminalOption::MODE_DEFAULT;
         fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(ffi::TerminalModeConfig {
@@ -88,7 +88,7 @@ pub(crate) mod terminal_keys {
     }
 
     /// Methods related to [terminal modes](crate::mode).
-    impl Terminal<'_> {
+    impl TerminalView<'_> {
         /// Get the current value of a terminal mode.
         pub fn mode(&self, mode: super::Mode) -> Result<bool> {
             self.get::<Mode>(mode)

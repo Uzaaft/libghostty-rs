@@ -25,7 +25,12 @@
 #![doc = crate::guide_ref!("Scrollback", "scrollback")]
 #![doc = crate::guide_ref!("Custom Sequences", "custom-sequences")]
 
-use std::any::Any;
+use std::{
+    any::Any,
+    fmt,
+    ops::{Deref, DerefMut},
+    ptr::NonNull,
+};
 
 use crate::{
     alloc::Object,
@@ -37,11 +42,112 @@ use crate::{
 #[doc(inline)]
 pub use ffi::TerminalScrollbar as Scrollbar;
 
-/// Opaque handle to a terminal instance.
-#[derive(Debug)]
-pub struct Terminal<'alloc> {
+/// Underlying type for both an owned, sized [`Terminal`] and a borrowed,
+/// unsized [`TerminalView`].
+///
+/// The reason why this type exists is that unfortunately, dynamically-sized
+/// types are still somewhat of an incomplete feature in Rust. For instance,
+/// there is no way to define a custom coercion from a reference to a sized
+/// object (like [`Terminal`]) to a reference to an unsized object
+/// ([`TerminalView`]), an operation otherwise known as "unsizing".
+///
+/// We require [`TerminalView`] to be dynamically-sized, since unlike mutable
+/// references to sized types, *dynamically-sized* mutable references cannot be
+/// [taken](std::mem::take) out of or [replaced](std::mem::replace). We use this
+/// to make APIs like [`crate::effect`] and [`crate::snapshot::IncrementalDecoder`]
+/// safe, since it is incredibly unsound for callers to misplace the given terminal
+/// object in any way.
+///
+/// Luckily, there is one way to implement safe unsizing in stable Rust, that
+/// is by (ab)using the builtin unsizing coercion from `[(); 0]` to `[()]`.
+/// Since `[(); 0]` has zero size, it takes up no space and therefore is fully
+/// optimized out in the final code — it is simply here for the unsizing
+/// mechanism. If the `unsize` feature is ever stabilized, this type would then
+/// become obsolete.
+///
+/// Note that since this type is shared between [`Terminal`] and [`TerminalView`]
+/// it does no memory management (i.e. there is no [`Drop`] implementation here).
+pub(crate) struct TerminalLayout<'alloc, T: ?Sized> {
     pub(crate) inner: Object<'alloc, ffi::TerminalImpl>,
     pub(crate) effect_handler: Option<Box<dyn Any>>,
+    pub(crate) _unsized: T,
+}
+
+/// Opaque handle to an owned terminal instance.
+///
+/// Most terminal operations are defined on [`TerminalView`], which can be
+/// called directly thanks to automatic [`Deref`] coercion.
+pub struct Terminal<'alloc> {
+    layout: TerminalLayout<'alloc, [(); 0]>,
+}
+
+impl fmt::Debug for Terminal<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Terminal")
+            .field("inner", &self.layout.inner)
+            .field("effect_handler", &self.layout.effect_handler)
+            .finish()
+    }
+}
+
+/// Unowned view of a terminal.
+///
+/// This type can only be accessed behind a reference (i.e.
+/// `&TerminalView<'alloc>` and `&mut TerminalView<'alloc>`) as it is
+/// **unsized**. This is to prevent callers with a mutable reference to the
+/// view from moving data out of the terminal, while keeping it mutable.
+///
+/// References to owned [`Terminal`] objects are implicitly coerced to
+/// [`TerminalView`] references through [`Deref`] coercion. This means that
+/// all [`TerminalView`] methods can be called directly on [`Terminal`]
+/// references. Any method that requires an owned [`Terminal`], however,
+/// cannot be called by the view alone.
+#[repr(transparent)]
+pub struct TerminalView<'alloc>(TerminalLayout<'alloc, [()]>);
+
+impl fmt::Debug for TerminalView<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TerminalView")
+            .field("inner", &self.0.inner)
+            .field("effect_handler", &self.0.effect_handler)
+            .finish()
+    }
+}
+
+impl<'alloc> Deref for Terminal<'alloc> {
+    type Target = TerminalView<'alloc>;
+
+    fn deref(&self) -> &Self::Target {
+        let unsized_ref: &TerminalLayout<'alloc, [()]> = &self.layout;
+        // SAFETY: `#[repr(transparent)]` guarantees identical layout and metadata.
+        unsafe { &*(std::ptr::from_ref(unsized_ref) as *const TerminalView<'alloc>) }
+    }
+}
+
+impl<'alloc> DerefMut for Terminal<'alloc> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        let unsized_ref: &mut TerminalLayout<'alloc, [()]> = &mut self.layout;
+        // SAFETY: `#[repr(transparent)]` guarantees identical layout and metadata.
+        unsafe { &mut *(std::ptr::from_mut(unsized_ref) as *mut TerminalView<'alloc>) }
+    }
+}
+
+impl TerminalView<'_> {
+    pub(crate) fn as_raw(&self) -> ffi::Terminal {
+        self.0.inner.as_raw()
+    }
+
+    pub(crate) fn inner_ptr(&self) -> NonNull<ffi::TerminalImpl> {
+        self.0.inner.ptr
+    }
+
+    pub(crate) fn effect_handler_slot(&self) -> Option<&dyn Any> {
+        self.0.effect_handler.as_deref()
+    }
+
+    pub(crate) fn effect_handler_slot_mut(&mut self) -> &mut Option<Box<dyn Any>> {
+        &mut self.0.effect_handler
+    }
 }
 
 // This is a somewhat strange technique to ensure that this impl block
@@ -101,11 +207,16 @@ mod _first {
 
         pub(crate) unsafe fn from_raw(raw: ffi::Terminal) -> Result<Self> {
             Ok(Self {
-                inner: Object::new(raw)?,
-                effect_handler: None,
+                layout: TerminalLayout {
+                    inner: Object::new(raw)?,
+                    effect_handler: None,
+                    _unsized: [(); 0],
+                },
             })
         }
+    }
 
+    impl TerminalView<'_> {
         /// Write VT-encoded data to the terminal for processing.
         ///
         /// Feeds raw bytes through the terminal's VT stream parser, updating
@@ -121,14 +232,14 @@ mod _first {
         /// malformed input to corrupt or crash.    
         pub fn vt_write(&mut self, data: &[u8]) {
             unsafe {
-                ffi::ghostty_terminal_vt_write(self.inner.as_raw(), data.as_ptr(), data.len());
+                ffi::ghostty_terminal_vt_write(self.as_raw(), data.as_ptr(), data.len());
             }
         }
 
         /// Write VT-encoded data to the terminal, stopping right after the first
         /// byte that reaches one of the requested boundaries.
         ///
-        /// This works like [`Terminal::vt_write`], but it can pause at points you
+        /// This works like [`TerminalView::vt_write`], but it can pause at points you
         /// care about. It tells you exactly where a control string starts or ends,
         /// using the same parse that updates the terminal. For example, a program
         /// that sits between a shell and a terminal can use it to:
@@ -147,7 +258,7 @@ mod _first {
         /// in your next call.
         ///
         /// Every byte you pass is eventually consumed in order, so the terminal
-        /// ends up in the same state as if you had called [`Terminal::vt_write`]
+        /// ends up in the same state as if you had called [`TerminalView::vt_write`]
         /// with all of it.
         ///
         /// See [Stopping a write at a string boundary] for how to find string
@@ -172,7 +283,7 @@ mod _first {
             // `boundaries` with INVALID_VALUE rather than misbehaving.
             let result = unsafe {
                 ffi::ghostty_terminal_vt_write_until(
-                    self.inner.as_raw(),
+                    self.as_raw(),
                     data.as_ptr(),
                     data.len(),
                     boundaries.bits(),
@@ -245,7 +356,7 @@ mod _first {
         ) -> Result<()> {
             let result = unsafe {
                 ffi::ghostty_terminal_resize(
-                    self.inner.as_raw(),
+                    self.as_raw(),
                     cols,
                     rows,
                     cell_width_px,
@@ -266,7 +377,7 @@ mod _first {
         ///
         /// This doesn't call the [reset](crate::effect::OnReset) callback.
         pub fn reset(&mut self) {
-            unsafe { ffi::ghostty_terminal_reset(self.inner.as_raw()) }
+            unsafe { ffi::ghostty_terminal_reset(self.as_raw()) }
         }
 
         /// Scroll the terminal viewport.
@@ -274,9 +385,8 @@ mod _first {
         /// Scrolls the terminal's viewport according to the given behavior.
         /// See [`ScrollViewport::DeltaPrompt`] for the navigation behavior.
         pub fn scroll_viewport(&mut self, scroll: ScrollViewport) -> Result<()> {
-            let result = unsafe {
-                ffi::ghostty_terminal_scroll_viewport(self.inner.as_raw(), scroll.into())
-            };
+            let result =
+                unsafe { ffi::ghostty_terminal_scroll_viewport(self.as_raw(), scroll.into()) };
             from_result(result)
         }
 
@@ -285,7 +395,7 @@ mod _first {
         /// Incremental mode performs bounded work suitable for an idle callback.
         /// A pending result means the application should invoke another step while
         /// the terminal remains idle. A complete result means no continuation is
-        /// needed until [`Terminal::compression_activity`] changes. Full mode
+        /// needed until [`TerminalView::compression_activity`] changes. Full mode
         /// performs one synchronous scan and can stall on large scrollback buffers.
         ///
         /// Compression is opportunistic. Complete means the pass has finished,
@@ -301,7 +411,7 @@ mod _first {
         pub fn compress(&mut self, mode: CompressionMode) -> Result<CompressionResult> {
             let mut value = ffi::TerminalCompressionResult::UNSUPPORTED;
             let result = unsafe {
-                ffi::ghostty_terminal_compress(self.inner.as_raw(), mode.into(), &raw mut value)
+                ffi::ghostty_terminal_compress(self.as_raw(), mode.into(), &raw mut value)
             };
             from_result(result)?;
             value.try_into().map_err(|_| Error::Unsupported)
@@ -319,7 +429,7 @@ mod _first {
         pub fn compression_activity(&self) -> Result<CompressionActivity> {
             let mut value = 0;
             let result = unsafe {
-                ffi::ghostty_terminal_compression_activity(self.inner.as_raw(), &raw mut value)
+                ffi::ghostty_terminal_compression_activity(self.as_raw(), &raw mut value)
             };
             from_result(result)?;
             Ok(CompressionActivity(value))
@@ -339,17 +449,16 @@ mod _first {
 // Add the other keys after the first block.
 pub mod keys;
 
-impl sealed::Sealed for Terminal<'_> {}
-impl Source for Terminal<'_> {
+impl sealed::Sealed for TerminalView<'_> {}
+impl Source for TerminalView<'_> {
     fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
     where
         G: Getter<Self>,
     {
         crate::sys::GATE.freeze();
         let mut value = G::init_cval(seed);
-        let result = unsafe {
-            ffi::ghostty_terminal_get(self.inner.as_raw(), G::TAG, value.as_mut_ptr().cast())
-        };
+        let result =
+            unsafe { ffi::ghostty_terminal_get(self.as_raw(), G::TAG, value.as_mut_ptr().cast()) };
         match from_optional_result_uninit(result, value) {
             Ok(Some(v)) => G::from_cval(self, v),
             Ok(None) => Ok(None),
@@ -357,7 +466,7 @@ impl Source for Terminal<'_> {
         }
     }
 }
-impl MultiSource for Terminal<'_> {
+impl MultiSource for TerminalView<'_> {
     fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
     where
         M: crate::value::MultiGetter<Self>,
@@ -370,7 +479,7 @@ impl MultiSource for Terminal<'_> {
         let mut written = 0usize;
         let result = unsafe {
             ffi::ghostty_terminal_get_multi(
-                self.inner.as_raw(),
+                self.as_raw(),
                 ptrs.len(),
                 M::TAGS.as_ptr(),
                 ptrs.as_mut_ptr(),
@@ -385,20 +494,20 @@ impl MultiSource for Terminal<'_> {
         M::from_cvals(self, values)
     }
 }
-impl Target for Terminal<'_> {
+impl Target for TerminalView<'_> {
     unsafe fn set_ptr<S>(&mut self, v: *const S::CVal, _: sealed::Private) -> Result<()>
     where
         S: Setter<Self>,
     {
         crate::sys::GATE.freeze();
-        let result = unsafe { ffi::ghostty_terminal_set(self.inner.as_raw(), S::TAG, v.cast()) };
+        let result = unsafe { ffi::ghostty_terminal_set(self.as_raw(), S::TAG, v.cast()) };
         from_result(result)
     }
 }
 
 impl Drop for Terminal<'_> {
     fn drop(&mut self) {
-        unsafe { ffi::ghostty_terminal_free(self.inner.as_raw()) }
+        unsafe { ffi::ghostty_terminal_free(self.layout.inner.as_raw()) }
     }
 }
 
@@ -406,7 +515,7 @@ impl Drop for Terminal<'_> {
 ///
 /// Programs change the cursor's shape with the DECSCUSR escape sequence
 /// (CSI Ps SP q). Set the shape that DECSCUSR 0 restores with
-/// [`Terminal::set_default_cursor_style`]. Read the shape to draw with
+/// [`TerminalView::set_default_cursor_style`]. Read the shape to draw with
 /// [`crate::render::Snapshot::cursor_visual_style`].
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, int_enum::IntEnum)]
@@ -491,7 +600,7 @@ bitflags::bitflags! {
     /// `checksumExtension` resource. The empty set is the calculation of a
     /// real DEC terminal.
     ///
-    /// See [`Terminal::set_xt_checksum_extension`].
+    /// See [`TerminalView::set_xt_checksum_extension`].
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct XtChecksumExtension: u8 {
         /// Don't negate the result.
@@ -511,7 +620,7 @@ bitflags::bitflags! {
 // call and `GhosttyTerminalWriteStop.reached` take the flags as `uint32_t`.
 // Every flag is a small positive power of two, so the casts are lossless.
 bitflags::bitflags! {
-    /// A point in the VT stream where [`Terminal::vt_write_until`] can stop.
+    /// A point in the VT stream where [`TerminalView::vt_write_until`] can stop.
     ///
     /// The values are bit flags. Combine them with `|` to stop at any of
     /// several boundaries.
@@ -641,7 +750,7 @@ pub enum StringEnd {
     Bel = ffi::TerminalStringEnd::BEL,
 }
 
-/// Where [`Terminal::vt_write_until`] stopped, and why.
+/// Where [`TerminalView::vt_write_until`] stopped, and why.
 ///
 /// Upstream leaves the fields that don't apply to a stop zeroed, and zero is
 /// also a valid value for `kind`, `introducer` and `end`. Those fields are
@@ -670,7 +779,7 @@ pub struct WriteStop {
     ///   0x9E or 0x9D in a DCS header ends it and starts an APC or OSC. The
     ///   stop has an END flag and a START flag, [`end`](Self::end) is
     ///   [`StringEnd::Aborted`] and [`introducer`](Self::introducer) is
-    ///   [`StringIntroducer::C1`]. See [`Terminal::vt_write_until`] for an
+    ///   [`StringIntroducer::C1`]. See [`TerminalView::vt_write_until`] for an
     ///   example.
     ///
     /// A START flag and an END flag of the same kind are never set together.
@@ -727,7 +836,7 @@ pub enum CompressionResult {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CompressionActivity(u64);
 
-/// Memory held by a terminal, read with [`Terminal::memory_usage`].
+/// Memory held by a terminal, read with [`TerminalView::memory_usage`].
 ///
 /// Each screen has its own set of fields in the form of [`ScreenMemoryUsage`].
 /// Add the two sets together for the terminal's total. The alternate fields
@@ -740,7 +849,7 @@ pub struct CompressionActivity(u64);
 pub struct MemoryUsage {
     /// Whether compressing scrollback can free memory on this platform.
     ///
-    /// When false, [`Terminal::compress`] reports [`CompressionResult::Unsupported`]
+    /// When false, [`TerminalView::compress`] reports [`CompressionResult::Unsupported`]
     /// and the compressed fields are always zero. To reduce a terminal's memory
     /// on such a platform, you have to do something else, such as closing it.
     pub compression_supported: bool,

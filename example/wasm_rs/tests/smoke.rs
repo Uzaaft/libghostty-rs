@@ -5,7 +5,9 @@ use std::{
     mem::{align_of, offset_of, size_of},
 };
 
-use libghostty_vt::{alloc::Allocator, effect, ffi, fmt::Formatter, RenderState, Terminal};
+use libghostty_vt::{
+    RenderState, Terminal, TerminalView, alloc::Allocator, effect, ffi, fmt::Formatter,
+};
 
 /// Exercise the same public Rust API used on native targets.
 /// A failed assertion traps, which makes the host runner fail as well.
@@ -38,7 +40,7 @@ pub extern "C" fn run() {
             response: Vec<u8>,
         }
         impl effect::OnPtyWrite for Handler {
-            fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
+            fn on_pty_write<'t>(&mut self, _terminal: &'t TerminalView<'_>, data: &'t [u8]) {
                 self.response.extend_from_slice(data);
             }
         }

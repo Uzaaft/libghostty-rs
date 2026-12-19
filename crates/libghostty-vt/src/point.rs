@@ -6,7 +6,7 @@
 //!
 //! You need one to find a cell. The same row has a different number in each
 //! system, so pick the one that matches what you're asking. Resolve a point
-//! to a cell with [`Terminal::grid_ref`](crate::Terminal::grid_ref).
+//! to a cell with [`TerminalView::grid_ref`](crate::TerminalView::grid_ref).
 use crate::ffi;
 
 /// A point in the terminal grid.

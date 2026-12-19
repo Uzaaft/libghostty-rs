@@ -24,7 +24,7 @@ use crate::{
     ffi,
     grid_ref::GridRef,
     point::Point,
-    terminal::Terminal,
+    terminal::TerminalView,
     value::Source,
 };
 
@@ -59,7 +59,7 @@ impl<'t> Selection<'t> {
     /// of a rectangular/block selection.
     #[must_use]
     pub fn new(
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         start: GridRef<'t>,
         end: GridRef<'t>,
         rectangle: bool,
@@ -67,7 +67,7 @@ impl<'t> Selection<'t> {
         // SAFETY: provided by the type system
         unsafe {
             Self::from_raw(
-                terminal.inner.as_raw(),
+                terminal.as_raw(),
                 ffi::Selection {
                     start: start.inner,
                     end: end.inner,
@@ -116,7 +116,7 @@ impl<'t> Selection<'t> {
     ///
     /// The logical end endpoint is always moved, regardless of whether the
     /// selection is forward or reversed visually. The input selection remains
-    /// a snapshot: after adjustment, call [`Terminal::set_selection`] to
+    /// a snapshot: after adjustment, call [`TerminalView::set_selection`] to
     /// install it as the terminal-owned selection if desired.
     ///
     /// See [#Preconditions](#preconditions) for the necessary preconditions.
@@ -223,51 +223,49 @@ impl<'t> Selection<'t> {
 }
 
 pub(crate) mod terminal_keys {
-    use crate::{Terminal, error::Result, ffi, value};
+    use crate::{TerminalView, error::Result, ffi, value};
 
-    /// Key type for [`Terminal<'alloc>`].
+    /// Key type for [`TerminalView<'alloc>`].
     ///
-    /// Corresponding getter: [`Terminal<'alloc>::selection`]. Corresponding setter: [`Terminal<'alloc>::set_selection`].
+    /// Corresponding getter: [`TerminalView<'alloc>::selection`]. Corresponding setter: [`TerminalView<'alloc>::set_selection`].
     #[derive(Debug, Clone, Copy)]
     pub struct Selection;
     impl value::sealed::Sealed for Selection {}
-    impl value::Key<Terminal<'_>> for Selection {
+    impl value::Key<TerminalView<'_>> for Selection {
         type Seed = ();
         type CVal = ffi::Selection;
         type Value<'src> = super::Selection<'src>;
     }
-    impl value::Getter<Terminal<'_>> for Selection {
+    impl value::Getter<TerminalView<'_>> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
 
         fn from_cval<'src>(
-            src: &'src Terminal<'_>,
+            src: &'src TerminalView<'_>,
             v: Self::CVal,
         ) -> Result<Option<Self::Value<'src>>> {
-            Ok(Some(unsafe {
-                super::Selection::from_raw(src.inner.as_raw(), v)
-            }))
+            Ok(Some(unsafe { super::Selection::from_raw(src.as_raw(), v) }))
         }
     }
-    impl value::Setter<Terminal<'_>> for Selection {
+    impl value::Setter<TerminalView<'_>> for Selection {
         const TAG: std::ffi::c_int = ffi::TerminalOption::SELECTION;
 
         fn cval((): Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
             Ok(v.inner)
         }
     }
-    impl value::OptionalSetter<Terminal<'_>> for Selection {}
+    impl value::OptionalSetter<TerminalView<'_>> for Selection {}
 }
 
 /// Methods related to [selections](crate::selection).
-impl Terminal<'_> {
+impl TerminalView<'_> {
     /// Get the active screen's current selection.
     ///
     /// On success, returns an untracked snapshot of the terminal-owned selection.
     /// The [`Selection`] object is caller-owned and may be kept, but the grid
     /// references inside it are untracked borrowed references into the active screen.
     /// They are only valid until the next mutating terminal call, such as
-    /// the various `Terminal::set_*` methods, [`Terminal::vt_write`],
-    /// [`Terminal::resize`], or [`Terminal::reset`].
+    /// the various `Terminal::set_*` methods, [`TerminalView::vt_write`],
+    /// [`TerminalView::resize`], or [`TerminalView::reset`].
     ///
     /// Returns `Ok(None)` when there is no active selection.
     pub fn selection(&self) -> Result<Option<Selection<'_>>> {
@@ -290,7 +288,7 @@ impl Terminal<'_> {
         // SAFETY: `ptr` is either NULL or points to a valid `ffi::Selection`;
         // libghostty copies it immediately.
         let result = unsafe {
-            ffi::ghostty_terminal_set(self.inner.as_raw(), ffi::TerminalOption::SELECTION, ptr)
+            ffi::ghostty_terminal_set(self.as_raw(), ffi::TerminalOption::SELECTION, ptr)
         };
         from_result(result)?;
         Ok(self)
@@ -326,13 +324,12 @@ impl Terminal<'_> {
         crate::sys::GATE.freeze();
 
         let mut value = ffi::Selection::default();
-        let result =
-            unsafe { ffi::ghostty_terminal_select_all(self.inner.as_raw(), &raw mut value) };
+        let result = unsafe { ffi::ghostty_terminal_select_all(self.as_raw(), &raw mut value) };
 
         let sel = from_optional_result(result, value)?;
         Ok(sel.map(|v| unsafe {
             // SAFETY: Selection should be initialized and valid on success
-            Selection::from_raw(self.inner.as_raw(), v)
+            Selection::from_raw(self.as_raw(), v)
         }))
     }
 
@@ -352,7 +349,7 @@ impl Terminal<'_> {
         let mut value = ffi::Selection::default();
         let result = unsafe {
             ffi::ghostty_terminal_select_output(
-                self.inner.as_raw(),
+                self.as_raw(),
                 &raw const grid_ref.inner,
                 &raw mut value,
             )
@@ -361,7 +358,7 @@ impl Terminal<'_> {
         let sel = from_optional_result(result, value)?;
         Ok(sel.map(|v| unsafe {
             // SAFETY: Selection should be initialized and valid on success
-            Selection::from_raw(self.inner.as_raw(), v)
+            Selection::from_raw(self.as_raw(), v)
         }))
     }
 
@@ -436,7 +433,7 @@ impl Terminal<'_> {
     }
 }
 
-/// Options for [deriving a line selection](Terminal::select_line)
+/// Options for [deriving a line selection](TerminalView::select_line)
 /// from a terminal grid reference.
 ///
 /// If [`with_whitespace`](Self::with_whitespace) is not called,
@@ -449,11 +446,11 @@ pub struct SelectLine<'t> {
     _phan: PhantomData<&'t ffi::Terminal>,
 }
 impl<'t> SelectLine<'t> {
-    /// Create a new set of options for [deriving a line selection](Terminal::select_line),
+    /// Create a new set of options for [deriving a line selection](TerminalView::select_line),
     /// from the given grid reference.
-    pub fn new(terminal: &'t Terminal<'_>, grid_ref: GridRef<'t>) -> Self {
+    pub fn new(terminal: &'t TerminalView<'_>, grid_ref: GridRef<'t>) -> Self {
         Self {
-            terminal: terminal.inner.as_raw(),
+            terminal: terminal.as_raw(),
             inner: ffi::TerminalSelectLineOptions {
                 ref_: grid_ref.inner,
                 whitespace: std::ptr::null(),
@@ -500,7 +497,7 @@ impl<'t> SelectLine<'t> {
     }
 }
 
-/// Options for [deriving a word selection](Terminal::select_word)
+/// Options for [deriving a word selection](TerminalView::select_word)
 /// from a terminal grid reference.
 ///
 /// If [`with_boundary_codepoints`](Self::with_boundary_codepoints)
@@ -513,9 +510,9 @@ pub struct SelectWord<'t> {
     _phan: PhantomData<&'t ffi::Terminal>,
 }
 impl<'t> SelectWord<'t> {
-    fn new(terminal: &'t Terminal<'_>, grid_ref: GridRef<'t>) -> Self {
+    fn new(terminal: &'t TerminalView<'_>, grid_ref: GridRef<'t>) -> Self {
         Self {
-            terminal: terminal.inner.as_raw(),
+            terminal: terminal.as_raw(),
             inner: ffi::TerminalSelectWordOptions {
                 ref_: grid_ref.inner,
                 ..ffi::sized!(ffi::TerminalSelectWordOptions)
@@ -552,7 +549,7 @@ impl<'t> SelectWord<'t> {
     }
 }
 
-/// Options for [deriving the nearest word selection](Terminal::select_word_between)
+/// Options for [deriving the nearest word selection](TerminalView::select_word_between)
 /// between two grid references.
 ///
 /// If [`with_boundary_codepoints`](Self::with_boundary_codepoints)
@@ -565,9 +562,9 @@ pub struct SelectWordBetween<'t> {
     _phan: PhantomData<&'t ffi::Terminal>,
 }
 impl<'t> SelectWordBetween<'t> {
-    fn new(terminal: &'t Terminal<'_>, start: GridRef<'t>, end: GridRef<'t>) -> Self {
+    fn new(terminal: &'t TerminalView<'_>, start: GridRef<'t>, end: GridRef<'t>) -> Self {
         Self {
-            terminal: terminal.inner.as_raw(),
+            terminal: terminal.as_raw(),
             inner: ffi::TerminalSelectWordBetweenOptions {
                 start: start.inner,
                 end: end.inner,
@@ -665,7 +662,7 @@ pub enum Order {
 
 #[cfg(all(test, not(miri)))]
 mod tests {
-    use super::*;
+    use crate::Terminal;
 
     /// Setting and clearing a selection round-trips and does not overwrite
     /// `PROGRESS_REPORT` (previously `TerminalData::SELECTION` = 31 collided

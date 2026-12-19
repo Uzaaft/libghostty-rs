@@ -4,7 +4,7 @@
 use libghostty_vt::{
     effect::{self, ClipboardReplyContent, UnknownSequence},
     osc::Terminator,
-    Terminal,
+    Terminal, TerminalView,
 };
 use std::error::Error;
 
@@ -14,7 +14,7 @@ struct Handler {
 
 // ANCHOR: effects-write-pty
 impl effect::OnPtyWrite for Handler {
-    fn on_pty_write(&mut self, _terminal: &Terminal<'_>, data: &[u8]) {
+    fn on_pty_write(&mut self, _terminal: &TerminalView<'_>, data: &[u8]) {
         println!(
             "  pty_write ({} bytes): {}",
             data.len(),
@@ -26,7 +26,7 @@ impl effect::OnPtyWrite for Handler {
 
 // ANCHOR: effects-bell
 impl effect::OnBell for Handler {
-    fn on_bell(&mut self, _terminal: &Terminal<'_>) {
+    fn on_bell(&mut self, _terminal: &TerminalView<'_>) {
         self.bell_count += 1;
         println!("  bell! (count={})", self.bell_count);
     }
@@ -35,7 +35,7 @@ impl effect::OnBell for Handler {
 
 // ANCHOR: effects-title-changed
 impl effect::OnTitleChanged for Handler {
-    fn on_title_changed(&mut self, terminal: &Terminal<'_>) {
+    fn on_title_changed(&mut self, terminal: &TerminalView<'_>) {
         // The new title is already set, so you can read it here with
         // `Terminal::title`. This example reads the cursor position
         // to show that the terminal can be queried from a callback.
@@ -49,7 +49,7 @@ impl effect::OnTitleChanged for Handler {
 impl effect::OnClipboardWrite for Handler {
     fn on_clipboard_write<'t>(
         &mut self,
-        _terminal: &'t Terminal<'_>,
+        _terminal: &'t TerminalView<'_>,
         write: effect::ClipboardWrite<'t>,
     ) -> effect::Replied {
         // The write is synchronous: a real embedder would ask the user for
@@ -89,7 +89,7 @@ impl effect::OnClipboardWrite for Handler {
 impl effect::OnClipboardRead for Handler {
     fn on_clipboard_read<'t>(
         &mut self,
-        _terminal: &'t Terminal<'_>,
+        _terminal: &'t TerminalView<'_>,
         read: effect::ClipboardRead<'t>,
     ) -> effect::Replied {
         // The read is synchronous: a real embedder would ask the user for
@@ -123,7 +123,7 @@ impl effect::OnClipboardRead for Handler {
 impl effect::OnUnknownSequence for Handler {
     fn on_unknown_sequence<'t>(
         &mut self,
-        _terminal: &'t Terminal<'_>,
+        _terminal: &'t TerminalView<'_>,
         seq: effect::UnknownSequence<'t>,
     ) {
         match seq {

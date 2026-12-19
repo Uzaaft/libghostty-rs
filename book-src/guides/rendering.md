@@ -188,7 +188,7 @@ struct Renderer {
     hold_started: Instant,
 }
 impl effect::OnRenderHold for Renderer {
-    fn on_render_hold(&mut self, terminal: &Terminal<'_>, held: bool) {
+    fn on_render_hold(&mut self, terminal: &TerminalView<'_>, held: bool) {
         if held {
             // Capture the frame the program wants left on screen. Don't
             // panic if that fails, e.g. because the render state is
