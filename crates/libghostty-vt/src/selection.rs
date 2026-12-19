@@ -25,6 +25,7 @@ use crate::{
     grid_ref::GridRef,
     point::Point,
     terminal::Terminal,
+    value::Source,
 };
 
 pub mod gesture;
@@ -221,6 +222,42 @@ impl<'t> Selection<'t> {
     }
 }
 
+pub(crate) mod terminal_keys {
+    use crate::{Terminal, error::Result, ffi, value};
+
+    /// Key type for [`Terminal<'alloc>`].
+    ///
+    /// Corresponding getter: [`Terminal<'alloc>::selection`]. Corresponding setter: [`Terminal<'alloc>::set_selection`].
+    #[derive(Debug, Clone, Copy)]
+    pub struct Selection;
+    impl value::sealed::Sealed for Selection {}
+    impl value::Key<Terminal<'_>> for Selection {
+        type Seed = ();
+        type CVal = ffi::Selection;
+        type Value<'src> = super::Selection<'src>;
+    }
+    impl value::Getter<Terminal<'_>> for Selection {
+        const TAG: std::ffi::c_int = ffi::TerminalData::SELECTION;
+
+        fn from_cval<'src>(
+            src: &'src Terminal<'_>,
+            v: Self::CVal,
+        ) -> Result<Option<Self::Value<'src>>> {
+            Ok(Some(unsafe {
+                super::Selection::from_raw(src.inner.as_raw(), v)
+            }))
+        }
+    }
+    impl value::Setter<Terminal<'_>> for Selection {
+        const TAG: std::ffi::c_int = ffi::TerminalOption::SELECTION;
+
+        fn cval((): Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+            Ok(v.inner)
+        }
+    }
+    impl value::OptionalSetter<Terminal<'_>> for Selection {}
+}
+
 /// Methods related to [selections](crate::selection).
 impl Terminal<'_> {
     /// Get the active screen's current selection.
@@ -234,10 +271,8 @@ impl Terminal<'_> {
     ///
     /// Returns `Ok(None)` when there is no active selection.
     pub fn selection(&self) -> Result<Option<Selection<'_>>> {
-        self.get_optional::<ffi::Selection>(ffi::TerminalData::SELECTION)
-            .map(|v| v.map(|raw| unsafe { Selection::from_raw(self.inner.as_raw(), raw) }))
+        self.get_optional::<terminal_keys::Selection>(())
     }
-
     /// Set the active screen selection.
     ///
     /// The selection's grid references must be valid for this terminal's
@@ -247,11 +282,17 @@ impl Terminal<'_> {
     ///
     /// This function does not take `&mut self` since it does not invalidate
     /// any state that relies on the terminal.
-    pub fn set_selection(&self, selection: Option<Selection<'_>>) -> Result<&Self> {
-        self.set_optional(
-            ffi::TerminalOption::SELECTION,
-            selection.as_ref().map(|v| &v.inner),
-        )?;
+    pub fn set_selection(&self, sel: Option<Selection<'_>>) -> Result<&'_ Self> {
+        crate::sys::GATE.freeze();
+        let ptr = sel
+            .as_ref()
+            .map_or(std::ptr::null(), |v| std::ptr::from_ref(&v.inner).cast());
+        // SAFETY: `ptr` is either NULL or points to a valid `ffi::Selection`;
+        // libghostty copies it immediately.
+        let result = unsafe {
+            ffi::ghostty_terminal_set(self.inner.as_raw(), ffi::TerminalOption::SELECTION, ptr)
+        };
+        from_result(result)?;
         Ok(self)
     }
 
@@ -620,4 +661,29 @@ pub enum Order {
     MirroredForward = ffi::SelectionOrder::MIRRORED_FORWARD,
     /// Rectangular selection from bottom-left to top-right.
     MirroredReverse = ffi::SelectionOrder::MIRRORED_REVERSE,
+}
+
+#[cfg(all(test, not(miri)))]
+mod tests {
+    use super::*;
+
+    /// Setting and clearing a selection round-trips and does not overwrite
+    /// `PROGRESS_REPORT` (previously `TerminalData::SELECTION` = 31 collided
+    /// with `TerminalOption::PROGRESS_REPORT`, crashing on OSC 9;4).
+    #[test]
+    fn set_selection_round_trips_and_does_not_corrupt_progress_callback() {
+        let mut terminal = Terminal::new(20, 4).unwrap();
+        terminal.vt_write(b"hello world");
+
+        let sel = terminal.select_all().unwrap().unwrap();
+        terminal.set_selection(Some(sel)).unwrap();
+
+        let installed = terminal.selection().unwrap().unwrap();
+        assert!(installed.equals(&sel).unwrap());
+
+        terminal.vt_write(b"\x1b]9;4;1;50\x07");
+
+        terminal.set_selection(None).unwrap();
+        assert!(terminal.selection().unwrap().is_none());
+    }
 }

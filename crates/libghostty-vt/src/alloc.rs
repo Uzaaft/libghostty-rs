@@ -14,6 +14,10 @@
 //! See [Memory] in the Book for more details.
 //!
 #![doc = crate::book_ref!("Memory", "memory")]
+#![allow(
+    clippy::incompatible_msrv,
+    reason = "enabling the `allocator_api` feature requires Rust 1.100+"
+)]
 
 use std::{
     borrow::Borrow,
@@ -317,11 +321,11 @@ impl<'ctx, A: alloc::Allocator> From<&'ctx A> for Allocator<'ctx> {
                     .cast_mut()
                     .cast::<std::ffi::c_void>(),
                 vtable: &ffi::AllocatorVtable {
-                    alloc: Some(_alloc::<A>),
-                    free: Some(_free::<A>),
+                    alloc: Some(alloc::<A>),
+                    free: Some(free::<A>),
                     // Rust allocators currently do not support in-place resizes.
                     resize: None,
-                    remap: Some(_remap::<A>),
+                    remap: Some(remap::<A>),
                     reserved: [std::ptr::null_mut(); 4],
                 },
             },
@@ -331,7 +335,7 @@ impl<'ctx, A: alloc::Allocator> From<&'ctx A> for Allocator<'ctx> {
 }
 
 #[cfg(feature = "allocator_api")]
-unsafe extern "C" fn _alloc<A: alloc::Allocator>(
+unsafe extern "C" fn alloc<A: alloc::Allocator>(
     allocator: *mut c_void,
     len: usize,
     alignment: u8,
@@ -345,7 +349,7 @@ unsafe extern "C" fn _alloc<A: alloc::Allocator>(
 }
 
 #[cfg(feature = "allocator_api")]
-unsafe extern "C" fn _free<A: alloc::Allocator>(
+unsafe extern "C" fn free<A: alloc::Allocator>(
     allocator: *mut c_void,
     mem: *mut c_void,
     len: usize,
@@ -366,7 +370,7 @@ unsafe extern "C" fn _free<A: alloc::Allocator>(
 /// Resize (grow or shrink) an allocation, *allowing relocation if necessary*,
 /// returning `null` if resizing requires reallocation.
 #[cfg(feature = "allocator_api")]
-unsafe extern "C" fn _remap<A: alloc::Allocator>(
+unsafe extern "C" fn remap<A: alloc::Allocator>(
     allocator: *mut c_void,
     mem: *mut c_void,
     old_len: usize,

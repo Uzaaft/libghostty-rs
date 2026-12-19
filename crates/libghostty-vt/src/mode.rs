@@ -13,77 +13,107 @@
 //!
 #![doc = crate::guide_ref!("Input", "input")]
 use crate::{
-    Terminal,
-    error::{Result, from_result, from_result_with_len},
+    error::{Result, from_result_with_len},
     ffi,
 };
 
-/// Methods related to [terminal modes](crate::mode).
-impl Terminal<'_> {
-    /// Get the current value of a terminal mode.
-    pub fn mode(&self, mode: Mode) -> Result<bool> {
-        crate::sys::GATE.freeze();
+// Modes are so cursed I've decided to do this manually instead of using the keys! macro
+pub(crate) mod terminal_keys {
+    use std::mem::MaybeUninit;
 
-        let mut mode = ffi::TerminalModeConfig {
-            mode: mode.into(),
-            value: false,
-        };
-        let result = unsafe {
-            ffi::ghostty_terminal_get(
-                self.inner.as_raw(),
-                ffi::TerminalData::MODE,
-                (&raw mut mode).cast::<std::ffi::c_void>(),
-            )
-        };
-        from_result(result)?;
-        Ok(mode.value)
+    use crate::{
+        Terminal,
+        error::Result,
+        ffi,
+        value::{self, Source, Target},
+    };
+
+    /// Key type for [`Terminal<'alloc>`].
+    ///
+    /// Corresponding getter: [`Terminal<'alloc>::mode`]. Corresponding setter: [`Terminal<'alloc>::set_mode`].
+    #[derive(Clone, Copy, Debug)]
+    pub struct Mode;
+    impl value::sealed::Sealed for Mode {}
+    impl value::Key<Terminal<'_>> for Mode {
+        type Seed = super::Mode;
+        type CVal = ffi::TerminalModeConfig;
+        type Value<'src> = bool;
+    }
+    impl value::Getter<Terminal<'_>> for Mode {
+        const TAG: std::ffi::c_int = ffi::TerminalData::MODE;
+
+        fn from_cval<'src>(
+            _: &'src Terminal<'_>,
+            v: Self::CVal,
+        ) -> Result<Option<Self::Value<'src>>> {
+            Ok(Some(v.value))
+        }
+        fn init_cval(seed: Self::Seed) -> MaybeUninit<Self::CVal> {
+            MaybeUninit::new(ffi::TerminalModeConfig {
+                mode: seed.into(),
+                value: false, // can be any value, just use a dummy here
+            })
+        }
+    }
+    impl value::Setter<Terminal<'_>> for Mode {
+        const TAG: std::ffi::c_int = ffi::TerminalOption::MODE;
+
+        fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+            Ok(ffi::TerminalModeConfig {
+                mode: seed.into(),
+                value: v,
+            })
+        }
     }
 
-    /// Set the current value of a terminal mode.
+    /// Key type for [`Terminal<'alloc>`].
     ///
-    /// This does not change the value restored by a full terminal reset (RIS).
-    pub fn set_mode(&mut self, mode: Mode, value: bool) -> Result<&mut Self> {
-        crate::sys::GATE.freeze();
-
-        let mode = ffi::TerminalModeConfig {
-            mode: mode.into(),
-            value,
-        };
-        let result = unsafe {
-            ffi::ghostty_terminal_set(
-                self.inner.as_raw(),
-                ffi::TerminalOption::MODE,
-                (&raw const mode).cast::<std::ffi::c_void>(),
-            )
-        };
-        from_result(result)?;
-        Ok(self)
+    /// Corresponding setter: [`Terminal<'alloc>::set_default_mode`].
+    #[derive(Clone, Copy, Debug)]
+    pub struct DefaultMode;
+    impl value::sealed::Sealed for DefaultMode {}
+    impl value::Key<Terminal<'_>> for DefaultMode {
+        type Seed = super::Mode;
+        type CVal = ffi::TerminalModeConfig;
+        type Value<'src> = bool;
+    }
+    impl value::Setter<Terminal<'_>> for DefaultMode {
+        const TAG: std::ffi::c_int = ffi::TerminalOption::MODE_DEFAULT;
+        fn cval(seed: Self::Seed, v: Self::Value<'_>) -> Result<Self::CVal> {
+            Ok(ffi::TerminalModeConfig {
+                mode: seed.into(),
+                value: v,
+            })
+        }
     }
 
-    /// Set the reset default for a terminal mode.
-    ///
-    /// This unconditionally updates both the current value and the value
-    /// restored by a full terminal reset (RIS).
-    ///
-    /// Some recognized modes represent transitions or mirror additional
-    /// terminal state and cannot safely be configured as reset defaults.
-    /// Those modes return [`Error::InvalidValue`](crate::Error::InvalidValue).
-    pub fn set_default_mode(&mut self, mode: Mode, value: bool) -> Result<&mut Self> {
-        crate::sys::GATE.freeze();
+    /// Methods related to [terminal modes](crate::mode).
+    impl Terminal<'_> {
+        /// Get the current value of a terminal mode.
+        pub fn mode(&self, mode: super::Mode) -> Result<bool> {
+            self.get::<Mode>(mode)
+        }
 
-        let mode = ffi::TerminalModeConfig {
-            mode: mode.into(),
-            value,
-        };
-        let result = unsafe {
-            ffi::ghostty_terminal_set(
-                self.inner.as_raw(),
-                ffi::TerminalOption::MODE_DEFAULT,
-                (&raw const mode).cast::<std::ffi::c_void>(),
-            )
-        };
-        from_result(result)?;
-        Ok(self)
+        /// Set the current value of a terminal mode.
+        ///
+        /// This does not change the value restored by a full terminal reset (RIS).
+        pub fn set_mode(&mut self, mode: super::Mode, value: bool) -> Result<&mut Self> {
+            self.set::<Mode>(mode, value)?;
+            Ok(self)
+        }
+
+        /// Set the reset default for a terminal mode.
+        ///
+        /// This unconditionally updates both the current value and the value
+        /// restored by a full terminal reset (RIS).
+        ///
+        /// Some recognized modes represent transitions or mirror additional
+        /// terminal state and cannot safely be configured as reset defaults.
+        /// Those modes return [`Error::InvalidValue`](crate::Error::InvalidValue).
+        pub fn set_default_mode(&mut self, mode: super::Mode, value: bool) -> Result<&mut Self> {
+            self.set::<DefaultMode>(mode, value)?;
+            Ok(self)
+        }
     }
 }
 

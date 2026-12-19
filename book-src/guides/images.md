@@ -32,9 +32,9 @@ to draw and the image list is empty.
 
 Programs can send image data directly in the sequence. Loading it from a file, a
 temporary file or shared memory is off by default. Turn those on with
-[`Terminal::set_kitty_image_from_file_allowed()`],
+[`Terminal::allow_kitty_image_from_file()`],
 [`Terminal::set_kitty_image_temp_file_dir()`] and
-[`Terminal::set_kitty_image_from_shared_mem_allowed()`].
+[`Terminal::allow_kitty_image_from_shared_mem()`].
 
 Each screen, main and alternate, has its own storage. Get a handle to the active
 one with [`Terminal::kitty_graphics()`]. The handle is borrowed, so see

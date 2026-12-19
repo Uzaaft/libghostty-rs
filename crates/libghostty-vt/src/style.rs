@@ -33,6 +33,12 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Id(pub(crate) ffi::StyleId);
 
+impl From<ffi::StyleId> for Id {
+    fn from(v: ffi::StyleId) -> Self {
+        Self(v)
+    }
+}
+
 /// Terminal cell style attributes.
 ///
 /// A style describes the visual attributes of a terminal cell, including

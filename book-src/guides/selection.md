@@ -166,7 +166,7 @@ Full program: [rust-vt-selection-gesture/src/main.rs](/example/rust-vt-selection
 ### Dragging past the edge
 
 When a drag reaches the top or bottom of the surface, the gesture wants the
-viewport to scroll. Read [`Gesture::autoscroll()`] after each drag. While it's
+viewport to scroll. Read [`gesture::Query::autoscroll()`] after each drag. While it's
 up or down, run a timer of your own that sends [`AutoscrollTickEvent`]
 events. Each tick scrolls the viewport one row and continues the drag.
 The interval is up to you, and about 15 milliseconds is a reasonable default.

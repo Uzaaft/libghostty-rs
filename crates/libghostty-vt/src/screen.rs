@@ -3,12 +3,10 @@
 //! These types represent the contents of a terminal screen.
 //! A [`Cell`] is a single grid cell and a [`Row`] is a single row.
 //! Both are opaque values whose fields are accessed via their methods.
-use std::mem::MaybeUninit;
 
 use crate::{
-    color::{PaletteIndex, Rgb},
-    error::{Error, Result, from_result},
-    ffi, style,
+    error::{Error, Result, from_optional_result_uninit, from_result},
+    ffi, value,
 };
 
 /// Terminal screen identifier.
@@ -30,50 +28,55 @@ pub enum Screen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row(pub(crate) ffi::Row);
 
-impl Row {
-    fn get<T>(&self, tag: ffi::RowData::Type) -> Result<T> {
+impl From<ffi::Row> for Row {
+    fn from(v: ffi::Row) -> Self {
+        Self(v)
+    }
+}
+
+impl value::sealed::Sealed for Row {}
+impl value::Source for Row {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
         crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe { ffi::ghostty_row_get(self.0, G::TAG, value.as_mut_ptr().cast()) };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
 
-        let mut value = MaybeUninit::<T>::zeroed();
-        let result = unsafe { ffi::ghostty_row_get(self.0, tag, value.as_mut_ptr().cast()) };
-        // Since we manually model every possible query, this should never fail.
+impl value::MultiSource for Row {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
+
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_row_get_multi(
+                self.0,
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
         from_result(result)?;
-        // SAFETY: Value should be initialized after successful call.
-        Ok(unsafe { value.assume_init() })
-    }
 
-    /// Whether this row is soft-wrapped.
-    pub fn is_wrapped(self) -> Result<bool> {
-        self.get(ffi::RowData::WRAP)
-    }
-    /// Whether this row is a continuation of a soft-wrapped row.
-    pub fn is_wrap_continuation(self) -> Result<bool> {
-        self.get(ffi::RowData::WRAP_CONTINUATION)
-    }
-    /// Whether any cells in this row have grapheme clusters.
-    pub fn has_grapheme_cluster(self) -> Result<bool> {
-        self.get(ffi::RowData::GRAPHEME)
-    }
-    /// Whether any cells in this row have styling (may have false positives).
-    pub fn is_styled(self) -> Result<bool> {
-        self.get(ffi::RowData::STYLED)
-    }
-    /// Whether any cells in this row have hyperlinks (may have false positives).
-    pub fn has_hyperlink(self) -> Result<bool> {
-        self.get(ffi::RowData::HYPERLINK)
-    }
-    /// The semantic prompt state of this row.
-    pub fn semantic_prompt(self) -> Result<RowSemanticPrompt> {
-        self.get::<ffi::RowSemanticPrompt::Type>(ffi::RowData::SEMANTIC_PROMPT)
-            .and_then(|v| v.try_into().map_err(|_| Error::Unsupported))
-    }
-    /// Whether this row contains a Kitty virtual placeholder.
-    pub fn has_kitty_virtual_placeholder(self) -> Result<bool> {
-        self.get(ffi::RowData::KITTY_VIRTUAL_PLACEHOLDER)
-    }
-    /// Whether this row is dirty and requires a redraw.
-    pub fn is_dirty(self) -> Result<bool> {
-        self.get(ffi::RowData::DIRTY)
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
     }
 }
 
@@ -84,241 +87,193 @@ impl Row {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cell(pub(crate) ffi::Cell);
 
-/// Typed keys for single and batched cell queries.
-pub mod cell {
-    use super::{
-        Cell, CellContentTag, CellSemanticContent, CellWide, Error, MaybeUninit, PaletteIndex,
-        Result, Rgb, ffi, from_result, style,
-    };
-
-    /// A cell data key with an associated result type.
-    ///
-    /// This trait is sealed: only the keys provided by this module implement it.
-    pub trait Key: private::Key {
-        /// The Rust value returned for this key.
-        type Value;
+impl From<ffi::Cell> for Cell {
+    fn from(v: ffi::Cell) -> Self {
+        Self(v)
     }
-
-    /// A tuple of cell data keys, in result order.
-    ///
-    /// Implemented for tuples of one through twelve keys. Keys may be repeated.
-    /// This trait is sealed.
-    pub trait Query: private::Query {
-        /// The tuple of Rust values returned for these keys.
-        type Output;
-    }
-
-    pub(super) mod private {
-        use super::{Cell, Result, ffi};
-
-        // Sealing protects the correspondence between a C key and its output
-        // type. Raw enums stay integers until their checked Rust conversion.
-        pub trait Key {
-            type Raw;
-            const TAG: ffi::CellData::Type;
-            fn decode(raw: Self::Raw) -> Result<<Self as super::Key>::Value>
-            where
-                Self: super::Key;
-        }
-
-        pub trait Query {
-            fn read(cell: Cell) -> Result<<Self as super::Query>::Output>
-            where
-                Self: super::Query;
-        }
-    }
-
-    // Define each tag, raw output type and conversion together, so named
-    // getters and tuple queries cannot disagree about how to read a key.
-    macro_rules! keys {
-        ($($(#[$doc:meta])* $name:ident: $tag:ident, $raw:ty => $value:ty, $decode:expr;)*) => {$(
-            $(#[$doc])*
-            #[derive(Clone, Copy, Debug)]
-            pub struct $name;
-
-            impl Key for $name {
-                type Value = $value;
-            }
-
-            impl private::Key for $name {
-                type Raw = $raw;
-                const TAG: ffi::CellData::Type = ffi::CellData::$tag;
-                fn decode(raw: Self::Raw) -> Result<<Self as Key>::Value> {
-                    ($decode)(raw)
-                }
-            }
-        )*};
-    }
-
-    keys! {
-        /// The codepoint of the cell (0 if empty or bg-color-only).
-        Codepoint: CODEPOINT, u32 => char, |v| char::from_u32(v).ok_or(Error::InvalidValue);
-        /// The content tag describing what kind of content is in the cell.
-        ContentTag: CONTENT_TAG, ffi::CellContentTag::Type => CellContentTag,
-            |v: ffi::CellContentTag::Type| v.try_into().map_err(|_| Error::Unsupported);
-        /// The wide property of the cell.
-        Wide: WIDE, ffi::CellWide::Type => CellWide,
-            |v: ffi::CellWide::Type| v.try_into().map_err(|_| Error::Unsupported);
-        /// Whether the cell has text to render.
-        HasText: HAS_TEXT, bool => bool, Ok;
-        /// Whether the cell has non-default styling.
-        HasStyling: HAS_STYLING, bool => bool, Ok;
-        /// The style ID for the cell (for use with style lookups).
-        StyleId: STYLE_ID, ffi::StyleId => style::Id, |v| Ok(style::Id(v));
-        /// Whether the cell has a hyperlink.
-        HasHyperlink: HAS_HYPERLINK, bool => bool, Ok;
-        /// Whether the cell is protected.
-        Protected: PROTECTED, bool => bool, Ok;
-        /// The semantic content type of the cell (from OSC 133).
-        SemanticContent: SEMANTIC_CONTENT, ffi::CellSemanticContent::Type => CellSemanticContent,
-            |v: ffi::CellSemanticContent::Type| v.try_into().map_err(|_| Error::Unsupported);
-        /// The palette index for the cell's background color.
-        ///
-        /// Only valid when the content tag is [`CellContentTag::BgColorPalette`].
-        ColorPalette: COLOR_PALETTE, ffi::ColorPaletteIndex => PaletteIndex, |v| Ok(PaletteIndex(v));
-        /// The RGB value for the cell's background color.
-        ///
-        /// Only valid when the content tag is [`CellContentTag::BgColorRgb`].
-        ColorRgb: COLOR_RGB, ffi::ColorRgb => Rgb, |v: ffi::ColorRgb| Ok(v.into());
-    }
-
-    // Rust has no variadic generics. Each implementation owns one correctly
-    // typed stack slot per key and passes their addresses in tuple order.
-    // The recursive arm generates all shorter tuples as well.
-    macro_rules! queries {
-        ($first:ident $(, $rest:ident)*) => {
-            impl<$first: Key, $($rest: Key),*> Query for ($first, $($rest,)*) {
-                type Output = ($first::Value, $($rest::Value,)*);
-            }
-
-            impl<$first: Key, $($rest: Key),*> private::Query for ($first, $($rest,)*) {
-                #[expect(non_snake_case, reason = "use each key type's name for its output slot")]
-                fn read(cell: Cell) -> Result<<Self as Query>::Output> {
-                    let mut $first = MaybeUninit::<$first::Raw>::zeroed();
-                    $(let mut $rest = MaybeUninit::<$rest::Raw>::zeroed();)*
-                    let keys = [$first::TAG, $($rest::TAG,)*];
-                    let mut values = [$first.as_mut_ptr().cast(), $($rest.as_mut_ptr().cast(),)*];
-
-                    crate::sys::GATE.freeze();
-                    // SAFETY: Sealed keys pair each tag with the documented
-                    // raw type. Every output points to a distinct live slot.
-                    from_result(unsafe {
-                        ffi::ghostty_cell_get_multi(
-                            cell.0, keys.len(), keys.as_ptr(), values.as_mut_ptr(),
-                            std::ptr::null_mut(),
-                        )
-                    })?;
-                    // SAFETY: Every output is initialized after a successful
-                    // batch. Conversion checks raw enum discriminants.
-                    unsafe {
-                        Ok(($first::decode($first.assume_init())?,
-                            $($rest::decode($rest.assume_init())?,)*))
-                    }
-                }
-            }
-            queries!($($rest),*);
-        };
-        () => {};
-    }
-
-    queries!(A, B, C, D, E, F, G, H, I, J, K, L);
 }
 
-impl Cell {
-    /// Get cell data using a typed key.
-    ///
-    /// The key determines the result type. For example, [`cell::Codepoint`]
-    /// returns a `u32`, while [`cell::HasText`] returns a `bool`.
-    /// The named getters, such as [`Self::codepoint`], use the same keys.
-    pub fn get<K: cell::Key>(self, _key: K) -> Result<K::Value> {
+impl value::sealed::Sealed for Cell {}
+impl value::Source for Cell {
+    fn get_optional<G>(&self, seed: G::Seed) -> Result<Option<G::Value<'_>>>
+    where
+        G: value::Getter<Self>,
+    {
         crate::sys::GATE.freeze();
+        let mut value = G::init_cval(seed);
+        let result = unsafe { ffi::ghostty_cell_get(self.0, G::TAG, value.as_mut_ptr().cast()) };
+        match from_optional_result_uninit(result, value) {
+            Ok(Some(v)) => G::from_cval(self, v),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+impl value::MultiSource for Cell {
+    fn get_multi<M>(&self, seeds: M::Seeds) -> Result<M::Values<'_>>
+    where
+        M: value::MultiGetter<Self>,
+    {
+        crate::sys::GATE.freeze();
+        let mut values = M::init_cvals(seeds);
+        let mut ptrs = M::out_ptrs(&mut values);
+        let ptrs = ptrs.as_mut();
 
-        let mut value = MaybeUninit::<K::Raw>::zeroed();
-        // SAFETY: The sealed key pairs its tag with the documented raw type.
-        let result = unsafe { ffi::ghostty_cell_get(self.0, K::TAG, value.as_mut_ptr().cast()) };
+        let mut written = 0usize;
+        let result = unsafe {
+            ffi::ghostty_cell_get_multi(
+                self.0,
+                ptrs.len(),
+                M::TAGS.as_ptr(),
+                ptrs.as_mut_ptr(),
+                &raw mut written,
+            )
+        };
         from_result(result)?;
-        // SAFETY: The sealed key specifies the documented raw output type,
-        // and the successful call initialized it.
-        K::decode(unsafe { value.assume_init() })
+
+        if written != ptrs.len() {
+            return Err(Error::InvalidValue);
+        }
+        M::from_cvals(self, values)
+    }
+}
+
+/// Accessor keys for [`Row`] and [`Cell`].
+pub mod keys {
+    use crate::{error::Error, ffi};
+
+    crate::value::keys! {
+        impl super::Row {
+            tags get = RowData, set = DoesNotExist;
+
+            Wrap: bool {
+                get {
+                    /// Whether this row is soft-wrapped.
+                    WRAP as is_wrapped
+                }
+            }
+            WrapContinuation: bool {
+                get {
+                    /// Whether this row is a continuation of a soft-wrapped row.
+                    WRAP_CONTINUATION as is_wrap_continuation
+                }
+            }
+            Grapheme: bool {
+                get {
+                    /// Whether any cells in this row have grapheme clusters.
+                    GRAPHEME as has_grapheme_cluster
+                }
+            }
+            Styled: bool {
+                get {
+                    /// Whether any cells in this row have styling (may have false positives).
+                    STYLED as is_styled
+                }
+            }
+            Hyperlink: bool {
+                get {
+                    /// Whether any cells in this row have hyperlinks (may have false positives).
+                    HYPERLINK as has_hyperlink
+                }
+            }
+            SemanticPrompt: super::RowSemanticPrompt = ffi::RowSemanticPrompt::Type {
+                get {
+                    /// The semantic prompt state of this row.
+                    SEMANTIC_PROMPT as semantic_prompt |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            KittyVirtualPlaceholder: bool {
+                get {
+                    /// Whether this row contains a Kitty virtual placeholder.
+                    KITTY_VIRTUAL_PLACEHOLDER as has_kitty_virtual_placeholder
+                }
+            }
+            Dirty: bool {
+                get {
+                    /// Whether this row is dirty and requires a redraw.
+                    DIRTY as is_dirty
+                }
+            }
+        }
     }
 
-    /// Get multiple data fields from a cell in a single call.
-    ///
-    /// Use this when each call into the library is expensive, for example from
-    /// WebAssembly or from another language through its foreign function
-    /// interface. It reads every key in one call. From C in the same process it
-    /// costs the same as calling `ghostty_cell_get` once per key, so use
-    /// whichever reads better.
-    ///
-    /// Returns the values in key order. Processing stops at the first error;
-    /// no partial result is returned. The batch uses no heap allocation.
-    ///
-    /// ```
-    /// use libghostty_vt::{Terminal, screen::cell, point::{Point, Coordinate}};
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    ///
-    /// let mut terminal = Terminal::new(80, 24)?;
-    /// terminal.vt_write(b"A");
-    ///
-    /// let cell = terminal.grid_ref(Point::Viewport(Coordinate { x: 0, y: 0 }))?.cell()?;
-    /// let (codepoint, has_text) = cell.get_multi((cell::Codepoint, cell::HasText))?;
-    ///
-    /// assert_eq!(codepoint, 'A');
-    /// assert!(has_text);
-    /// # Ok(()) }
-    /// ```
-    pub fn get_multi<Q: cell::Query>(self, _keys: Q) -> Result<Q::Output> {
-        Q::read(self)
-    }
+    crate::value::keys! {
+        impl super::Cell {
+            tags get = CellData, set = DoesNotExist;
 
-    /// The codepoint of the cell (0 if empty or bg-color-only).
-    pub fn codepoint(self) -> Result<char> {
-        self.get(cell::Codepoint)
-    }
-    /// The content tag describing what kind of content is in the cell.
-    pub fn content_tag(self) -> Result<CellContentTag> {
-        self.get(cell::ContentTag)
-    }
-    /// The wide property of the cell.
-    pub fn wide(self) -> Result<CellWide> {
-        self.get(cell::Wide)
-    }
-    /// Whether the cell has text to render.
-    pub fn has_text(self) -> Result<bool> {
-        self.get(cell::HasText)
-    }
-    /// Whether the cell has non-default styling.
-    pub fn has_styling(self) -> Result<bool> {
-        self.get(cell::HasStyling)
-    }
-    /// The style ID for the cell (for use with style lookups).
-    pub fn style_id(self) -> Result<style::Id> {
-        self.get(cell::StyleId)
-    }
-    /// Whether the cell has a hyperlink.
-    pub fn has_hyperlink(self) -> Result<bool> {
-        self.get(cell::HasHyperlink)
-    }
-    /// Whether the cell is protected.
-    pub fn is_protected(self) -> Result<bool> {
-        self.get(cell::Protected)
-    }
-    /// The semantic content type of the cell (from OSC 133).
-    pub fn semantic_content(self) -> Result<CellSemanticContent> {
-        self.get(cell::SemanticContent)
-    }
-
-    /// The palette index for the cell's background color.
-    ///
-    /// Only valid when [`Cell::content_tag`] is [`CellContentTag::BgColorPalette`].
-    pub fn bg_color_palette(self) -> Result<PaletteIndex> {
-        self.get(cell::ColorPalette)
-    }
-    /// The RGB color value for the cell's background color.
-    ///
-    /// Only valid when [`Cell::content_tag`] is [`CellContentTag::BgColorRgb`].
-    pub fn bg_color_rgb(self) -> Result<Rgb> {
-        self.get(cell::ColorRgb)
+            Codepoint: char = u32 {
+                get {
+                    /// The codepoint of the cell (0 if empty or bg-color-only).
+                    CODEPOINT as codepoint |v| char::from_u32(v).ok_or(Error::InvalidValue).map(Some)
+                }
+            }
+            ContentTag: super::CellContentTag = ffi::CellContentTag::Type {
+                get {
+                    /// The content tag describing what kind of content is in the cell.
+                    CONTENT_TAG as content_tag |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            Wide: super::CellWide = ffi::CellWide::Type {
+                get {
+                    /// The wide property of the cell.
+                    WIDE as wide |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            HasText: bool {
+                get {
+                    /// Whether the cell has text to render.
+                    HAS_TEXT as has_text
+                }
+            }
+            HasStyling: bool {
+                get {
+                    /// Whether the cell has non-default styling.
+                    HAS_STYLING as has_styling
+                }
+            }
+            StyleId: crate::style::Id = ffi::StyleId {
+                get {
+                    /// The style ID for the cell (for use with style lookups).
+                    STYLE_ID as style_id
+                }
+            }
+            HasHyperlink: bool {
+                get {
+                    /// Whether the cell has a hyperlink.
+                    HAS_HYPERLINK as has_hyperlink
+                }
+            }
+            Protected: bool {
+                get {
+                    /// Whether the cell is protected.
+                    PROTECTED as is_protected
+                }
+            }
+            SemanticContent: super::CellSemanticContent = ffi::CellSemanticContent::Type {
+                get {
+                    /// The semantic content type of the cell (from OSC 133).
+                    SEMANTIC_CONTENT as semantic_content |v| v.try_into().map_err(|_| Error::Unsupported).map(Some)
+                }
+            }
+            BgColorPalette: crate::color::PaletteIndex = ffi::ColorPaletteIndex {
+                get {
+                    /// The palette index for the cell's background color.
+                    ///
+                    /// Only valid when the content tag is
+                    /// [`CellContentTag::BgColorPalette`](super::CellContentTag::BgColorPalette).
+                    COLOR_PALETTE as bg_color_palette
+                }
+            }
+            BgRgbColor: crate::color::Rgb = ffi::ColorRgb {
+                get {
+                    /// The RGB value for the cell's background color.
+                    ///
+                    /// Only valid when the content tag is
+                    /// [`CellContentTag::BgColorPalette`](super::CellContentTag::BgColorPalette).
+                    COLOR_RGB as bg_rgb_color
+                }
+            }
+        }
     }
 }
 
