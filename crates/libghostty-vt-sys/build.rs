@@ -360,8 +360,9 @@ mod vendored {
         // Pass -Dtarget only for non-iOS cross targets; native builds let zig
         // auto-detect the host. iOS builds run host-native inside the xcframework
         // emit, so they must not pass -Dtarget or a global --sysroot.
-        if target != host && ios_platform.is_none() {
-            let zig_target = zig_target(target);
+        if ios_platform.is_none()
+            && let Some(zig_target) = explicit_zig_target(target, &host)
+        {
             build.arg(format!("-Dtarget={zig_target}"));
         }
 
@@ -546,6 +547,26 @@ mod vendored {
                     .unwrap_or_else(|error| panic!("failed to copy {}: {error}", from.display()));
             }
         }
+    }
+
+    /// The `-Dtarget` to pass, or `None` to let Zig build for the host.
+    ///
+    /// Zig cannot compile the bundled C++ (simdutf, highway) against a cross MSVC
+    /// SDK, so an MSVC cross build from a non-Windows host builds the GNU archive,
+    /// which lld-link takes (Microsoft link.exe rejects its COMDATs, LNK1143).
+    fn explicit_zig_target(target: &str, host: &str) -> Option<&'static str> {
+        if target == host {
+            return None;
+        }
+        let zig_target = zig_target(target);
+        if host.contains("windows") {
+            return Some(zig_target);
+        }
+        Some(match zig_target {
+            "x86_64-windows-msvc" => "x86_64-windows-gnu",
+            "aarch64-windows-msvc" => "aarch64-windows-gnu",
+            other => other,
+        })
     }
 
     fn zig_target(target: &str) -> &'static str {
