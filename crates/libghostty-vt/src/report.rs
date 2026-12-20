@@ -150,7 +150,7 @@ impl From<ColorScheme> for ffi::ColorScheme::Type {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
     use crate::error::Error;

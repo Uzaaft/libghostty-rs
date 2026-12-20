@@ -7,10 +7,7 @@
     name = "libghostty-miri";
     runtimeInputs = [toolchains.miri];
     text = ''
-      cargo miri test --locked -p libghostty-vt-sys --lib
-      cargo miri test --locked -p libghostty-vt --lib alloc::tests::
-      # Issue #74 and mock-boundary soundness regressions (Miri aborts on first UB).
-      cargo miri test --locked -p libghostty-vt --lib miri_soundness
+      cargo miri test --locked --workspace --lib --tests
     '';
   };
 in {
