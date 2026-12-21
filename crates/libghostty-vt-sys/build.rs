@@ -128,10 +128,16 @@ fn link_install(link_mode: LinkMode, target: &str, lib_dir: &Path, include_dir: 
         include_dir.join("ghostty").join("vt.h").display()
     );
 
-    println!("cargo:rustc-link-search=native={}", lib_dir.display());
     match link_mode {
-        LinkMode::Dynamic => println!("cargo:rustc-link-lib=dylib=ghostty-vt"),
-        LinkMode::Static => emit_static_link_lib(target),
+        LinkMode::Dynamic => {
+            println!("cargo:rustc-link-search=native={}", lib_dir.display());
+            println!("cargo:rustc-link-lib=dylib=ghostty-vt");
+        }
+        LinkMode::Static => {
+            let search_dir = static_search_dir(target, lib_dir);
+            println!("cargo:rustc-link-search=native={}", search_dir.display());
+            emit_static_link_lib(target);
+        }
     }
     // The generator must use headers from this install, not stale outputs
     // left behind by a previous release or a different feature set.
@@ -140,6 +146,34 @@ fn link_install(link_mode: LinkMode, target: &str, lib_dir: &Path, include_dir: 
         include_dir.display()
     );
     emit_include_metadata(&[include_dir.to_owned()]);
+}
+
+/// A search directory holding only the static archive from `lib_dir`.
+///
+/// Installs put the shared library next to the archive, and
+/// Apple's linker resolves `-lghostty-vt` to the dylib when both are on the
+/// search path, which leaves test binaries needing it at run time. Copying
+/// the archive alone into OUT_DIR makes the static link unambiguous.
+fn static_search_dir(target: &str, lib_dir: &Path) -> PathBuf {
+    let file = if target.contains("windows") {
+        WINDOWS_STATIC_LIB_FILE
+    } else {
+        "libghostty-vt.a"
+    };
+    let archive = lib_dir.join(file);
+    assert!(
+        archive.is_file(),
+        "expected static library at {}",
+        archive.display()
+    );
+    println!("cargo:rerun-if-changed={}", archive.display());
+    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR must be set"));
+    let search_dir = out_dir.join("ghostty-static");
+    std::fs::create_dir_all(&search_dir)
+        .unwrap_or_else(|error| panic!("failed to create {}: {error}", search_dir.display()));
+    std::fs::copy(&archive, search_dir.join(file))
+        .unwrap_or_else(|error| panic!("failed to copy {}: {error}", archive.display()));
+    search_dir
 }
 
 /// Emit the link directive for the static archive.
