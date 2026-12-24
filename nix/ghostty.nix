@@ -1,21 +1,23 @@
 {
   pkgs,
   ghostty,
-  zig,
   system,
 }: let
   inherit (pkgs) stdenv;
 
-  # Track Ghostty's iOS process-spawning patch for Zig 0.17.
-  zigPkg = zig.packages.${system}."0.17.0".overrideAttrs (prev: {
+  # Reuse Ghostty's Zig 0.17.1 and iOS process-spawning patch so drvPaths match its cache.
+  zig = ghostty.inputs.zig.packages.${system}."0.17.1".overrideAttrs (prev: {
     patches =
       (prev.patches or [])
-      ++ ["${ghostty}/nix/patches/zig-0.17-ios-process-replace.patch"];
+      ++ [
+        (builtins.path {
+          path = "${ghostty}/nix/patches/zig-0.17-ios-process-replace.patch";
+          name = "zig-0.17-ios-process-replace.patch";
+        })
+      ];
   });
 
-  sourceLib = ghostty.packages.${system}.libghostty-vt;
-
-  # Use the signed universal macOS static archive; keep sourceLib for dylib checks.
+  # Use the signed universal macOS static archive; Linux uses upstream's cached build.
   lib =
     if stdenv.isDarwin
     then
@@ -44,8 +46,7 @@
           Cflags: -I\''${includedir}
           EOF
         ''
-    else sourceLib;
+    else ghostty.packages.${system}.libghostty-vt;
 in {
-  inherit sourceLib lib;
-  zig = zigPkg;
+  inherit lib zig;
 }

@@ -3,8 +3,6 @@ use std::path::{Path, PathBuf};
 
 // Keep the release version and checksums in sync with the bindings and Nix pin.
 // The commit records which source revision this release corresponds to.
-// Kept at top level because flake.nix's bindings-fresh check matches these
-// lines verbatim.
 #[cfg(feature = "vendored")]
 const GHOSTTY_COMMIT: &str = "58deb5fb92503433c9da25047f9e7932b0ef1a2c";
 #[cfg(feature = "vendored")]

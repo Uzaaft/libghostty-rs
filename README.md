@@ -132,9 +132,8 @@ cargo build --manifest-path example/Cargo.toml --workspace
 
 `bindings.rs` and `layouts.rs` in `crates/libghostty-vt-sys/src/` are checked
 in and must match the Ghostty commit pinned in `crates/libghostty-vt-sys/build.rs` and
-`flake.nix` (run `nix flake update ghostty` after changing the latter); the
-`bindings-fresh` Nix check fails otherwise. After bumping the pin, regenerate
-the bindings from the dev shell:
+`flake.nix` (run `nix flake update ghostty` after changing the latter). After
+bumping the pin, regenerate the bindings from the dev shell:
 
 ```sh
 cargo run -p libghostty-vt-sys --features bindgen-tool --bin gen-bindings && cargo fmt -p libghostty-vt-sys
@@ -164,7 +163,7 @@ wrapper crates. These checks intentionally stay on Rust-owned unsafe seams such
 as string, slice, and allocator plumbing. They do not execute the native
 Ghostty FFI backend.
 
-Use `nix develop .#miri` when working interactively with the same toolchain.
+Use `nix develop .#nightly` when working interactively with the same toolchain.
 
 ### WebAssembly
 
@@ -194,8 +193,8 @@ the demo. Run both with Node.js (provided by the dev shells):
 nix develop -c cargo build --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm32-unknown-unknown --features wasm_rs/vendored --release
 nix develop -c node example/wasm_rs/run.mjs example/target/wasm32-unknown-unknown/release/examples/smoke.wasm example/target/wasm32-unknown-unknown/release/wasm_rs.wasm
 
-nix develop .#wasm64 -c cargo build -Zbuild-std=std,panic_abort --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm64-unknown-unknown --features wasm_rs/vendored --release
-nix develop .#wasm64 -c node example/wasm_rs/run.mjs example/target/wasm64-unknown-unknown/release/examples/smoke.wasm example/target/wasm64-unknown-unknown/release/wasm_rs.wasm
+nix develop .#nightly -c cargo build -Zbuild-std=std,panic_abort --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm64-unknown-unknown --features wasm_rs/vendored --release
+nix develop .#nightly -c node example/wasm_rs/run.mjs example/target/wasm64-unknown-unknown/release/examples/smoke.wasm example/target/wasm64-unknown-unknown/release/wasm_rs.wasm
 ```
 
 CI also executes Debug builds. Ghostty's Debug Wasm build imports

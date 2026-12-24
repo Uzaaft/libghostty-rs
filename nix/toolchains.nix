@@ -18,29 +18,22 @@
       "aarch64-apple-ios-sim"
     ];
 
-  # Carry cross targets so crane's devShell doesn't shadow dev's sysroot.
-  build = pkgs.rust-bin.stable.${rustVersion}.minimal.override {
+  stable = pkgs.rust-bin.stable.${rustVersion}.default;
+
+  dev = stable.override {
+    extensions = ["rust-src" "rust-analyzer"];
     targets = rustTargets;
   };
 
-  check = pkgs.rust-bin.stable.${rustVersion}.default.override {
-    extensions = ["clippy" "rustfmt"];
-  };
-
-  dev = pkgs.rust-bin.stable.${rustVersion}.default.override {
-    extensions = ["rust-src" "rust-std" "clippy" "rustfmt" "rust-analyzer"];
-    targets = rustTargets;
-  };
-
-  miri = pkgs.rust-bin.selectLatestNightlyWith (
+  # Miri and wasm64 need nightly with rust-src.
+  nightly = pkgs.rust-bin.selectLatestNightlyWith (
     toolchain:
       toolchain.default.override {
-        extensions = ["rust-src" "rust-std" "miri"];
-        targets = rustTargets;
+        extensions = ["rust-src" "miri"];
       }
   );
 in {
-  inherit build check dev miri;
-  craneLib = (crane.mkLib pkgs).overrideToolchain build;
-  craneCheckLib = (crane.mkLib pkgs).overrideToolchain check;
+  inherit stable dev nightly;
+  miri = nightly;
+  craneLib = (crane.mkLib pkgs).overrideToolchain stable;
 }

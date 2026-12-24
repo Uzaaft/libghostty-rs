@@ -5,15 +5,8 @@
 }: let
   inherit (pkgs) lib stdenv;
   mdbookkit = pkgs.callPackage ./mdbookkit.nix {};
-in {
-  book = toolchains.craneLib.devShell {
-    packages = [
-      pkgs.mdbook
-      mdbookkit
-    ];
-  };
 
-  default = toolchains.craneLib.devShell {
+  default = pkgs.mkShell {
     buildInputs = [ghosttyPkgs.lib];
     packages =
       [
@@ -23,9 +16,6 @@ in {
         pkgs.clang
         pkgs.libclang
         pkgs.pkg-config
-        pkgs.openssl
-        pkgs.cmake
-        pkgs.ninja
       ]
       ++ lib.optionals stdenv.hostPlatform.isLinux [
         pkgs.libx11
@@ -46,7 +36,7 @@ in {
         # Strip Nix Darwin SDK wrappers so Zig detects the system Xcode SDK.
         unset SDKROOT
         unset DEVELOPER_DIR
-        export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v xcbuild | tr '\n' ':')
+        export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v xcbuild | tr '\n' ':' | sed 's/:$//')
       ''
       + lib.optionalString stdenv.hostPlatform.isLinux ''
         # Let Ghostling find libGL and windowing libraries on Linux.
@@ -59,13 +49,19 @@ in {
         ]}"
       '';
   };
+in {
+  inherit default;
 
-  miri = pkgs.mkShell {
-    packages = [toolchains.miri];
+  book = pkgs.mkShell {
+    inputsFrom = [default];
+    packages = [
+      pkgs.mdbook
+      mdbookkit
+    ];
   };
 
-  # wasm64 has no prebuilt std; reuse nightly + rust-src for -Zbuild-std.
-  wasm64 = pkgs.mkShell {
-    packages = [toolchains.miri ghosttyPkgs.zig pkgs.nodejs];
+  # Miri and wasm64 (-Zbuild-std) share the nightly toolchain.
+  nightly = pkgs.mkShell {
+    packages = [toolchains.nightly ghosttyPkgs.zig pkgs.nodejs];
   };
 }

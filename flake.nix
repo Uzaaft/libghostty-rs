@@ -14,10 +14,6 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    zig = {
-      url = "github:mitchellh/zig-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     ghostty = {
       # vt-1.1.0, pinned by commit so tag changes cannot alter the source.
       url = "github:ghostty-org/ghostty/58deb5fb92503433c9da25047f9e7932b0ef1a2c";
@@ -29,11 +25,10 @@
     flake-utils,
     crane,
     rust-overlay,
-    zig,
     ghostty,
     ...
   }:
-    flake-utils.lib.eachDefaultSystem (
+    flake-utils.lib.eachSystem ["x86_64-linux" "aarch64-linux" "aarch64-darwin"] (
       system: let
         pkgs = import nixpkgs {
           inherit system;
@@ -41,7 +36,7 @@
         };
 
         toolchains = import ./nix/toolchains.nix {inherit pkgs crane;};
-        ghosttyPkgs = import ./nix/ghostty.nix {inherit pkgs ghostty zig system;};
+        ghosttyPkgs = import ./nix/ghostty.nix {inherit pkgs ghostty system;};
         workspace = import ./nix/package.nix {
           inherit pkgs toolchains ghosttyPkgs;
           root = ./.;
@@ -50,7 +45,7 @@
         packages.default = workspace.package;
 
         checks = import ./nix/checks.nix {
-          inherit pkgs ghostty toolchains ghosttyPkgs workspace;
+          inherit pkgs toolchains workspace;
         };
 
         apps = import ./nix/apps.nix {

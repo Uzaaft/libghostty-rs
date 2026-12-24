@@ -29,10 +29,9 @@ jobs:
           name: ghostty
           skipPush: true
 
-      # The book shell supplies mdBook and its preprocessors. The default
-      # shell supplies Zig and Rust for mdbook-rustdoc-links' `cargo doc`.
+      # The book shell extends the default shell with mdBook and its preprocessors.
       - name: Build book
-        run: nix develop .#book -c nix develop -c mdbook build
+        run: nix develop .#book -c mdbook build
 
       # Vercel's own build image cannot compile the crate, so CI uploads the
       # rendered HTML and Vercel only serves it. Fork PRs get no secrets, and

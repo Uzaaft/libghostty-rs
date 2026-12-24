@@ -23,13 +23,10 @@ jobs:
         include:
           - name: macOS aarch64
             runner: namespace-profile-libghostty-mac
-            flake_check: true
           - name: Linux aarch64
             runner: namespace-profile-linux-aarch64-sm
-            flake_check: true
           - name: Linux x86_64
             runner: namespace-profile-linux-x86-sm
-            flake_check: true
     steps:
       - uses: actions/checkout@v4
 
@@ -60,12 +57,8 @@ jobs:
           name: ghostty
           skipPush: true
 
-      - name: Build package derivation
-        run: nix build .#default --print-build-logs
-
       - name: Run flake checks
-        if: matrix.flake_check
-        run: nix flake check --print-build-logs
+        run: nix flake check --keep-going --print-build-logs
 
       # Exercises the vendored iOS xcframework build path, which needs a
       # macOS host with the real Xcode toolchain (the dev shell strips the
@@ -103,7 +96,7 @@ jobs:
       - name: Test wasm64
         if: matrix.name == 'Linux x86_64'
         run: |
-          nix develop .#wasm64 -c bash -euc '
+          nix develop .#nightly -c bash -euc '
             for profile in dev release; do
               cargo build -Zbuild-std=std,panic_abort --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm64-unknown-unknown --features wasm_rs/vendored --profile "$profile"
               out="example/target/wasm64-unknown-unknown/${profile/dev/debug}"
