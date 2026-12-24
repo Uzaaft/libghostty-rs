@@ -63,5 +63,6 @@ in {
   # Miri and wasm64 (-Zbuild-std) share the nightly toolchain.
   nightly = pkgs.mkShell {
     packages = [toolchains.nightly ghosttyPkgs.zig pkgs.nodejs];
+    MIRI_SYSROOT = "${toolchains.miriSysroot}";
   };
 }

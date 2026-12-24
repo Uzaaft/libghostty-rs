@@ -150,20 +150,33 @@ adding it to the generator's `TARGETS` list; unlisted targets receive no layout
 checks. Regeneration needs no target SDKs or installed cross-target Rust standard
 libraries, and ordinary builds need neither Clang nor the generator.
 
-### Miri Verification
+### Miri, Sanitizers, and Valgrind
 
-Run the Rust-owned soundness checks with:
+All four suites (along with `nix-fmt` for Nix formatting via `nix fmt`) run offline as Nix flake checks (`nix flake check`):
 
-```sh
-nix run .#miri
-```
+- **Miri** (`x86_64-linux`; Rust-owned seams under Stacked and Tree Borrows, no native Ghostty code):
+  ```sh
+  nix build --no-link -L --keep-going .#checks.x86_64-linux.cargo-miri .#checks.x86_64-linux.cargo-miri-tree-borrows
+  ```
+  For ad-hoc runs against the prebuilt sysroot (`MIRI_SYSROOT`), use `nix develop .#nightly`:
+  ```sh
+  nix develop .#nightly -c cargo miri test --locked --workspace --lib --tests
+  ```
 
-The command supplies its own nightly Miri toolchain and checks both binding and
-wrapper crates. These checks intentionally stay on Rust-owned unsafe seams such
-as string, slice, and allocator plumbing. They do not execute the native
-Ghostty FFI backend.
+- **AddressSanitizer** (`x86_64-linux`; Rust + rebuilt `std` with LeakSanitizer, tests and doctests; Zig code is not ASan-instrumented):
+  ```sh
+  nix build --no-link -L .#checks.x86_64-linux.cargo-asan
+  ```
 
-Use `nix develop .#nightly` when working interactively with the same toolchain.
+- **Debug / UBSan** (Linux; `dev` profile + Debug `libghostty-vt` with Zig safety checks and `-fsanitize-c=full`, tests and doctests):
+  ```sh
+  nix build --no-link -L .#checks.$(nix eval --impure --raw --expr builtins.currentSystem).cargo-test-ubsan
+  ```
+
+- **Valgrind Memcheck** (`x86_64-linux`; runs `--workspace --all-targets` against no-SIMD Debug `libghostty-vt` for memory errors and leaks):
+  ```sh
+  nix build --no-link -L .#checks.x86_64-linux.cargo-valgrind
+  ```
 
 ### WebAssembly
 

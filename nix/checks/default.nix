@@ -1,11 +1,21 @@
 {
   pkgs,
   toolchains,
+  ghosttyPkgs,
   workspace,
+  root,
 }: let
   inherit (pkgs) lib stdenv;
   inherit (toolchains) craneLib;
   inherit (workspace) src commonArgs cargoArtifacts package;
+
+  nixSrc = lib.fileset.toSource {
+    inherit root;
+    fileset = lib.fileset.unions [
+      (root + "/flake.nix")
+      (root + "/nix")
+    ];
+  };
 in
   {
     default = package;
@@ -31,6 +41,14 @@ in
       inherit (commonArgs) pname version;
       inherit src;
     };
+
+    nix-fmt =
+      pkgs.runCommand "nix-fmt" {
+        nativeBuildInputs = [pkgs.alejandra];
+      } ''
+        alejandra --check ${nixSrc}/flake.nix ${nixSrc}/nix
+        touch $out
+      '';
 
     cargo-test = craneLib.cargoTest (
       commonArgs
@@ -59,3 +77,7 @@ in
       }
     );
   }
+  // import ./miri.nix {inherit pkgs toolchains workspace;}
+  // import ./asan.nix {inherit pkgs toolchains workspace;}
+  // import ./ubsan.nix {inherit pkgs toolchains ghosttyPkgs workspace;}
+  // import ./valgrind.nix {inherit pkgs toolchains ghosttyPkgs workspace;}

@@ -42,14 +42,13 @@
           root = ./.;
         };
       in {
+        formatter = pkgs.alejandra;
+
         packages.default = workspace.package;
 
-        checks = import ./nix/checks.nix {
-          inherit pkgs toolchains workspace;
-        };
-
-        apps = import ./nix/apps.nix {
-          inherit pkgs flake-utils toolchains;
+        checks = import ./nix/checks {
+          inherit pkgs toolchains ghosttyPkgs workspace;
+          root = ./.;
         };
 
         devShells = import ./nix/devShells.nix {

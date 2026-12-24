@@ -49,4 +49,6 @@
     else ghostty.packages.${system}.libghostty-vt;
 in {
   inherit lib zig;
+  debugLib = ghostty.packages.${system}.libghostty-vt-debug;
+  debugNoSimdLib = ghostty.packages.${system}.libghostty-vt-debug-no-simd;
 }
