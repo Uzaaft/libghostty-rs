@@ -2258,20 +2258,20 @@ impl From<TertiaryDeviceAttributes> for ffi::DeviceAttributesTertiary {
 }
 
 /// Mocking a PTY by just collecting all the bytes sent to the PTY.
-#[cfg(test)]
+#[cfg(all(test, not(miri)))]
 #[derive(Default)]
 pub(crate) struct MockPty {
     pub pty: Vec<u8>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(miri)))]
 impl crate::effect::OnPtyWrite for MockPty {
     fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
         self.pty.extend_from_slice(data);
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
     use crate::{mode::Mode, terminal::Boundary};
@@ -3567,6 +3567,11 @@ mod tests {
         );
         assert_eq!(size, (80, 24));
     }
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use super::*;
 
     #[test]
     fn resize_window_from_raw_skips_unknown_tags() {
@@ -3587,9 +3592,8 @@ mod tests {
             })
         );
 
-        // A kind added upstream later has no Rust value. That the trampoline
-        // then skips the closure is checked by the miri mock in
-        // `miri_soundness::resize_window_skips_unknown_tags`.
+        // A kind added upstream later has no Rust value. The trampoline's skip
+        // behavior is checked by `resize_window_skips_unknown_tags`.
         raw.tag = ffi::TerminalResizeWindowTag::GRID + 1;
         // SAFETY: Ditto; an unknown tag makes `from_raw` read nothing else.
         assert_eq!(unsafe { ResizeWindow::from_raw(&raw const raw) }, None);
@@ -3645,37 +3649,16 @@ mod tests {
         // SAFETY: Ditto
         assert_eq!(unsafe { UnknownSequence::from_raw(&raw const raw) }, None);
 
-        // A kind added upstream later has no Rust value either. That the
-        // trampoline then skips the closure is checked by the miri mock in
-        // `miri_soundness::unknown_sequence_skips_unknown_tags_and_terminators`.
+        // A kind added upstream later has no Rust value either. The trampoline's
+        // skip behavior is checked by
+        // `unknown_sequence_skips_unknown_tags_and_terminators`.
         raw.tag = ffi::TerminalUnknownSequenceTag::OSC + 1;
         // SAFETY: Ditto; an unknown tag makes `from_raw` read nothing else.
         assert_eq!(unsafe { UnknownSequence::from_raw(&raw const raw) }, None);
     }
-}
 
-/// Soundness regression tests for
-/// <https://github.com/Uzaaft/libghostty-rs/issues/74>.
-///
-/// These tests are gated on `cfg(miri)` because they construct the exact
-/// shapes the C API produces and feed them into the safe wrappers, which was
-/// UB before the wrappers stopped building slices and `&str` from unvalidated
-/// FFI input. The module also holds tests that need the mock C API to produce
-/// shapes real libghostty can't yet (e.g. unknown upstream tags). Run with:
-///
-/// ```sh
-/// cargo +nightly miri test -p libghostty-vt miri_soundness
-/// ```
-#[cfg(all(test, miri))]
-mod miri_soundness {
-    use super::*;
-    use crate::Terminal;
-    use std::num::NonZeroU16;
-
-    /// Upstream may add resize request kinds without an ABI break, and asks
-    /// callbacks to ignore tags they don't handle. The trampoline must skip
-    /// the closure for such a tag rather than abort (e.g. by `expect`ing the
-    /// conversion inside `extern "C"`), while still delivering known tags.
+    /// Uses the Miri mock to check that the trampoline skips unknown tags.
+    #[cfg(miri)]
     #[test]
     fn resize_window_skips_unknown_tags() {
         #[derive(Default)]
@@ -3712,12 +3695,8 @@ mod miri_soundness {
         );
     }
 
-    /// Upstream may add unknown-sequence kinds and OSC terminators without an
-    /// ABI break, and fills the union with `lib.TaggedUnion.cval`, which
-    /// leaves bytes outside the active field (the whole union, for a kind
-    /// without a payload) undefined. The trampoline must read only the tag
-    /// and then the field it names, and skip the closure for a kind or
-    /// terminator it doesn't know, while still delivering known ones.
+    /// Uses the Miri mock to check that the trampoline skips unknown tags and terminators.
+    #[cfg(miri)]
     #[test]
     fn unknown_sequence_skips_unknown_tags_and_terminators() {
         #[derive(Default)]
@@ -3750,8 +3729,7 @@ mod miri_soundness {
             .with_on_unknown_sequence()
             .unwrap();
 
-        // `OSC + 1` and an OSC ending in `BEL + 1`, then APC and OSC as the
-        // positive controls.
+        // `OSC + 1` and an OSC ending in `BEL + 1`, then APC and OSC as controls.
         terminal.vt_write(b"unknown:future");
         terminal.vt_write(b"unknown:osc-badterm");
         terminal.vt_write(b"unknown:apc");
@@ -3770,12 +3748,7 @@ mod miri_soundness {
         );
     }
 
-    /// The C trampoline declares `contents: ?[*]const ClipboardContent` and
-    /// sends `contents = NULL, contents_len = 0` for a write carrying no
-    /// representations (e.g. OSC 52 with an empty payload, the documented
-    /// "clear the clipboard" shape). `slice::from_raw_parts` requires a
-    /// non-null pointer even at length zero, so `contents()` used to be UB
-    /// here; it must yield an empty iterator so hosts can observe "clear".
+    /// NULL `contents` with length 0 (e.g. OSC 52 clear) yields an empty iterator.
     #[test]
     fn clipboard_write_with_no_representations() {
         let raw = ffi::ClipboardWrite {
@@ -3785,18 +3758,13 @@ mod miri_soundness {
             ..ffi::ClipboardWrite::default()
         };
         // SAFETY: `raw` outlives the borrow, matching the callback contract.
-        let write = unsafe { ClipboardWrite::from_raw(&raw) };
+        let write = unsafe { ClipboardWrite::from_raw(&raw const raw) };
         assert_eq!(write.contents().count(), 0);
     }
 
-    /// OSC 52 payloads are base64-decoded arbitrary bytes ("binary-safe" per
-    /// the C header), but `ClipboardContent` used to expose them as `&str`
-    /// built with `str::from_utf8_unchecked` in the sys crate, so decoding
-    /// the invalid `&str` entered unreachable code in std's UTF-8 decoder.
-    /// The data is exposed as `&[u8]` now; check it round-trips verbatim.
+    /// Non-UTF-8 clipboard payload bytes round-trip verbatim.
     #[test]
     fn clipboard_content_with_non_utf8_data() {
-        // OSC 52 payload "//4=" base64-decodes to FF FE, which is not UTF-8.
         let data = [0xFF_u8, 0xFE];
         let raw = ffi::ClipboardContent {
             mime: ffi::String::from("text/plain".as_bytes()),
@@ -3811,10 +3779,7 @@ mod miri_soundness {
         assert_eq!(content.data, &data);
     }
 
-    /// The C API doesn't promise UTF-8 for `mime` either. It used to be
-    /// validated into a `&str`, with non-UTF-8 values replaced by
-    /// `application/octet-stream`; it is raw bytes now, so check a non-UTF-8
-    /// mime string comes back verbatim instead of being substituted.
+    /// Non-UTF-8 clipboard MIME bytes round-trip verbatim.
     #[test]
     fn clipboard_content_with_non_utf8_mime() {
         let mime = [0xFF_u8, 0xFE];
@@ -3829,8 +3794,7 @@ mod miri_soundness {
                 len: data.len(),
             },
         };
-        // SAFETY: `mime` and `data` outlive the borrow, matching the
-        // callback contract.
+        // SAFETY: `mime` and `data` outlive the borrow, matching the callback contract.
         let content = unsafe { ClipboardContent::from_raw(&raw) };
         assert_eq!(content.mime, &mime);
         assert_eq!(content.data, b"hello");

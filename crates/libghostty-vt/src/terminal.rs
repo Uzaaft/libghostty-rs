@@ -811,7 +811,7 @@ pub struct ScreenMemoryUsage {
     pub image_bytes: u64,
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
     use crate::RenderState;
@@ -1629,221 +1629,120 @@ mod tests {
     }
 }
 
-/// Soundness regression tests for
-/// <https://github.com/Uzaaft/libghostty-rs/issues/74>.
-///
-/// These tests are gated on `cfg(miri)` because they construct the exact
-/// shapes the C API produces and feed them into the safe wrappers, which was
-/// UB before the wrappers stopped building slices and `&str` from unvalidated
-/// FFI input. The module also holds tests that need the mock C API to produce
-/// shapes real libghostty can't yet (e.g. unknown upstream tags). Run with:
-///
-/// ```sh
-/// cargo +nightly miri test -p libghostty-vt miri_soundness
-/// ```
-#[cfg(all(test, miri))]
-mod miri_soundness {
+#[cfg(test)]
+mod unit_tests {
     use super::*;
-    use std::mem::MaybeUninit;
 
-    // Miri cannot run Zig. These shims implement only native handle ownership
-    // and synchronous callback dispatch; the constructor, registration,
-    // trampolines and destructor under test are the actual Rust wrapper.
-    struct MockTerminal {
-        userdata: *mut std::ffi::c_void,
-        write: ffi::TerminalWritePtyFn,
-        read: ffi::TerminalClipboardReadFn,
-        resize: ffi::TerminalResizeWindowFn,
-        unknown: ffi::TerminalUnknownSequenceFn,
-    }
+    #[test]
+    fn moved_terminal_callbacks_and_destruction() {
+        use crate::effect::OnPtyWrite;
+        use std::{cell::Cell, rc::Rc};
 
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn ghostty_terminal_new(
-        _: *const ffi::Allocator,
-        out: *mut ffi::Terminal,
-        _: u16,
-        _: u16,
-    ) -> ffi::Result::Type {
-        let terminal = Box::new(MockTerminal {
-            userdata: std::ptr::null_mut(),
-            write: None,
-            read: None,
-            resize: None,
-            unknown: None,
-        });
-        // SAFETY: The constructor supplies a writable out parameter.
-        unsafe { *out = Box::into_raw(terminal).cast() };
-        ffi::Result::SUCCESS
-    }
-
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn ghostty_terminal_free(terminal: ffi::Terminal) {
-        // SAFETY: The wrapper frees the handle from new exactly once.
-        unsafe { drop(Box::from_raw(terminal.cast::<MockTerminal>())) };
-    }
-
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn ghostty_terminal_set(
-        terminal: ffi::Terminal,
-        option: ffi::TerminalOption::Type,
-        value: *const std::ffi::c_void,
-    ) -> ffi::Result::Type {
-        // SAFETY: Registration supplies a live handle with exclusive access.
-        let terminal = unsafe { &mut *terminal.cast::<MockTerminal>() };
-        match option {
-            ffi::TerminalOption::USERDATA => terminal.userdata = value.cast_mut(),
-            ffi::TerminalOption::WRITE_PTY => {
-                // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.write = unsafe { std::mem::transmute(value) };
-            }
-            ffi::TerminalOption::CLIPBOARD_READ => {
-                // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.read = unsafe { std::mem::transmute(value) };
-            }
-            ffi::TerminalOption::RESIZE_WINDOW => {
-                // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.resize = unsafe { std::mem::transmute(value) };
-            }
-            ffi::TerminalOption::UNKNOWN_SEQUENCE => {
-                // SAFETY: The wrapper supplies the matching callback ABI.
-                terminal.unknown = unsafe { std::mem::transmute(value) };
-            }
-            // Ignore the other effects. They're always unset when installing
-            // an effect handler in `unregister_effects`
-            ffi::TerminalOption::BELL
-            | ffi::TerminalOption::CLIPBOARD_WRITE
-            | ffi::TerminalOption::COLOR_SCHEME
-            | ffi::TerminalOption::DESKTOP_NOTIFICATION
-            | ffi::TerminalOption::DEVICE_ATTRIBUTES
-            | ffi::TerminalOption::ENQUIRY
-            | ffi::TerminalOption::PROGRAM_STATUS
-            | ffi::TerminalOption::PROGRESS_REPORT
-            | ffi::TerminalOption::PWD_CHANGED
-            | ffi::TerminalOption::RENDER_HOLD
-            | ffi::TerminalOption::RESET
-            | ffi::TerminalOption::SEMANTIC_PROMPT
-            | ffi::TerminalOption::SIZE
-            | ffi::TerminalOption::TITLE_CHANGED
-            | ffi::TerminalOption::XTVERSION => {}
-            _ => return ffi::Result::INVALID_VALUE,
+        struct Handler {
+            drops: Rc<Cell<usize>>,
+            calls: usize,
+            increment: usize,
         }
-        ffi::Result::SUCCESS
-    }
-
-    unsafe extern "C" fn reply_to_read(
-        read: *const ffi::ClipboardRead,
-        _: *const ffi::ClipboardReadReply,
-    ) {
-        // SAFETY: The synchronous request stores the live mock handle in ctx.
-        let terminal = unsafe { (*read).ctx.cast_mut().cast::<ffi::TerminalImpl>() };
-        // SAFETY: This models a clipboard reply's nested pty write dispatch.
-        unsafe { ghostty_terminal_vt_write(terminal, b"reply".as_ptr(), 5) };
-    }
-
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn ghostty_terminal_vt_write(
-        terminal: ffi::Terminal,
-        data: *const u8,
-        len: usize,
-    ) {
-        let (userdata, write, read, resize, unknown) = {
-            // SAFETY: The wrapper supplies a live handle. End this borrow
-            // before dispatch, since a clipboard reply can dispatch again.
-            let mock = unsafe { &*terminal.cast::<MockTerminal>() };
-            (
-                mock.userdata,
-                mock.write,
-                mock.read,
-                mock.resize,
-                mock.unknown,
-            )
-        };
-        // SAFETY: vt_write supplies initialized bytes for this call.
-        let bytes = unsafe { std::slice::from_raw_parts(data, len) };
-        if let Some(kind) = bytes.strip_prefix(b"resize:") {
-            // The libghostty these bindings build against only sends tags
-            // they know, so a kind added upstream later can only be faked
-            // here. The input picks the tag.
-            let known = kind == b"grid";
-            // Write only the tag and the active field, leaving the rest of the
-            // union (and struct padding) uninitialized, so miri flags any
-            // read of bytes upstream never wrote. An unknown kind has no
-            // field we know, so its whole union stays uninitialized and miri
-            // also flags a grid read before the tag is checked.
-            let mut request = MaybeUninit::<ffi::TerminalResizeWindow>::uninit();
-            let p = request.as_mut_ptr();
-            // SAFETY: `p` points to writable, aligned storage for the struct,
-            // and `&raw mut` makes no reference to the uninitialized memory.
-            // This matches `lib.TaggedUnion.cval`, whose `@unionInit` leaves
-            // the rest of the union undefined.
-            unsafe {
-                if known {
-                    (&raw mut (*p).tag).write(ffi::TerminalResizeWindowTag::GRID);
-                    (&raw mut (*p).value.grid).write(ffi::TerminalResizeWindowGrid {
-                        rows: 30,
-                        columns: 100,
-                    });
-                } else {
-                    (&raw mut (*p).tag).write(ffi::TerminalResizeWindowTag::GRID + 1);
-                }
+        impl Drop for Handler {
+            fn drop(&mut self) {
+                self.drops.set(self.drops.get() + 1);
             }
-            // SAFETY: Registration provided this callback and its userdata;
-            // the request remains live throughout synchronous dispatch.
-            unsafe { resize.unwrap()(terminal, userdata, p.cast_const()) };
-        } else if let Some(kind) = bytes.strip_prefix(b"unknown:") {
-            // Like `resize:` above, the input picks the shape and only the tag
-            // and the active field are written. `future` is a kind added
-            // upstream later, so its whole union stays uninitialized;
-            // `osc-badterm` is an OSC with a terminator added upstream later.
-            let content = b"payload";
-            let content = ffi::String {
-                ptr: content.as_ptr(),
-                len: content.len(),
-            };
-            let mut sequence = MaybeUninit::<ffi::TerminalUnknownSequence>::uninit();
-            let p = sequence.as_mut_ptr();
-            // SAFETY: As for `resize:` above.
-            unsafe {
-                match kind {
-                    b"apc" => {
-                        (&raw mut (*p).tag).write(ffi::TerminalUnknownSequenceTag::APC);
-                        (&raw mut (*p).value.apc).write(ffi::TerminalUnknownStringSequence {
-                            truncated: true,
-                            content,
-                        });
-                    }
-                    b"osc" | b"osc-badterm" => {
-                        let terminator = if kind == b"osc" {
-                            ffi::OscTerminator::BEL
-                        } else {
-                            ffi::OscTerminator::BEL + 1
-                        };
-                        (&raw mut (*p).tag).write(ffi::TerminalUnknownSequenceTag::OSC);
-                        (&raw mut (*p).value.osc).write(ffi::TerminalUnknownOscSequence {
-                            truncated: false,
-                            content,
-                            terminator,
-                        });
-                    }
-                    _ => (&raw mut (*p).tag).write(ffi::TerminalUnknownSequenceTag::OSC + 1),
-                }
-            }
-            // SAFETY: Registration provided this callback and its userdata;
-            // the sequence and its static content remain live throughout
-            // synchronous dispatch.
-            unsafe { unknown.unwrap()(terminal, userdata, p.cast_const()) };
-        } else if bytes == b"clipboard" {
-            let request = ffi::ClipboardRead {
-                ctx: terminal.cast(),
-                reply: Some(reply_to_read),
-                ..ffi::ClipboardRead::default()
-            };
-            // SAFETY: Registration provided this callback and its userdata;
-            // the request remains live throughout synchronous dispatch.
-            unsafe { read.unwrap()(terminal, userdata, &raw const request) };
-        } else {
-            // SAFETY: Registration provided this callback and its userdata.
-            unsafe { write.unwrap()(terminal, userdata, data, len) };
         }
+        impl OnPtyWrite for Handler {
+            fn on_pty_write(&mut self, _: &Terminal<'_>, bytes: &[u8]) {
+                assert_eq!(bytes, b"\x1b[0n");
+                self.calls += self.increment;
+            }
+        }
+        fn dispatch(mut terminal: Terminal<'_>) -> Terminal<'_> {
+            terminal.vt_write(b"\x1b[5n");
+            terminal
+        }
+
+        let drops = Rc::new(Cell::new(0));
+        let mut terminal = Terminal::new(8, 2).unwrap();
+        terminal
+            .register_effects(Handler {
+                drops: drops.clone(),
+                calls: 0,
+                increment: 1,
+            })
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap();
+        let mut terminal = dispatch(terminal);
+        assert_eq!(terminal.effect_handler_mut::<Handler>().unwrap().calls, 1);
+        assert_eq!(drops.get(), 0);
+        terminal
+            .register_effects(Handler {
+                drops: drops.clone(),
+                calls: 0,
+                increment: 10,
+            })
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap();
+        assert_eq!(drops.get(), 1);
+        let mut terminal = dispatch(terminal);
+        assert_eq!(terminal.effect_handler_mut::<Handler>().unwrap().calls, 10);
+        drop(terminal);
+        assert_eq!(drops.get(), 2);
+        drop(Terminal::new(8, 2).unwrap());
+    }
+
+    #[test]
+    fn moved_terminal_nested_clipboard_reply() {
+        use crate::effect::{ClipboardRead, OnClipboardRead, OnPtyWrite, Replied};
+
+        struct Handler {
+            order: [usize; 3],
+            len: usize,
+        }
+        impl Handler {
+            fn push(&mut self, step: usize) {
+                self.order[self.len] = step;
+                self.len += 1;
+            }
+        }
+        impl OnPtyWrite for Handler {
+            fn on_pty_write(&mut self, _: &Terminal<'_>, bytes: &[u8]) {
+                assert_eq!(bytes, b"\x1b]52;c;\x1b\\");
+                self.push(2);
+            }
+        }
+        impl OnClipboardRead for Handler {
+            fn on_clipboard_read<'t>(
+                &mut self,
+                _: &'t Terminal<'_>,
+                request: ClipboardRead<'t>,
+            ) -> Replied {
+                self.push(1);
+                // Replying re-enters OnPtyWrite while `&mut self` is live,
+                // testing exclusive aliasing under Stacked and Tree Borrows.
+                let replied = request.reply(Ok(&[])).finish();
+                self.push(3);
+                replied
+            }
+        }
+        fn dispatch(mut terminal: Terminal<'_>) -> Terminal<'_> {
+            terminal.vt_write(b"\x1b]52;c;?\x1b\\");
+            terminal
+        }
+
+        let mut terminal = Terminal::new(8, 2).unwrap();
+        terminal
+            .register_effects(Handler {
+                order: [0; 3],
+                len: 0,
+            })
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap()
+            .with_on_clipboard_read()
+            .unwrap();
+        let mut terminal = dispatch(terminal);
+        let handler = terminal.effect_handler_mut::<Handler>().unwrap();
+        assert_eq!(&handler.order[..handler.len], [1, 2, 3]);
+        drop(terminal);
     }
 }

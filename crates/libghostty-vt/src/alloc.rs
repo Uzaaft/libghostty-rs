@@ -730,10 +730,9 @@ mod tests {
         };
     }
 
-    // Unlike the tests above, this goes through `ghostty_alloc`, which Miri
-    // cannot execute.
+    // Calls `ghostty_alloc`, which Miri cannot execute.
+    #[cfg(not(miri))]
     #[test]
-    #[cfg_attr(miri, ignore = "calls into libghostty")]
     fn bytes_are_zero_initialized() {
         for len in [0, 1, 4096] {
             for bytes in [
@@ -749,8 +748,8 @@ mod tests {
 
     // libghostty reports empty output as NULL with a zero length. That must
     // come back as an empty buffer, not be mistaken for an allocation failure.
+    #[cfg(not(miri))]
     #[test]
-    #[cfg_attr(miri, ignore = "calls into libghostty")]
     fn empty_output_is_an_empty_buffer() {
         let terminal = crate::Terminal::new(10, 5).expect("terminal");
         let mut formatter = crate::fmt::Formatter::new(&terminal).expect("formatter");

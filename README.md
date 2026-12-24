@@ -132,9 +132,8 @@ cargo build --manifest-path example/Cargo.toml --workspace
 
 `bindings.rs` and `layouts.rs` in `crates/libghostty-vt-sys/src/` are checked
 in and must match the Ghostty commit pinned in `crates/libghostty-vt-sys/build.rs` and
-`flake.nix` (run `nix flake update ghostty` after changing the latter); the
-`bindings-fresh` Nix check fails otherwise. After bumping the pin, regenerate
-the bindings from the dev shell:
+`flake.nix` (run `nix flake update ghostty` after changing the latter). After
+bumping the pin, regenerate the bindings from the dev shell:
 
 ```sh
 cargo run -p libghostty-vt-sys --features bindgen-tool --bin gen-bindings && cargo fmt -p libghostty-vt-sys
@@ -151,20 +150,33 @@ adding it to the generator's `TARGETS` list; unlisted targets receive no layout
 checks. Regeneration needs no target SDKs or installed cross-target Rust standard
 libraries, and ordinary builds need neither Clang nor the generator.
 
-### Miri Verification
+### Miri, Sanitizers, and Valgrind
 
-Run the Rust-owned soundness checks with:
+All four suites (along with `nix-fmt` for Nix formatting via `nix fmt`) run offline as Nix flake checks (`nix flake check`):
 
-```sh
-nix run .#miri
-```
+- **Miri** (`x86_64-linux`; Rust-owned seams under Stacked and Tree Borrows, no native Ghostty code):
+  ```sh
+  nix build --no-link -L --keep-going .#checks.x86_64-linux.cargo-miri .#checks.x86_64-linux.cargo-miri-tree-borrows
+  ```
+  For ad-hoc runs against the prebuilt sysroot (`MIRI_SYSROOT`), use `nix develop .#nightly`:
+  ```sh
+  nix develop .#nightly -c cargo miri test --locked --workspace --lib --tests
+  ```
 
-The command supplies its own nightly Miri toolchain and checks both binding and
-wrapper crates. These checks intentionally stay on Rust-owned unsafe seams such
-as string, slice, and allocator plumbing. They do not execute the native
-Ghostty FFI backend.
+- **AddressSanitizer** (`x86_64-linux`; Rust + rebuilt `std` with LeakSanitizer, tests and doctests; Zig code is not ASan-instrumented):
+  ```sh
+  nix build --no-link -L .#checks.x86_64-linux.cargo-asan
+  ```
 
-Use `nix develop .#miri` when working interactively with the same toolchain.
+- **Debug / UBSan** (Linux; `dev` profile + Debug `libghostty-vt` with Zig safety checks and `-fsanitize-c=full`, tests and doctests):
+  ```sh
+  nix build --no-link -L .#checks.$(nix eval --impure --raw --expr builtins.currentSystem).cargo-test-ubsan
+  ```
+
+- **Valgrind Memcheck** (`x86_64-linux`; runs `--workspace --all-targets` against no-SIMD Debug `libghostty-vt` for memory errors and leaks):
+  ```sh
+  nix build --no-link -L .#checks.x86_64-linux.cargo-valgrind
+  ```
 
 ### WebAssembly
 
@@ -194,8 +206,8 @@ the demo. Run both with Node.js (provided by the dev shells):
 nix develop -c cargo build --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm32-unknown-unknown --features wasm_rs/vendored --release
 nix develop -c node example/wasm_rs/run.mjs example/target/wasm32-unknown-unknown/release/examples/smoke.wasm example/target/wasm32-unknown-unknown/release/wasm_rs.wasm
 
-nix develop .#wasm64 -c cargo build -Zbuild-std=std,panic_abort --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm64-unknown-unknown --features wasm_rs/vendored --release
-nix develop .#wasm64 -c node example/wasm_rs/run.mjs example/target/wasm64-unknown-unknown/release/examples/smoke.wasm example/target/wasm64-unknown-unknown/release/wasm_rs.wasm
+nix develop .#nightly -c cargo build -Zbuild-std=std,panic_abort --locked --manifest-path example/Cargo.toml -p wasm_rs --lib --example smoke --target wasm64-unknown-unknown --features wasm_rs/vendored --release
+nix develop .#nightly -c node example/wasm_rs/run.mjs example/target/wasm64-unknown-unknown/release/examples/smoke.wasm example/target/wasm64-unknown-unknown/release/wasm_rs.wasm
 ```
 
 CI also executes Debug builds. Ghostty's Debug Wasm build imports

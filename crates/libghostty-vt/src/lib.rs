@@ -128,6 +128,8 @@ pub mod grid_ref;
 pub(crate) mod io;
 pub mod key;
 pub mod kitty;
+#[cfg(all(test, miri))]
+mod mock;
 pub mod mode;
 pub mod mouse;
 pub mod osc;
