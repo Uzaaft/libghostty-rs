@@ -1692,7 +1692,7 @@ mod unit_tests {
 
     #[test]
     fn moved_terminal_nested_clipboard_reply() {
-        use crate::effect::{ClipboardRead, OnClipboardRead, OnPtyWrite, Replied};
+        use crate::effect::{ClipboardRead, ClipboardReadReply, OnClipboardRead, OnPtyWrite};
 
         struct Handler {
             order: [usize; 3],
@@ -1707,7 +1707,7 @@ mod unit_tests {
         impl OnPtyWrite for Handler {
             fn on_pty_write(&mut self, _: &Terminal<'_>, bytes: &[u8]) {
                 assert_eq!(bytes, b"\x1b]52;c;\x1b\\");
-                self.push(2);
+                self.push(3);
             }
         }
         impl OnClipboardRead for Handler {
@@ -1715,13 +1715,13 @@ mod unit_tests {
                 &mut self,
                 _: &'t Terminal<'_>,
                 request: ClipboardRead<'t>,
-            ) -> Replied {
+            ) -> ClipboardReadReply<'t> {
                 self.push(1);
-                // Replying re-enters OnPtyWrite while `&mut self` is live,
-                // testing exclusive aliasing under Stacked and Tree Borrows.
-                let replied = request.reply(Ok(&[])).finish();
-                self.push(3);
-                replied
+                // The reply is dispatched in `post` after `&mut self` ends,
+                // so `OnPtyWrite` runs with an unaliased `&mut self`.
+                let reply = request.reply(Ok(vec![]));
+                self.push(2);
+                reply
             }
         }
         fn dispatch(mut terminal: Terminal<'_>) -> Terminal<'_> {
