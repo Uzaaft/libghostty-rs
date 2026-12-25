@@ -140,10 +140,9 @@ A write is a request, not a command. You should ask the person using your
 terminal unless `granted` is set, and the stream waits until your handler
 returns while you do.
 
-Answer by calling `reply` before you return. If you return without replying, the
-write is denied. Every entry in `contents` is a representation of the same
-value, so commit them together. A `contents_len` of zero asks you to clear the
-clipboard.
+Answer by returning `write.reply(...)`. Every entry in `contents` is a
+representation of the same value, so commit them together. A `contents_len` of
+zero asks you to clear the clipboard.
 
 ```rust,ignore
 {{#include ../../example/rust-vt-effects/src/main.rs:effects-clipboard-write}}
@@ -153,9 +152,9 @@ Full program: [rust-vt-effects/src/main.rs](/example/rust-vt-effects/src/main.rs
 
 ### Clipboard reads
 
-Reads work the same way. Ask first unless `granted` is set, and call `reply`
-before you return. If you return without replying, the program gets an empty
-clipboard for OSC 52 and `EPERM` for OSC 5522.
+Reads work the same way. Ask first unless `granted` is set, and return
+`read.reply(...)`. Errors answer the program with an empty clipboard for OSC 52
+and the matching status (such as `EPERM`) for OSC 5522.
 
 ```rust,ignore
 {{#include ../../example/rust-vt-effects/src/main.rs:effects-clipboard-read}}

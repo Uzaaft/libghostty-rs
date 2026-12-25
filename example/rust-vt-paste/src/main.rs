@@ -138,7 +138,7 @@ impl effect::OnClipboardRead for Handler {
         &mut self,
         _terminal: &'t Terminal<'_>,
         read: effect::ClipboardRead<'t>,
-    ) -> effect::Replied {
+    ) -> effect::ClipboardReadReply<'t> {
         print!(
             r#"  clipboard read: name="{}" "#,
             read.name().escape_ascii(),
@@ -150,11 +150,10 @@ impl effect::OnClipboardRead for Handler {
             println!("granted=no");
         }
 
-        read.reply(Ok(&[effect::ClipboardReplyContent::new(
+        read.reply(Ok(vec![effect::ClipboardReplyContent::new(
             b"text/plain",
             b"hello from the clipboard",
         )]))
-        .finish()
     }
 }
 
