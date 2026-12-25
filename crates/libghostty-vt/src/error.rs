@@ -38,7 +38,9 @@ pub enum Error {
 // Is this cursed? Yes.
 impl From<std::convert::Infallible> for Error {
     fn from(nope: std::convert::Infallible) -> Self {
-        nope
+        // Not just `nope`: that only compiles since Rust 1.100, where
+        // `Infallible` became an alias of `!` and so coerces to any type.
+        match nope {}
     }
 }
 
