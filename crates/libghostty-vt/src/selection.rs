@@ -339,7 +339,7 @@ impl Terminal<'_> {
     /// Start deriving a selection snapshot covering all selectable terminal content.
     ///
     /// The returned selection is not installed as the terminal's current selection.
-    pub fn select_line<'t>(&'t self, grid_ref: GridRef<'t>) -> SelectLine<'t> {
+    pub fn select_line<'t, 'w>(&'t self, grid_ref: GridRef<'t>) -> SelectLine<'t, 'w> {
         SelectLine::new(self, grid_ref)
     }
 
@@ -368,7 +368,7 @@ impl Terminal<'_> {
     /// Start deriving a word selection snapshot from a terminal grid reference.
     ///
     /// The returned selection is not installed as the terminal's current selection.
-    pub fn select_word<'t>(&'t self, grid_ref: GridRef<'t>) -> SelectWord<'t> {
+    pub fn select_word<'t, 'b>(&'t self, grid_ref: GridRef<'t>) -> SelectWord<'t, 'b> {
         SelectWord::new(self, grid_ref)
     }
 
@@ -427,11 +427,11 @@ impl Terminal<'_> {
     /// );
     /// # Ok(())}
     /// ```
-    pub fn select_word_between<'t>(
+    pub fn select_word_between<'t, 'b>(
         &'t self,
         start: GridRef<'t>,
         end: GridRef<'t>,
-    ) -> SelectWordBetween<'t> {
+    ) -> SelectWordBetween<'t, 'b> {
         SelectWordBetween::new(self, start, end)
     }
 }
@@ -439,16 +439,29 @@ impl Terminal<'_> {
 /// Options for [deriving a line selection](Terminal::select_line)
 /// from a terminal grid reference.
 ///
-/// If [`with_whitespace`](Self::with_whitespace) is not called,
+/// If [`set_whitespace`](Self::set_whitespace) is not called,
 /// Ghostty's default line-trim whitespace codepoints are used.
+///
+/// ```compile_fail
+/// use libghostty_vt::{Terminal, point::{Coordinate, Point}};
+///
+/// let terminal = Terminal::new(20, 4).unwrap();
+/// let grid_ref = terminal.grid_ref(Point::Active(Coordinate { x: 0, y: 0 })).unwrap();
+/// let mut builder = terminal.select_line(grid_ref);
+/// {
+///     let ws = vec![' '];
+///     builder.set_whitespace(&ws);
+/// }
+/// let _ = builder.finish();
+/// ```
 #[derive(Debug)]
 #[must_use]
-pub struct SelectLine<'t> {
+pub struct SelectLine<'t, 'w> {
     terminal: ffi::Terminal,
     inner: ffi::TerminalSelectLineOptions,
-    _phan: PhantomData<&'t ffi::Terminal>,
+    _phan: PhantomData<(&'t ffi::Terminal, &'w [char])>,
 }
-impl<'t> SelectLine<'t> {
+impl<'t, 'w> SelectLine<'t, 'w> {
     /// Create a new set of options for [deriving a line selection](Terminal::select_line),
     /// from the given grid reference.
     pub fn new(terminal: &'t Terminal<'_>, grid_ref: GridRef<'t>) -> Self {
@@ -466,7 +479,7 @@ impl<'t> SelectLine<'t> {
     }
 
     /// Specify the codepoints to trim from the start and end of the line.
-    pub fn with_whitespace(mut self, value: &[char]) -> Self {
+    pub fn set_whitespace(&mut self, value: &'w [char]) -> &mut Self {
         // Note: it's always safe to reinterpret char as a u32,
         // as long as no mutation occurs.
         self.inner.whitespace = value.as_ptr().cast();
@@ -476,7 +489,7 @@ impl<'t> SelectLine<'t> {
 
     /// Specify whether semantic prompt state changes should bound the line
     /// selection.
-    pub fn with_semantic_prompt_boundary(mut self, value: bool) -> Self {
+    pub fn set_semantic_prompt_boundary(&mut self, value: bool) -> &mut Self {
         self.inner.semantic_prompt_boundary = value;
         self
     }
@@ -484,7 +497,7 @@ impl<'t> SelectLine<'t> {
     /// Finish selecting a line.
     ///
     /// The returned selection is not installed as the terminal's current selection.
-    pub fn finish(self) -> Result<Option<Selection<'t>>> {
+    pub fn finish(&self) -> Result<Option<Selection<'t>>> {
         crate::sys::GATE.freeze();
 
         let mut value = ffi::Selection::default();
@@ -503,16 +516,29 @@ impl<'t> SelectLine<'t> {
 /// Options for [deriving a word selection](Terminal::select_word)
 /// from a terminal grid reference.
 ///
-/// If [`with_boundary_codepoints`](Self::with_boundary_codepoints)
+/// If [`set_boundary_codepoints`](Self::set_boundary_codepoints)
 /// is not called, Ghostty's default word-boundary codepoints are used.
+///
+/// ```compile_fail
+/// use libghostty_vt::{Terminal, point::{Coordinate, Point}};
+///
+/// let terminal = Terminal::new(20, 4).unwrap();
+/// let grid_ref = terminal.grid_ref(Point::Active(Coordinate { x: 0, y: 0 })).unwrap();
+/// let mut builder = terminal.select_word(grid_ref);
+/// {
+///     let bounds = vec![' '];
+///     builder.set_boundary_codepoints(&bounds);
+/// }
+/// let _ = builder.finish();
+/// ```
 #[derive(Debug)]
 #[must_use]
-pub struct SelectWord<'t> {
+pub struct SelectWord<'t, 'b> {
     terminal: ffi::Terminal,
     inner: ffi::TerminalSelectWordOptions,
-    _phan: PhantomData<&'t ffi::Terminal>,
+    _phan: PhantomData<(&'t ffi::Terminal, &'b [char])>,
 }
-impl<'t> SelectWord<'t> {
+impl<'t, 'b> SelectWord<'t, 'b> {
     fn new(terminal: &'t Terminal<'_>, grid_ref: GridRef<'t>) -> Self {
         Self {
             terminal: terminal.inner.as_raw(),
@@ -525,7 +551,7 @@ impl<'t> SelectWord<'t> {
     }
 
     /// Specify the word-boundary codepoints.
-    pub fn with_boundary_codepoints(mut self, value: &[char]) -> Self {
+    pub fn set_boundary_codepoints(&mut self, value: &'b [char]) -> &mut Self {
         // Note: it's always safe to reinterpret char as a u32,
         // as long as no mutation occurs.
         self.inner.boundary_codepoints = value.as_ptr().cast();
@@ -536,7 +562,7 @@ impl<'t> SelectWord<'t> {
     /// Finish selecting a word.
     ///
     /// The returned selection is not installed as the terminal's current selection.
-    pub fn finish(self) -> Result<Option<Selection<'t>>> {
+    pub fn finish(&self) -> Result<Option<Selection<'t>>> {
         crate::sys::GATE.freeze();
 
         let mut value = ffi::Selection::default();
@@ -555,16 +581,30 @@ impl<'t> SelectWord<'t> {
 /// Options for [deriving the nearest word selection](Terminal::select_word_between)
 /// between two grid references.
 ///
-/// If [`with_boundary_codepoints`](Self::with_boundary_codepoints)
+/// If [`set_boundary_codepoints`](Self::set_boundary_codepoints)
 /// is not called, Ghostty's default word-boundary codepoints are used.
+///
+/// ```compile_fail
+/// use libghostty_vt::{Terminal, point::{Coordinate, Point}};
+///
+/// let terminal = Terminal::new(20, 4).unwrap();
+/// let a = terminal.grid_ref(Point::Active(Coordinate { x: 0, y: 0 })).unwrap();
+/// let b = terminal.grid_ref(Point::Active(Coordinate { x: 4, y: 0 })).unwrap();
+/// let mut builder = terminal.select_word_between(a, b);
+/// {
+///     let bounds = vec![' '];
+///     builder.set_boundary_codepoints(&bounds);
+/// }
+/// let _ = builder.finish();
+/// ```
 #[derive(Debug)]
 #[must_use]
-pub struct SelectWordBetween<'t> {
+pub struct SelectWordBetween<'t, 'b> {
     terminal: ffi::Terminal,
     inner: ffi::TerminalSelectWordBetweenOptions,
-    _phan: PhantomData<&'t ffi::Terminal>,
+    _phan: PhantomData<(&'t ffi::Terminal, &'b [char])>,
 }
-impl<'t> SelectWordBetween<'t> {
+impl<'t, 'b> SelectWordBetween<'t, 'b> {
     fn new(terminal: &'t Terminal<'_>, start: GridRef<'t>, end: GridRef<'t>) -> Self {
         Self {
             terminal: terminal.inner.as_raw(),
@@ -578,7 +618,7 @@ impl<'t> SelectWordBetween<'t> {
     }
 
     /// Specify the word-boundary codepoints.
-    pub fn with_boundary_codepoints(mut self, value: &[char]) -> Self {
+    pub fn set_boundary_codepoints(&mut self, value: &'b [char]) -> &mut Self {
         // Note: it's always safe to reinterpret char as a u32,
         // as long as no mutation occurs.
         self.inner.boundary_codepoints = value.as_ptr().cast();
@@ -589,7 +629,7 @@ impl<'t> SelectWordBetween<'t> {
     /// Finish selecting a word between two points.
     ///
     /// The returned selection is not installed as the terminal's current selection.
-    pub fn finish(self) -> Result<Option<Selection<'t>>> {
+    pub fn finish(&self) -> Result<Option<Selection<'t>>> {
         crate::sys::GATE.freeze();
         let mut value = ffi::Selection::default();
 
@@ -685,5 +725,59 @@ mod tests {
 
         terminal.set_selection(None).unwrap();
         assert!(terminal.selection().unwrap().is_none());
+    }
+
+    /// Selections returned by the builders outlive short-lived codepoint slices.
+    #[test]
+    fn selection_builders_release_slice_borrow_on_finish() {
+        use crate::point::{Coordinate, Point};
+
+        let mut terminal = Terminal::new(20, 4).unwrap();
+        terminal.vt_write(b"  foo-bar baz  ");
+        let a = terminal
+            .grid_ref(Point::Active(Coordinate { x: 2, y: 0 }))
+            .unwrap();
+        let b = terminal
+            .grid_ref(Point::Active(Coordinate { x: 10, y: 0 }))
+            .unwrap();
+
+        let line = {
+            let ws = vec![' '];
+            let mut builder = terminal.select_line(a);
+            builder.set_whitespace(&ws);
+            builder.finish().unwrap().unwrap()
+        };
+        let word = {
+            let bounds = vec![' ', '-'];
+            terminal
+                .select_word(a)
+                .set_boundary_codepoints(&bounds)
+                .finish()
+                .unwrap()
+                .unwrap()
+        };
+        let between = {
+            let bounds = vec![' '];
+            terminal
+                .select_word_between(a, b)
+                .set_boundary_codepoints(&bounds)
+                .finish()
+                .unwrap()
+                .unwrap()
+        };
+
+        assert!(
+            line.contains(Point::Active(Coordinate { x: 2, y: 0 }))
+                .unwrap()
+        );
+        assert!(
+            word.contains(Point::Active(Coordinate { x: 2, y: 0 }))
+                .unwrap()
+        );
+        assert!(
+            between
+                .contains(Point::Active(Coordinate { x: 2, y: 0 }))
+                .unwrap()
+        );
     }
 }
