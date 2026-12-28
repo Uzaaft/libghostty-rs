@@ -81,7 +81,7 @@ fn main() -> Result<(), Error> {
     let grid_ref = ref_at(&terminal, 2, 0); // the "git status" input area.
     let selection = terminal
         .select_line(grid_ref)
-        .with_semantic_prompt_boundary(true)
+        .set_semantic_prompt_boundary(true)
         .finish()?
         .expect("line should be selected");
     print_selection(&terminal, "line", selection)?;
