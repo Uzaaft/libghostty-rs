@@ -87,10 +87,22 @@ unsafe extern "C" fn ghostty_terminal_set(
 
 unsafe extern "C" fn reply_to_read(
     read: *const ffi::ClipboardRead,
-    _: *const ffi::ClipboardReadReply,
+    reply: *const ffi::ClipboardReadReply,
 ) {
-    // SAFETY: `ctx` holds the live mock handle; dispatch nested pty write.
+    // SAFETY: `reply` and its buffers are valid for the duration of this call;
+    // read every slice so Miri checks for dangling/uninit reply buffers.
     unsafe {
+        let reply = &*reply;
+        if reply.contents_len > 0 {
+            for content in std::slice::from_raw_parts(reply.contents, reply.contents_len) {
+                let _ = (content.mime.to_bytes(), content.data.to_bytes());
+            }
+        }
+        if reply.available_len > 0 {
+            for mime in std::slice::from_raw_parts(reply.available, reply.available_len) {
+                let _ = mime.to_bytes();
+            }
+        }
         let terminal = (*read).ctx.cast_mut().cast::<ffi::TerminalImpl>();
         let mock = &*terminal.cast::<MockTerminal>();
         let (userdata, write) = (mock.userdata, mock.write.unwrap());

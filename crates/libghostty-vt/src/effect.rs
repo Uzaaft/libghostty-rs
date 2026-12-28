@@ -35,7 +35,7 @@
 //! the list of effects, and examples.
 //!
 #![doc = crate::guide_ref!("Effects", "effects")]
-use std::{marker::PhantomData, num::NonZeroU16};
+use std::{borrow::Cow, marker::PhantomData, num::NonZeroU16};
 
 use crate::{
     Terminal,
@@ -509,8 +509,8 @@ effects! {
     /// during the lifetime of this function. While this callback is active the
     /// VT stream is paused.
     ///
-    /// Answer by calling `write.reply()` before returning. See [`ClipboardWrite`]
-    /// for the full contract.
+    /// Answer by returning `write.reply(...)`. See [`ClipboardWrite`] for the
+    /// full contract.
     ///
     /// The request may carry an optional program name requesting the write
     /// and the state of prior permission granted. If `can_remember` is set the
@@ -531,7 +531,9 @@ effects! {
             // which `ClipboardWrite`'s lifetime enforces.
             Ok((unsafe { ClipboardWrite::from_raw(write_raw) },))
         }
-        fn post(_reply: Replied) {}
+        fn post(reply: ClipboardWriteReply<'t>) {
+            reply.finish();
+        }
     }
 
     /// Effect handler for when the running program requests clipboard
@@ -545,8 +547,8 @@ effects! {
     /// by running a modal prompt) until it has an answer; the VT stream waits
     /// until the callback returns.
     ///
-    /// Answer by calling `read.reply()` before returning. See [`ClipboardRead`]
-    /// for the full contract.
+    /// Answer by returning `read.reply(...)`. See [`ClipboardRead`] for the
+    /// full contract.
     ///
     /// OSC 5522 requests carry the program's MIME list, name, and password
     /// grant state; a reply that sets `remember` records a session grant so
@@ -572,7 +574,9 @@ effects! {
             // which `ClipboardRead`'s lifetime enforces.
             Ok((unsafe { ClipboardRead::from_raw(read) },))
         }
-        fn post(_reply: Replied) {}
+        fn post(reply: ClipboardReadReply<'t>) {
+            reply.finish();
+        }
     }
 
     /// Effect handler for when the running program requests a desktop
@@ -975,9 +979,9 @@ effects! {
 /// requests that the destination be cleared. This is distinct from a content
 /// entry whose data has zero length.
 ///
-/// The write is answered by calling [`reply`](Self::reply). This must happen
-/// within the clipboard write request callback. Returning without replying
-/// denies the write.
+/// The write is answered by returning [`reply`](Self::reply) from
+/// [`OnClipboardWrite::on_clipboard_write`]. The reply is sent to libghostty
+/// once the handler returns.
 #[derive(Debug)]
 pub struct ClipboardWrite<'t> {
     ptr: *const ffi::ClipboardWrite,
@@ -1017,7 +1021,8 @@ impl<'t> ClipboardWrite<'t> {
     /// EBUSY, EINVAL, EIO); protocols without one (OSC 52, OSC 1337 Copy)
     /// discard the reply.
     ///
-    /// Send the reply with [`ClipboardWriteReply::finish`].
+    /// Return the [`ClipboardWriteReply`] from
+    /// [`OnClipboardWrite::on_clipboard_write`] to send it.
     pub fn reply(
         self,
         result: std::result::Result<(), ClipboardWriteError>,
@@ -1101,21 +1106,8 @@ impl DoubleEndedIterator for ClipboardContents<'_> {
 impl ExactSizeIterator for ClipboardContents<'_> {}
 impl std::iter::FusedIterator for ClipboardContents<'_> {}
 
-/// A token that guarantees that a clipboard read or write request has been
-/// answered before the handler function returns.
-///
-/// # Safety
-///
-/// Obtaining a value of this type through any means other than calling
-/// [`ClipboardWriteReply::finish`] or [`ClipboardReadReply::finish`]
-/// breaks libghostty's API guarantees. We cannot guarantee anything good
-/// will happen out of this. **Do not do this.**
-#[derive(Debug, Clone, Copy)]
-pub struct Replied {
-    _cant_touch_this: (),
-}
-
-/// An in-progress reply to a clipboard write request.
+/// A reply to a clipboard write request, returned from
+/// [`OnClipboardWrite::on_clipboard_write`].
 ///
 /// See [`ClipboardWrite::reply`].
 #[derive(Debug)]
@@ -1136,20 +1128,13 @@ impl ClipboardWriteReply<'_> {
         self
     }
 
-    /// Finish the reply.
-    ///
-    /// The returned [`Replied`] object ensures that all clipboard write effect
-    /// handlers reply to the request in some way. It has no uses aside from
-    /// being a required return value of the handler.
-    #[must_use]
-    pub fn finish(self) -> Replied {
+    /// Send the reply from the trampoline's `post` phase after `&mut self`
+    /// has ended.
+    fn finish(self) {
         // SAFETY: The request lives for the callback duration.
         if let Some(callback) = unsafe { *self.write.ptr }.reply {
             // SAFETY: The reply only needs to outlive this synchronous call.
             unsafe { callback(self.write.ptr, &raw const self.raw) };
-        }
-        Replied {
-            _cant_touch_this: (),
         }
     }
 }
@@ -1229,13 +1214,10 @@ pub enum ClipboardWriteError {
 ///
 /// The request is borrowed and valid only for the callback duration.
 ///
-/// The read is answered by calling [`reply`](Self::reply). This must happen
-/// before the callback returns. Returning without replying answers the
-/// program with an empty clipboard (OSC 52) or EPERM (OSC 5522).
-///
-/// As the C API requires, only the fields within the size libghostty reports
-/// for the request are read. Any that don't fit read as empty or false, and
-/// [`reply`](Self::reply) then does nothing.
+/// The read is answered by returning [`reply`](Self::reply) from
+/// [`OnClipboardRead::on_clipboard_read`]. The reply is sent to libghostty
+/// once the handler returns, so any nested [`OnPtyWrite`] callback runs with
+/// exclusive access to the handler.
 #[derive(Debug)]
 pub struct ClipboardRead<'t> {
     ptr: *const ffi::ClipboardRead,
@@ -1341,114 +1323,172 @@ impl<'t> ClipboardRead<'t> {
     /// (OSC 52) use the first entry with a text MIME type such as
     /// `text/plain`.
     ///
-    /// The answer is written to the pty before this returns, so the
-    /// [pty write effect](crate::effect::OnPtyWrite) runs inside this call. If
-    /// both callbacks share state through a [`RefCell`](std::cell::RefCell),
-    /// don't keep it borrowed across `reply`: the pty write effect's borrow
-    /// would panic, and a panic in a callback aborts the process.
+    /// Return the [`ClipboardReadReply`] from
+    /// [`OnClipboardRead::on_clipboard_read`]. The reply is sent to libghostty
+    /// after the handler returns, so the resulting [`OnPtyWrite`] callback
+    /// receives exclusive `&mut self` without aliasing.
     pub fn reply(
         self,
-        result: std::result::Result<&[ClipboardReplyContent<'_>], ClipboardReadError>,
+        result: std::result::Result<Vec<ClipboardReplyContent<'t>>, ClipboardReadError>,
     ) -> ClipboardReadReply<'t> {
         let (result, contents) = match result {
             Ok(contents) => (ffi::ClipboardReadResult::SUCCESS, contents),
-            Err(error) => (error.into(), &[][..]),
+            Err(error) => (error.into(), Vec::new()),
         };
-        // Both wrapper types are `repr(transparent)` over their C
-        // counterparts, so the slices can be handed over without copying.
         ClipboardReadReply {
             read: self,
-            reply: ffi::ClipboardReadReply {
-                result,
-                contents: contents.as_ptr().cast(),
-                contents_len: contents.len(),
-                ..ffi::sized!(ffi::ClipboardReadReply)
-            },
+            result,
+            contents,
+            available: Vec::new(),
+            remember: false,
         }
     }
 }
 
-/// An in-progress reply to a clipboard read request.
+/// A reply to a clipboard read request, returned from
+/// [`OnClipboardRead::on_clipboard_read`].
+///
+/// Contents and MIME lists may borrow `'static` bytes or slices tied to the
+/// request lifetime `'t` (such as [`ClipboardRead::mimes`]), or own their
+/// buffers; they cannot borrow local stack data or `&self`:
+///
+/// ```compile_fail
+/// use libghostty_vt::{Terminal, effect::{ClipboardRead, ClipboardReadReply, ClipboardReplyContent, OnClipboardRead}};
+///
+/// struct Handler;
+/// impl OnClipboardRead for Handler {
+///     fn on_clipboard_read<'t>(
+///         &mut self,
+///         _: &'t Terminal<'_>,
+///         read: ClipboardRead<'t>,
+///     ) -> ClipboardReadReply<'t> {
+///         let local = b"ephemeral".to_vec();
+///         read.reply(Ok(vec![ClipboardReplyContent::new(b"text/plain", &local)]))
+///     }
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use libghostty_vt::{Terminal, effect::{ClipboardRead, ClipboardReadReply, ClipboardReplyContent, OnClipboardRead}};
+///
+/// struct Handler(Vec<u8>);
+/// impl OnClipboardRead for Handler {
+///     fn on_clipboard_read<'t>(
+///         &mut self,
+///         _: &'t Terminal<'_>,
+///         read: ClipboardRead<'t>,
+///     ) -> ClipboardReadReply<'t> {
+///         read.reply(Ok(vec![ClipboardReplyContent::new(b"text/plain", &self.0)]))
+///     }
+/// }
+/// ```
 ///
 /// See [`ClipboardRead::reply`].
 #[derive(Debug)]
 #[must_use]
 pub struct ClipboardReadReply<'t> {
     read: ClipboardRead<'t>,
-    reply: ffi::ClipboardReadReply,
+    result: ffi::ClipboardReadResult::Type,
+    contents: Vec<ClipboardReplyContent<'t>>,
+    available: Vec<Cow<'t, [u8]>>,
+    remember: bool,
 }
 
-impl ClipboardReadReply<'_> {
+impl<'t> ClipboardReadReply<'t> {
     /// Specify the list of all MIME types available on the clipboard.
     ///
+    /// Accepts borrowed [`ClipboardMime<'t>`] / `&'t [u8]` or owned `Vec<u8>`.
     /// It is only used when [`ClipboardRead::list`] is set.
-    pub fn with_available_mimes(mut self, v: &[ClipboardMime<'_>]) -> Self {
-        self.reply.available = v.as_ptr().cast();
-        self.reply.available_len = v.len();
+    pub fn with_available_mimes<I, M>(mut self, mimes: I) -> Self
+    where
+        I: IntoIterator<Item = M>,
+        M: Into<Cow<'t, [u8]>>,
+    {
+        self.available = mimes.into_iter().map(Into::into).collect();
         self
     }
+
     /// Whether to record a session grant so future requests from the same
     /// program skip the permission prompt.
     ///
     /// It is only honored on success when [`ClipboardRead::can_remember`]
     /// is set.
     pub fn with_remember(mut self, v: bool) -> Self {
-        self.reply.remember = v;
+        self.remember = v;
         self
     }
 
-    /// Finish the reply.
-    ///
-    /// The returned [`Replied`] object ensures that all clipboard read effect
-    /// handlers reply to the request in some way. It has no uses aside from
-    /// being a required return value of the handler.
-    #[must_use]
-    pub fn finish(self) -> Replied {
-        // SAFETY: The request lives for the callback duration.
+    /// Send the reply from the trampoline's `post` phase after `&mut self`
+    /// has ended so nested `OnPtyWrite` callbacks cannot alias `&mut H`.
+    fn finish(self) {
+        let ffi_contents: Vec<ffi::ClipboardContent> = self
+            .contents
+            .iter()
+            .map(|c| ffi::ClipboardContent {
+                mime: ffi::String::from(c.mime.as_ref()),
+                data: ffi::String::from(c.data.as_ref()),
+            })
+            .collect();
+        let ffi_available: Vec<ffi::String> = self
+            .available
+            .iter()
+            .map(|m| ffi::String::from(m.as_ref()))
+            .collect();
+        let raw = ffi::ClipboardReadReply {
+            result: self.result,
+            contents: if ffi_contents.is_empty() {
+                std::ptr::null()
+            } else {
+                ffi_contents.as_ptr()
+            },
+            contents_len: ffi_contents.len(),
+            available: if ffi_available.is_empty() {
+                std::ptr::null()
+            } else {
+                ffi_available.as_ptr()
+            },
+            available_len: ffi_available.len(),
+            remember: self.remember,
+            ..ffi::sized!(ffi::ClipboardReadReply)
+        };
+        // SAFETY: `self.read.ptr` lives for `'t` (the callback duration), and
+        // `self.contents`, `self.available`, `ffi_contents`, `ffi_available`,
+        // and `raw` all outlive this synchronous call.
         if let Some(callback) = unsafe { (*self.read.ptr).reply } {
-            // SAFETY: The reply and the buffers it points to only need to
-            // outlive this synchronous call.
-            unsafe { callback(self.read.ptr, &raw const self.reply) };
-        }
-        Replied {
-            _cant_touch_this: (),
+            unsafe { callback(self.read.ptr, &raw const raw) };
         }
     }
 }
 
 /// One MIME representation in a [`ClipboardRead::reply`].
-#[derive(Clone, Copy, Debug)]
-#[repr(transparent)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardReplyContent<'a> {
-    raw: ffi::ClipboardContent,
-    _phan: PhantomData<&'a [u8]>,
+    /// MIME type of the representation, such as `b"text/plain"`.
+    pub mime: Cow<'a, [u8]>,
+    /// Binary-safe representation data.
+    pub data: Cow<'a, [u8]>,
 }
 
 impl<'a> ClipboardReplyContent<'a> {
-    /// A representation of the clipboard contents with the given MIME type,
-    /// such as `b"text/plain"`.
+    /// A representation borrowing both MIME type and data for `'a`, such as
+    /// static literals or MIME types echoed from [`ClipboardRead::mimes`].
     ///
     /// The data is binary-safe. libghostty takes the MIME type as a
-    /// `GhosttyString` with no UTF-8 promise, so it is raw bytes too, and a
-    /// MIME type read from [`ClipboardRead::mimes`] can be passed straight
-    /// back.
+    /// `GhosttyString` with no UTF-8 promise, so it is raw bytes too.
     #[must_use]
-    // Both slices are borrowed into the struct for `'a` by a `const fn`, so
-    // they're `&'a [u8]` rather than `impl AsRef<[u8]>`: trait methods can't
-    // run in a `const fn`.
     pub const fn new(mime: &'a [u8], data: &'a [u8]) -> Self {
         Self {
-            raw: ffi::ClipboardContent {
-                mime: ffi::String {
-                    ptr: mime.as_ptr(),
-                    len: mime.len(),
-                },
-                data: ffi::String {
-                    ptr: data.as_ptr(),
-                    len: data.len(),
-                },
-            },
-            _phan: PhantomData,
+            mime: Cow::Borrowed(mime),
+            data: Cow::Borrowed(data),
+        }
+    }
+
+    /// A representation owning both MIME type and data.
+    #[must_use]
+    pub fn owned(mime: impl Into<Vec<u8>>, data: impl Into<Vec<u8>>) -> Self {
+        Self {
+            mime: Cow::Owned(mime.into()),
+            data: Cow::Owned(data.into()),
         }
     }
 }
@@ -1479,6 +1519,13 @@ impl<'a> ClipboardMime<'a> {
             },
             _phan: PhantomData,
         }
+    }
+}
+
+impl<'a> From<ClipboardMime<'a>> for Cow<'a, [u8]> {
+    fn from(value: ClipboardMime<'a>) -> Self {
+        // SAFETY: `value.raw` was constructed from a valid `&'a [u8]` slice.
+        Cow::Borrowed(unsafe { value.raw.to_bytes() })
     }
 }
 
@@ -2385,7 +2432,7 @@ mod tests {
     /// abort the whole test binary instead of failing the test.
     fn clipboard_read<F>(input: &[u8], answer: F) -> (Vec<SeenRead>, Vec<u8>)
     where
-        F: Fn(ClipboardRead<'_>) -> Replied + 'static,
+        F: for<'t> Fn(ClipboardRead<'t>) -> ClipboardReadReply<'t> + 'static,
     {
         struct Handler<F: 'static> {
             answer: F,
@@ -2399,13 +2446,13 @@ mod tests {
         }
         impl<F> OnClipboardRead for Handler<F>
         where
-            F: Fn(ClipboardRead<'_>) -> Replied,
+            F: for<'t> Fn(ClipboardRead<'t>) -> ClipboardReadReply<'t>,
         {
             fn on_clipboard_read<'t>(
                 &mut self,
                 _terminal: &'t Terminal<'_>,
                 request: ClipboardRead<'t>,
-            ) -> Replied {
+            ) -> ClipboardReadReply<'t> {
                 self.seen.push(SeenRead {
                     location: Some(request.location()),
                     mimes: request.mimes().map(<[u8]>::to_vec).collect(),
@@ -2441,9 +2488,10 @@ mod tests {
     #[test]
     fn osc52_clipboard_read() {
         let (seen, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |request| {
-            request
-                .reply(Ok(&[ClipboardReplyContent::new(b"text/plain", b"hello")]))
-                .finish()
+            request.reply(Ok(vec![ClipboardReplyContent::new(
+                b"text/plain",
+                b"hello",
+            )]))
         });
         assert_eq!(
             seen,
@@ -2457,7 +2505,7 @@ mod tests {
 
         // Errors answer with an empty clipboard.
         let (_, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |request| {
-            request.reply(Err(ClipboardReadError::Denied)).finish()
+            request.reply(Err(ClipboardReadError::Denied))
         });
         assert_eq!(output, b"\x1b]52;c;\x1b\\");
     }
@@ -2470,19 +2518,18 @@ mod tests {
             b"\x1b]5522;type=read:id=r1:name=YXBw;dGV4dC9wbGFpbiAu\x1b\\",
             |request| {
                 request
-                    .reply(Ok(&[
+                    .reply(Ok(vec![
                         ClipboardReplyContent::new(b"text/plain", b"hello"),
                         // Not requested, so it must be ignored.
                         ClipboardReplyContent::new(b"image/png", b"png"),
                     ]))
-                    .with_available_mimes(&[
+                    .with_available_mimes([
                         ClipboardMime::new(b"text/plain"),
                         ClipboardMime::new(b"image/png"),
                         // Not UTF-8: libghostty lists MIME types verbatim,
                         // so this must reach the program unchanged.
                         ClipboardMime::new(b"\xFF"),
                     ])
-                    .finish()
             },
         );
         assert_eq!(
@@ -2510,7 +2557,7 @@ mod tests {
         // Errors map to protocol statuses.
         let (_, output) = clipboard_read(
             b"\x1b]5522;type=read:id=r2;dGV4dC9wbGFpbg==\x1b\\",
-            |request| request.reply(Err(ClipboardReadError::Busy)).finish(),
+            |request| request.reply(Err(ClipboardReadError::Busy)),
         );
         assert_eq!(output, b"\x1b]5522;type=read:status=EBUSY:id=r2\x1b\\");
     }
@@ -2523,9 +2570,8 @@ mod tests {
         let read = "\x1b]5522;type=read:id=a:name=YXBw:pw=c2VjcmV0;dGV4dC9wbGFpbg==\x1b\\";
         let (seen, _) = clipboard_read(read.repeat(2).as_bytes(), |request| {
             request
-                .reply(Ok(&[ClipboardReplyContent::new(b"text/plain", b"hi")]))
+                .reply(Ok(vec![ClipboardReplyContent::new(b"text/plain", b"hi")]))
                 .with_remember(true)
-                .finish()
         });
         let grants: Vec<_> = seen.iter().map(|s| (s.can_remember, s.granted)).collect();
         assert_eq!(grants, [(true, false), (true, true)]);
@@ -2533,19 +2579,18 @@ mod tests {
 
     #[test]
     fn clipboard_read_empty_reply_contents() {
-        // Empty MIME and data strings hand C dangling non-null pointers with
-        // length 0. An empty representation produces no DATA packets, which
-        // is how the protocol reports an unavailable type.
+        // Empty MIME and data strings pass empty buffers with length 0. An
+        // empty representation produces no DATA packets, which is how the
+        // protocol reports an unavailable type.
         let (_, output) = clipboard_read(
             b"\x1b]5522;type=read:id=e;dGV4dC9wbGFpbg==\x1b\\",
             |request| {
                 request
-                    .reply(Ok(&[
+                    .reply(Ok(vec![
                         ClipboardReplyContent::new(b"", b""),
                         ClipboardReplyContent::new(b"text/plain", b""),
                     ]))
-                    .with_available_mimes(&[ClipboardMime::new(b"")])
-                    .finish()
+                    .with_available_mimes([ClipboardMime::new(b"")])
             },
         );
         assert_eq!(
@@ -2559,9 +2604,7 @@ mod tests {
 
         // OSC 52 has no text representation to use, so the clipboard is empty.
         let (_, output) = clipboard_read(b"\x1b]52;c;?\x1b\\", |request| {
-            request
-                .reply(Ok(&[ClipboardReplyContent::new(b"", b"")]))
-                .finish()
+            request.reply(Ok(vec![ClipboardReplyContent::new(b"", b"")]))
         });
         assert_eq!(output, b"\x1b]52;c;\x1b\\");
     }
@@ -2576,7 +2619,7 @@ mod tests {
         ] {
             let (_, output) = clipboard_read(
                 b"\x1b]5522;type=read:id=x;dGV4dC9wbGFpbg==\x1b\\",
-                move |request| request.reply(Err(error)).finish(),
+                move |request| request.reply(Err(error)),
             );
             let expected = format!("\x1b]5522;type=read:status={status}:id=x\x1b\\");
             assert_eq!(output, expected.as_bytes(), "{error:?}");
@@ -2585,11 +2628,12 @@ mod tests {
 
     #[test]
     fn clipboard_read_primary_location() {
-        let reply = |request: ClipboardRead<'_>| {
-            request
-                .reply(Ok(&[ClipboardReplyContent::new(b"text/plain", b"hello")]))
-                .finish()
-        };
+        fn reply(request: ClipboardRead<'_>) -> ClipboardReadReply<'_> {
+            request.reply(Ok(vec![ClipboardReplyContent::new(
+                b"text/plain",
+                b"hello",
+            )]))
+        }
 
         let (seen, output) = clipboard_read(b"\x1b]52;p;?\x1b\\", reply);
         assert_eq!(seen[0].location, Some(ClipboardLocation::Primary));
@@ -2625,13 +2669,13 @@ mod tests {
                 &mut self,
                 _terminal: &'t Terminal<'_>,
                 write: ClipboardWrite<'t>,
-            ) -> Replied {
+            ) -> ClipboardWriteReply<'t> {
                 // Record rather than assert here: a panic in a callback
                 // aborts the whole test binary.
                 for content in write.contents() {
                     self.written.push(content.data.to_vec());
                 }
-                write.reply(Ok(())).finish()
+                write.reply(Ok(()))
             }
         }
 
@@ -2659,8 +2703,7 @@ mod tests {
         let list = "\x1b]5522;type=read:id=l:name=YXBw:pw=c2VjcmV0;Lg==\x1b\\";
         let input = [remember, list, remember].concat();
         let (seen, output) = clipboard_read(input.as_bytes(), |request| {
-            // Empty slices hand C dangling non-null pointers with length 0.
-            request.reply(Ok(&[])).with_remember(true).finish()
+            request.reply(Ok(vec![])).with_remember(true)
         });
         let observed: Vec<_> = seen
             .iter()
@@ -2714,10 +2757,10 @@ mod tests {
                     &mut self,
                     _terminal: &'t Terminal<'_>,
                     write: ClipboardWrite<'t>,
-                ) -> Replied {
+                ) -> ClipboardWriteReply<'t> {
                     self.written
                         .extend(write.contents().map(|c| c.data.to_vec()));
-                    write.reply(Ok(())).finish()
+                    write.reply(Ok(()))
                 }
             }
 
@@ -3798,5 +3841,45 @@ mod unit_tests {
         let content = unsafe { ClipboardContent::from_raw(&raw) };
         assert_eq!(content.mime, &mime);
         assert_eq!(content.data, b"hello");
+    }
+
+    /// Owned reply buffers and MIME lists remain valid through `post()`.
+    #[test]
+    fn clipboard_read_reply_owns_buffers_through_post() {
+        struct Handler {
+            output: Vec<u8>,
+        }
+        impl OnPtyWrite for Handler {
+            fn on_pty_write<'t>(&mut self, _: &'t Terminal<'_>, data: &'t [u8]) {
+                self.output.extend_from_slice(data);
+            }
+        }
+        impl OnClipboardRead for Handler {
+            fn on_clipboard_read<'t>(
+                &mut self,
+                _: &'t Terminal<'_>,
+                request: ClipboardRead<'t>,
+            ) -> ClipboardReadReply<'t> {
+                let mime = b"text/plain".to_vec();
+                let data = b"owned".to_vec();
+                let avail = vec![b"text/plain".to_vec(), b"image/png".to_vec()];
+                request
+                    .reply(Ok(vec![ClipboardReplyContent::owned(mime, data)]))
+                    .with_available_mimes(avail)
+            }
+        }
+
+        let mut terminal = Terminal::new(8, 2).unwrap();
+        terminal
+            .register_effects(Handler { output: vec![] })
+            .unwrap()
+            .with_on_pty_write()
+            .unwrap()
+            .with_on_clipboard_read()
+            .unwrap();
+        terminal.vt_write(b"\x1b]52;c;?\x1b\\");
+        let handler = terminal.effect_handler::<Handler>().unwrap();
+        assert!(handler.output.starts_with(b"\x1b]52;c;"));
+        drop(terminal);
     }
 }
