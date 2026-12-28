@@ -636,10 +636,9 @@ impl MatchBuffer {
 /// ```compile_fail,E0505
 /// use libghostty_vt::{Terminal, search::{Search, MatchBuffer}};
 /// let mut terminal = Terminal::new(8, 2).unwrap();
-/// let mut search = Search::new(&mut terminal).unwrap();
+/// let search = Search::new(&mut terminal).unwrap();
 /// let mut storage = MatchBuffer::new();
-/// let snapshot = search.snapshot(&mut terminal).unwrap();
-/// let selected = snapshot.matches(&mut storage).unwrap().next().unwrap();
+/// let selected = search.matches(&terminal, &mut storage).unwrap().next().unwrap();
 /// drop(terminal);
 /// selected.start().cell().unwrap();
 /// ```
@@ -649,11 +648,10 @@ impl MatchBuffer {
 /// ```compile_fail,E0499
 /// use libghostty_vt::{Terminal, search::{Search, MatchBuffer}};
 /// let mut terminal = Terminal::new(8, 2).unwrap();
-/// let mut search = Search::new(&mut terminal).unwrap();
+/// let search = Search::new(&mut terminal).unwrap();
 /// let mut storage = MatchBuffer::new();
-/// let snapshot = search.snapshot(&mut terminal).unwrap();
-/// let selected = snapshot.matches(&mut storage).unwrap().next().unwrap();
-/// snapshot.viewport_matches(&mut storage).unwrap();
+/// let selected = search.matches(&terminal, &mut storage).unwrap().next().unwrap();
+/// search.viewport_matches(&terminal, &mut storage).unwrap();
 /// selected.start().cell().unwrap();
 /// ```
 #[derive(Debug)]
