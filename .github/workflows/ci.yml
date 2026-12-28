@@ -78,6 +78,13 @@ jobs:
         if: matrix.name == 'Linux x86_64'
         run: nix develop -c cargo test --locked --workspace --all-targets --features libghostty-vt/vendored
 
+      - name: Build FreeBSD targets
+        if: matrix.name == 'Linux x86_64'
+        run: |
+          for target in x86_64-unknown-freebsd aarch64-unknown-freebsd; do
+            nix develop -c cargo build --locked -p libghostty-vt-sys --features vendored --target "$target"
+          done
+
       # The examples are their own workspace, so the flake checks above never
       # build them. `--locked` also fails if example/Cargo.lock is stale.
       # Use the shell's native Ghostty library instead of compiling it again.

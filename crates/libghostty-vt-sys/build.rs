@@ -564,6 +564,8 @@ mod vendored {
             "x86_64-linux-android" => "x86_64-linux-android",
             "wasm32-unknown-unknown" => "wasm32-freestanding",
             "wasm64-unknown-unknown" => "wasm64-freestanding",
+            "x86_64-unknown-freebsd" => "x86_64-freebsd",
+            "aarch64-unknown-freebsd" => "aarch64-freebsd",
             other => panic!("unsupported Rust target for vendored build: {other}"),
         }
     }

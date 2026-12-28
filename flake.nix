@@ -52,6 +52,9 @@
           ++ pkgs.lib.optionals pkgs.stdenv.isLinux [
             "x86_64-unknown-linux-gnu"
             "x86_64-unknown-linux-musl"
+            # Cross-built from the Linux x86_64 CI runner.
+            "x86_64-unknown-freebsd"
+            "aarch64-unknown-freebsd"
           ]
           ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [
             # iOS builds go through the vendored zig xcframework path and
