@@ -54,7 +54,7 @@ for moving it.
 `x` is the column and `y` is the row, and both start at zero. `y` is 32 bits
 wide because a row in scrollback can be a long way from the top.
 
-[`Terminal::grid_ref()`] resolves a point to a grid reference:
+[`TerminalView::grid_ref()`] resolves a point to a grid reference:
 
 ```rust,ignore
 use libghostty_vt::point::{Point, Coordinate};
@@ -70,7 +70,7 @@ active and viewport tags are fast. The screen and history tags may have to walk
 the full scrollback page list to find the row, so they can be expensive with a
 large scrollback.
 
-[`Terminal::point_from_grid_ref()`] goes the other way. Not every cell exists
+[`TerminalView::point_from_grid_ref()`] goes the other way. Not every cell exists
 in every coordinate system, though. A cell in scrollback has no active
 coordinates, and a cell that has scrolled out of view has no viewport
 coordinates. In those cases you get `None`. This is the only way to
@@ -108,7 +108,7 @@ A [`GridRef`] is untracked. It's a value that snapshots one cell, and you
 don't free it.
 
 It's only valid until the next call that changes the terminal. That includes
-[`Terminal::vt_write()`] and [`Terminal::resize()`]. There's no guarantee it
+[`TerminalView::vt_write()`] and [`TerminalView::resize()`]. There's no guarantee it
 survives any change, even one to a part of the grid that looks unrelated.
 So get one, read what you need, and cache the values. Don't keep the reference.
 
@@ -119,7 +119,7 @@ a one-time snapshot, so it has no effect on the terminal's ongoing performance.
 
 A [`TrackedGridRef`] follows its cell. Scrolling, scrollback pruning, resize
 and reflow, and other terminal changes all update it automatically. Create one
-with [`Terminal::track_grid_ref()`].
+with [`TerminalView::track_grid_ref()`].
 
 Each tracked reference adds bookkeeping to every terminal change, so use them
 sparingly. They're for long-lived anchors such as selections, search state,

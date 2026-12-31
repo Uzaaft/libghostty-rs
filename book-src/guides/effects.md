@@ -20,7 +20,7 @@ skip this page. You need effects as soon as a real program runs in the terminal.
 
 Each effect can be registered by implementing the corresponding **handler trait**
 (a trait under the [`effect`] module prefixed with `On`) on a handler type.
-Then install a handler object with the terminal with [`Terminal::register_effects`],
+Then install a handler object with the terminal with [`TerminalView::register_effects`],
 and call the corresponding **register function**, prefixed with `with_on_`:
 
 ```rust,ignore
@@ -43,8 +43,8 @@ first parameter, as well as other parameters depending on the exact callback.
 
 ## The rules for handlers {#guide-effects-rules}
 
-Effect handlers run synchronously, in the middle of [`Terminal::vt_write()`] or
-[`Terminal::vt_write_until()`]. All of these rules come from that.
+Effect handlers run synchronously, in the middle of [`TerminalView::vt_write()`] or
+[`TerminalView::vt_write_until()`]. All of these rules come from that.
 
 You can't write to the same terminal from an effect handler. The terminal is
 still working through the first write, and it isn't reentrant. This applies
@@ -52,8 +52,8 @@ to both [`vt_write()`] and [`vt_write_until()`]. For this reason, callbacks
 only receive a _shared_ reference to the terminal, which cannot call
 mutating functions like [`vt_write()`].
 
-[`vt_write()`]: Terminal::vt_write
-[`vt_write_until()`]: Terminal::vt_write_until
+[`vt_write()`]: TerminalView::vt_write
+[`vt_write_until()`]: TerminalView::vt_write_until
 
 Don't block, and don't do anything expensive. Further IO processing waits until
 the handler function returns, so a slow handler is a slow terminal.
@@ -126,7 +126,7 @@ Full program: [rust-vt-effects/src/main.rs](/example/rust-vt-effects/src/main.rs
 ### Title changes
 
 The handler tells you the title changed, but not what it changed to. You can
-read the new title with [`Terminal::title`] inside the handler.
+read the new title with [`TerminalView::title`] inside the handler.
 
 ```rust,ignore
 {{#include ../../example/rust-vt-effects/src/main.rs:effects-title-changed}}

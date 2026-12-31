@@ -52,13 +52,13 @@ everything in [Selection](selection.md#guide-selection) works on matches:
 
 - To copy the matched text, use a [`Formatter`] with
   [`Formatter::set_selection()`].
-- To position highlight rectangles, use [`Terminal::point_from_grid_ref()`]
+- To position highlight rectangles, use [`TerminalView::point_from_grid_ref()`]
   with [`point::Space::Viewport`].
 - To hit test, use [`Selection::contains()`].
-- To make a match the terminal's selection, use [`Terminal::set_selection()`]. 
+- To make a match the terminal's selection, use [`TerminalView::set_selection()`]. 
 
 Matches follow the usual snapshot rule. They're only valid until the next
-operation that changes the terminal, including [`Terminal::vt_write()`],
+operation that changes the terminal, including [`TerminalView::vt_write()`],
 resize, reset and free. Read matches after a feed, use them before the terminal
 changes again, and read them again rather than caching them.
 

@@ -34,7 +34,7 @@ the [`Result`](error::Result) of every function.
 ```
 Full code: [rust-vt-stream/src/main.rs](/example/rust-vt-stream/src/main.rs).
 
-[`Terminal::vt_write()`] takes the raw bytes a program wrote (e.g. from a
+[`TerminalView::vt_write()`] takes the raw bytes a program wrote (e.g. from a
 pty, session recording, network, etc.). libghostty-vt parses all escape
 sequences and applies their logic appropriately to the terminal state. Above,
 `\x1b[1;32m` turns on bold green. `\x1b[5B` moves the cursor down five rows.

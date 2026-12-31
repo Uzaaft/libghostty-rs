@@ -27,7 +27,7 @@ Each kind of input follows the terminal in its own way:
 | Keys  | [`key::Encoder::set_options_from_terminal`] copies the modes into the encoder.                      |
 | Mouse | [`mouse::Encoder::set_options_from_terminal`] copies the tracking mode and format into the encoder. |
 | Focus | There's no encoder. You check the mode yourself.                                                |
-| Paste | [`Terminal::paste`] reads the modes itself.                                                |
+| Paste | [`TerminalView::paste`] reads the modes itself.                                                |
 
 The two `set_options_from_terminal` calls read the terminal's state when you make them.
 They don't stay attached to it, and a program can change its modes in any write.
@@ -151,7 +151,7 @@ Full program: [rust-vt-encode-focus/src/main.rs](/example/rust-vt-encode-focus/s
 ## Paste {#guide-input-paste}
 
 What a paste writes to the pty depends on the terminal's state, so the way to
-paste is [`Terminal::paste`]. You give it the MIME types the clipboard
+paste is [`TerminalView::paste`]. You give it the MIME types the clipboard
 holds (just `text/plain` for an ordinary paste), a MIME reader callback that
 produces the data of any one of them, and where the paste came from. The
 terminal decides how its current modes apply.

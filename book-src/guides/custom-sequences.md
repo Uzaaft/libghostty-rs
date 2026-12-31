@@ -19,7 +19,7 @@ implement the protocol itself. Two options work together, and you have to set
 both:
 
 - [`Effects::with_on_unknown_sequence()`] installs the effect handler.
-- [`Terminal::set_unknown_max_bytes()`] sets how many bytes of each sequence
+- [`TerminalView::set_unknown_max_bytes()`] sets how many bytes of each sequence
   to keep. It defaults to zero, which turns the feature off.
 
 The handler receives a [`effect::UnknownSequence`]. Its tag says which kind
@@ -100,7 +100,7 @@ Full program: [rust-vt-effects/src/main.rs](/example/rust-vt-effects/src/main.rs
 
 ## Stopping a write at a string boundary {#guide-custom-sequences-write-until}
 
-[`Terminal::vt_write_until()`] works like [`Terminal::vt_write()`], but it
+[`TerminalView::vt_write_until()`] works like [`TerminalView::vt_write()`], but it
 can pause at points you care about. It tells you exactly where a control string
 starts or ends, using the same parse that updates the terminal. A program that
 sits between a shell and a terminal can use it to:
@@ -189,4 +189,4 @@ which bytes do this.
 ground, the call returns `Ok` right away with [`WriteStop::consumed`]
 set to 0. So if you keep asking for ground with the same input, you never make
 progress. After a ground stop, write the next bytes without the GROUND flag, or
-with [`Terminal::vt_write`].
+with [`TerminalView::vt_write`].

@@ -16,15 +16,15 @@ whether you're in light or dark mode.
 
 ## Setting your theme {#guide-colors-defaults}
 
-Use the various `Terminal::set_default_*` methods to set the default colors.
+Use the various `TerminalView::set_default_*` methods to set the default colors.
 Passing `None` clears a default and leaves that color unset.
 
 | Option                                 | Input type              | Description               |
 | -------------------------------------- | ----------------------- | ------------------------- |
-| [`Terminal::set_default_fg_color`] | `Option<Rgb>`      | Default foreground color  |
-| [`Terminal::set_default_bg_color`] | `Option<Rgb>`      | Default background color  |
-| [`Terminal::set_default_cursor_color`]     | `Option<Rgb>`      | Default cursor color      |
-| [`Terminal::set_default_color_palette`]    | `Option<Palette>` | Default 256-color palette |
+| [`TerminalView::set_default_fg_color`] | `Option<Rgb>`      | Default foreground color  |
+| [`TerminalView::set_default_bg_color`] | `Option<Rgb>`      | Default background color  |
+| [`TerminalView::set_default_cursor_color`]     | `Option<Rgb>`      | Default cursor color      |
+| [`TerminalView::set_default_color_palette`]    | `Option<Palette>` | Default 256-color palette |
 
 The palette is a little different. Passing `None` resets it to the built-in
 default palette, and setting it keeps any per-index overrides that programs have
@@ -44,14 +44,14 @@ and the default if not. The default value ignores overrides.
 
 | Data                                            | Output type             | Description                                    |
 | ----------------------------------------------- | ----------------------- | ---------------------------------------------- |
-| [`Terminal::fg_color`]        | `Option<Rgb>`      | Effective foreground (override or default)     |
-| [`Terminal::bg_color`]        | `Option<Rgb>`      | Effective background (override or default)     |
-| [`Terminal::cursor_color`]            | `Option<Rgb>`      | Effective cursor (override or default)         |
-| [`Terminal::color_palette`]           | `Palette` | Current palette (with any OSC overrides)       |
-| [`Terminal::default_fg_color`]| `Option<Rgb>`      | Default foreground only (ignores OSC override) |
-| [`Terminal::default_bg_color`]| `Option<Rgb>`      | Default background only (ignores OSC override) |
-| [`Terminal::default_cursor_color`]    | `Option<Rgb>`      | Default cursor only (ignores OSC override)     |
-| [`Terminal::default_color_palette`]   | `Palette` | Default palette only (ignores OSC overrides)   |
+| [`TerminalView::fg_color`]        | `Option<Rgb>`      | Effective foreground (override or default)     |
+| [`TerminalView::bg_color`]        | `Option<Rgb>`      | Effective background (override or default)     |
+| [`TerminalView::cursor_color`]            | `Option<Rgb>`      | Effective cursor (override or default)         |
+| [`TerminalView::color_palette`]           | `Palette` | Current palette (with any OSC overrides)       |
+| [`TerminalView::default_fg_color`]| `Option<Rgb>`      | Default foreground only (ignores OSC override) |
+| [`TerminalView::default_bg_color`]| `Option<Rgb>`      | Default background only (ignores OSC override) |
+| [`TerminalView::default_cursor_color`]    | `Option<Rgb>`      | Default cursor only (ignores OSC override)     |
+| [`TerminalView::default_color_palette`]   | `Palette` | Default palette only (ignores OSC overrides)   |
 
 The foreground, background and cursor getters return `None` if
 there's neither a default nor an override. So handle that case, because a new
@@ -169,7 +169,7 @@ return `None` to ignore the query. See [Effects](effects.md).
 Or a program can set mode 2031 and expect you to tell it when the scheme changes.
 For this one, encode the report yourself with [`report::ColorScheme::encode()`]
 and write it to the pty. Only send it if [`Mode::COLOR_SCHEME_REPORT`] is set,
-which you read with [`Terminal::mode()`]. Dark schemes encode as `ESC [ ? 997 ; 1 n`
+which you read with [`TerminalView::mode()`]. Dark schemes encode as `ESC [ ? 997 ; 1 n`
 and light schemes as `ESC [ ? 997 ; 2 n`, which are the same bytes as the terminal's
 reply to the query.
 

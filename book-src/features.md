@@ -20,17 +20,17 @@ given feature, then the function does nothing and returns [`Error::Unsupported`]
 | `color`              | All types and functions within [`color`]                                                                                                                                                       |
 | `formatter`          | All types and functions within [`fmt`]                                                                                                                                                   |
 | `glyph_protocol`     | None. It lets applications register custom glyphs with Ghostty's glyph protocol.                                                                                        |
-| `grid_introspection` | All types and functions within [`grid_ref`], as well as [`screen::Cell`], [`screen::Row`], [`Terminal::track_grid_ref`]                                           |
-| `input_encode`       | All types and functions within [`key`], [`mouse`], [`focus`] and [`paste`], as well as [`Terminal::paste`] |
-| `kitty_graphics`     | All types and functions within [`kitty::graphics`], and the Kitty setters and getters on [`Terminal`]                                                         |
+| `grid_introspection` | All types and functions within [`grid_ref`], as well as [`screen::Cell`], [`screen::Row`], [`TerminalView::track_grid_ref`]                                           |
+| `input_encode`       | All types and functions within [`key`], [`mouse`], [`focus`] and [`paste`], as well as [`TerminalView::paste`] |
+| `kitty_graphics`     | All types and functions within [`kitty::graphics`], and the Kitty setters and getters on [`TerminalView`]                                                         |
 | `render_state`       | All types and functions within [`render`]                                                                                                                                                |
 | `search`             | All types and functions within [`search`]                                                                                                                                                      |
-| `selection`          | All types and functions within [`selection`], and all `select_*` methods on [`Terminal`]                                                                             |
+| `selection`          | All types and functions within [`selection`], and all `select_*` methods on [`TerminalView`]                                                                             |
 | `snapshot`           | All types and functions within [`snapshot`]                                                                                                                                                    |
 
 A few functions depend on two features:
 
-- [`Terminal::grid_ref()`] and [`Terminal::point_from_grid_ref()`] need
+- [`TerminalView::grid_ref()`] and [`TerminalView::point_from_grid_ref()`] need
   either `grid-introspection` or `selection`.
 - [`TrackedGridRef::snapshot()`] needs both `grid-introspection` and
   `snapshot`.

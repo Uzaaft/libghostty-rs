@@ -22,13 +22,13 @@ There are three ways to encode, and they differ only in where the bytes go:
 
 | Function                        | Where the bytes go                                                     |
 | ------------------------------- | ---------------------------------------------------------------------- |
-| [`Terminal::encode_snapshot()`]       | A [writer](std::io::Write).                                                       |
-| [`Terminal::encode_snapshot_buf()`]   | A buffer you provide. Pass an empty slice to ask for the size.        |
-| [`Terminal::encode_snapshot_alloc()`] | A new, allocated buffer. |
+| [`TerminalView::encode_snapshot()`]       | A [writer](std::io::Write).                                                       |
+| [`TerminalView::encode_snapshot_buf()`]   | A buffer you provide. Pass an empty slice to ask for the size.        |
+| [`TerminalView::encode_snapshot_alloc()`] | A new, allocated buffer. |
 
 A snapshot includes unfinished input, such as half of an escape sequence. To
 capture it, the terminal has to have been keeping track of that input, which you
-turn on by calling [`Terminal::set_continuation_max_bytes()`]. Turn it on before the
+turn on by calling [`TerminalView::set_continuation_max_bytes()`]. Turn it on before the
 input is written. If tracking is off and the VT parser and UTF-8 decoder are
 both at ground, encoding still works. If either one is unfinished, encoding
 returns [`Error::InvalidValue`].
@@ -39,7 +39,7 @@ returns [`Error::InvalidValue`].
 
 Full program: [rust-vt-snapshot/src/main.rs](/example/rust-vt-snapshot/src/main.rs)
 
-[`Terminal::encode_snapshot()`] needs the terminal to hold still. Don't write to it or
+[`TerminalView::encode_snapshot()`] needs the terminal to hold still. Don't write to it or
 change it for the duration of the call, and don't call terminal functions on the
 same terminal from your writer. Encoding begins at the writer's current
 position, and calls to the writer are synchronous. We don't flush, or make your
@@ -75,13 +75,13 @@ returns [`Error::InvalidValue`]. A `None` value restores an option's default.
 | [`snapshot::Decoder::set_kitty_image_storage_limit()`] | The image storage limit for each restored screen. The snapshot doesn't carry the original's limit. |
 
 If you retain the continuation and don't need tracking after you've exported it,
-call [`Terminal::set_continuation_max_bytes()`] with zero before you write any
+call [`TerminalView::set_continuation_max_bytes()`] with zero before you write any
 new input. Exporting an empty continuation doesn't turn tracking off.
 
 Without [`snapshot::Decoder::set_compress_history_enabled()`], restored
 scrollback is uncompressed, even if the original terminal had compressed it.
 That can be many times more memory than the terminal needed before, and it
-stays that way until you call [`Terminal::compress()`]. With the option on,
+stays that way until you call [`TerminalView::compress()`]. With the option on,
 the decode never holds more than one uncompressed history page at a time.
 The snapshot format doesn't change, so this works with any snapshot.
 
