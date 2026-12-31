@@ -130,11 +130,11 @@ where
     /// and valid to read from the buffer.
     unsafe fn assume_init(self, len: usize) -> Self::Output;
 
-    /// Reserve enough space in the buffer to a minimum size of `new_len`.
+    /// Reserve enough space in the buffer to a minimum size of `required`.
     ///
     /// If this returns `Ok(())`, then libghostty will assume the buffer has
-    /// enough memory to contain `new_len` elements, and retry whichever
-    /// operation that had failed *once*. `reserve` therefore will be called
+    /// enough memory to contain `required` elements, and retry whichever
+    /// operation that had failed *once*. `grow_to` therefore will be called
     /// at most once for each operation.
     ///
     /// Since most buffer types cannot be grown, the default implementation

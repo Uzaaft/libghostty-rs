@@ -517,6 +517,7 @@ use crate::{
 /// // During setup:
 /// let mut rows = RowIterator::new()?;
 /// let mut cells = CellIterator::new()?;
+/// let mut graphemes = Vec::new();
 ///
 /// // On each frame:
 /// let snapshot = render_state.update(&terminal)?;
@@ -535,7 +536,7 @@ use crate::{
 ///     // Get cells for this row (reuses the same cells handle).
 ///     let mut cell_iter = cells.update(&row)?;
 ///     while let Some(cell) = cell_iter.next() {
-///         let graphemes = cell.graphemes()?;
+///         cell.graphemes(&mut graphemes)?;
 ///
 ///         if graphemes.is_empty() {
 ///             print!(" ");
@@ -557,7 +558,7 @@ use crate::{
 ///             print!("\x1b[4m");
 ///         }
 ///
-///         for grapheme in graphemes {
+///         for grapheme in &graphemes {
 ///             print!("{}", grapheme.escape_default());
 ///         }
 ///         print!("\x1b[0m"); // Reset style after each cell.
@@ -2914,14 +2915,14 @@ mod tests {
         // One slot short: the prefix is written and the needed size reported.
         let mut short = ['x'];
         assert!(matches!(
-            cell_iteration.graphemes_buf(&mut short),
+            cell_iteration.graphemes(&mut short),
             Err(Error::OutOfSpace { required: 2 })
         ));
         assert_eq!(short, ['e']);
 
         // Exactly the needed size: filled with base then combining mark.
         let mut exact = ['x'; 2];
-        assert_eq!(cell_iteration.graphemes_buf(&mut exact).unwrap(), 2);
+        assert_eq!(cell_iteration.graphemes(&mut exact).unwrap(), 2);
         assert_eq!(exact, ['e', '\u{301}']);
     }
 

@@ -82,12 +82,18 @@ in render state that uses the terminal and requires a lock.
 
 ## Output Buffers {#conventions-buffers}
 
-Functions that write bytes for you take a mutable slice. You usually don't
-know how much space the output needs, so you can ask. Pass an empty slice and
-the call tells you the size.
+Functions that write elements for you accept any [`buf::Buffer`], such as a
+mutable slice, array, or `Vec`. A `&mut Vec<T>` grows automatically if more
+space is needed (replacing its contents; wrap it in [`buf::Append`] to append
+into its spare capacity instead).
 
-When there's nothing to write, the call returns `Ok(0)`, even for a size query.
+If you want to query the required size without writing anything, pass
+[`buf::Counter`].
 
-When the buffer is too small, the call returns an [`Error::OutOfSpace`], which
-contains the size needed. The contents of the buffer are then unspecified unless
-the function says otherwise. Throw them away and retry with a larger buffer.
+When there's nothing to write, the call returns `Ok` with zero elements
+written, even for a size query.
+
+When a fixed-size buffer is too small (or growing fails), the call returns an
+[`Error::OutOfSpace`], which contains the size needed. The contents of the
+buffer are then unspecified unless the function says otherwise. Throw them away
+and retry with a larger buffer.

@@ -211,9 +211,10 @@ impl TerminalView<'_> {
     ///
     /// # Errors
     ///
-    /// This function returns [`Error::OutOfSpace`] for a size query or
-    /// insufficient buffer, or [`Error::InvalidValue`] if an argument is invalid,
-    /// tracking is disabled, or the current continuation is unavailable.
+    /// This function returns [`Error::OutOfSpace`] for a non-empty size query
+    /// or insufficient buffer, or [`Error::InvalidValue`] if an argument is
+    /// invalid, tracking is disabled, or the current continuation is
+    /// unavailable.
     pub fn continuation_buf<B>(&self, buf: B) -> Result<Option<B::Output>>
     where
         B: Buffer<u8>,
