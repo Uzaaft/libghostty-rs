@@ -8,7 +8,7 @@ use crate::{
     error::{Error, Result, from_optional_result_uninit, from_result},
     ffi,
     screen::Cell,
-    terminal::{CursorStyle, Terminal},
+    terminal::{CursorStyle, TerminalView},
     value::{self, Source},
 };
 
@@ -83,8 +83,8 @@ use crate::{
 /// the viewport.
 ///
 /// The render state doesn't store the scroll position. If you need it, read
-/// [`Terminal::scrollbar`](crate::Terminal::scrollbar) or
-/// [`Terminal::viewport_active`](crate::Terminal::viewport_active) at the same
+/// [`TerminalView::scrollbar`](crate::TerminalView::scrollbar) or
+/// [`TerminalView::viewport_active`](crate::TerminalView::viewport_active) at the same
 /// time as you call [`RenderState::begin_update`], while you have exclusive
 /// access to the terminal. The values then describe the same moment as the
 /// render state.
@@ -333,7 +333,7 @@ use crate::{
 ///    [Images partly outside the captured rows](#images-partly-outside-the-captured-rows)
 ///    above.
 ///  - **The terminal needs a cell size.** Image sizes depend on the size of a
-///    cell in pixels, which you set with [`Terminal::resize`]. Without it
+///    cell in pixels, which you set with [`TerminalView::resize`]. Without it
 ///    there is nothing to draw and the iterator is empty.
 ///  - **Results last until the next update.** Like rows, they belong to the
 ///    render state and can be read without access to the terminal. After each
@@ -731,7 +731,7 @@ pub struct ImageIterator<'alloc>(Object<'alloc, ffi::RenderStateImageIteratorImp
 /// The getters read the current placement. They return
 /// [`Error::InvalidValue`] if the iteration is not on a placement: before the
 /// first call to [`ImageIteration::next`], or after it returned `None`. All
-/// pixel values use the cell size set with [`Terminal::resize`].
+/// pixel values use the cell size set with [`TerminalView::resize`].
 #[derive(Debug)]
 pub struct ImageIteration<'alloc, 's> {
     iter: &'s mut ImageIterator<'alloc>,
@@ -780,11 +780,11 @@ impl<'alloc> RenderState<'alloc> {
     ///
     /// Returns `Err(Error::OutOfMemory)` if updating the state requires
     /// allocation and that allocation fails.
-    pub fn update(&mut self, terminal: &Terminal<'_>) -> Result<Snapshot<'alloc, '_>> {
+    pub fn update(&mut self, terminal: &TerminalView<'_>) -> Result<Snapshot<'alloc, '_>> {
         crate::sys::GATE.freeze();
 
         let result =
-            unsafe { ffi::ghostty_render_state_update(self.0.as_raw(), terminal.inner.as_raw()) };
+            unsafe { ffi::ghostty_render_state_update(self.0.as_raw(), terminal.as_raw()) };
         from_result(result)?;
         Ok(Snapshot(self))
     }
@@ -808,12 +808,11 @@ impl<'alloc> RenderState<'alloc> {
     ///
     /// This consumes terminal and screen dirty state in the same way as the
     /// internal render state update path.
-    pub fn begin_update(&mut self, terminal: &Terminal<'_>) -> Result<Update<'alloc, '_>> {
+    pub fn begin_update(&mut self, terminal: &TerminalView<'_>) -> Result<Update<'alloc, '_>> {
         crate::sys::GATE.freeze();
 
-        let result = unsafe {
-            ffi::ghostty_render_state_begin_update(self.0.as_raw(), terminal.inner.as_raw())
-        };
+        let result =
+            unsafe { ffi::ghostty_render_state_begin_update(self.0.as_raw(), terminal.as_raw()) };
         from_result(result)?;
         Ok(Update { state: Some(self) })
     }

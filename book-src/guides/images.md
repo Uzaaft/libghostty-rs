@@ -18,7 +18,7 @@ the limit below to zero to turn it off.
 ## Setting up {#guide-images-setup}
 
 Kitty graphics are on by default with a 10 MB storage limit. Change the limit
-with [`Terminal::set_kitty_image_storage_limit()`]. A limit of zero disables
+with [`TerminalView::set_kitty_image_storage_limit()`]. A limit of zero disables
 the protocol and deletes every stored image and placement. If Kitty graphics
 were disabled at build time, this option returns [`Error::Unsupported`].
 
@@ -27,17 +27,17 @@ terminal.set_kitty_image_storage_limit(Some(64 * 1024 * 1024))?; // 64 MiB
 ```
 
 The terminal also needs a cell size. Image sizes depend on the size of a cell in
-pixels, which you set with [`Terminal::resize()`]. Without it there's nothing
+pixels, which you set with [`TerminalView::resize()`]. Without it there's nothing
 to draw and the image list is empty.
 
 Programs can send image data directly in the sequence. Loading it from a file, a
 temporary file or shared memory is off by default. Turn those on with
-[`Terminal::allow_kitty_image_from_file()`],
-[`Terminal::set_kitty_image_temp_file_dir()`] and
-[`Terminal::allow_kitty_image_from_shared_mem()`].
+[`TerminalView::allow_kitty_image_from_file()`],
+[`TerminalView::set_kitty_image_temp_file_dir()`] and
+[`TerminalView::allow_kitty_image_from_shared_mem()`].
 
 Each screen, main and alternate, has its own storage. Get a handle to the active
-one with [`Terminal::kitty_graphics()`]. The handle is borrowed, so see
+one with [`TerminalView::kitty_graphics()`]. The handle is borrowed, so see
 [Lifetime](#guide-images-lifetime) before you keep one.
 
 ## Decoding PNGs {#guide-images-png}
@@ -398,7 +398,7 @@ every entry in its list, so prefer it whenever you're drawing.
 
 Everything borrowed from the terminal is short-lived. [`Graphics`] and [`Image`]
 handles stay valid until the next call that changes the terminal, such as
-[`Terminal::vt_write()`] or [`Terminal::reset()`]. So get them again after
+[`TerminalView::vt_write()`] or [`TerminalView::reset()`]. So get them again after
 each of those.
 
 [`Graphics::tick_animation()`] changes the storage too. It invalidates

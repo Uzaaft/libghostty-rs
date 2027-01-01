@@ -4,7 +4,7 @@
 //! where the terminal keeps every image a program sends with the
 //! [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
 //!
-//! Read it from a terminal with [`Terminal::kitty_graphics`]. Use it to read
+//! Read it from a terminal with [`TerminalView::kitty_graphics`]. Use it to read
 //! pixels, play animations, and inspect what the storage holds. It doesn't tell
 //! you where to draw. The render state does that.
 //!
@@ -16,7 +16,7 @@
 use std::mem::MaybeUninit;
 
 use crate::{
-    Terminal,
+    TerminalView,
     alloc::{Allocator, Object, Ref},
     error::{Error, Result, from_optional_result, from_optional_result_uninit, from_result},
     ffi,
@@ -26,9 +26,9 @@ use crate::{
 
 /// Opaque reference to a Kitty graphics image storage.
 ///
-/// Obtained via [`Terminal::kitty_graphics`]. The reference is borrowed from
+/// Obtained via [`TerminalView::kitty_graphics`]. The reference is borrowed from
 /// the terminal with lifetime `'t` and remains valid until the next mutating
-/// terminal call (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
+/// terminal call (e.g. [`TerminalView::vt_write`] or [`TerminalView::reset`]).
 #[derive(Debug)]
 pub struct Graphics<'t> {
     inner: Ref<'t, ffi::KittyGraphicsImpl>,
@@ -65,12 +65,12 @@ pub struct PlacementIteration<'t, 'alloc> {
 }
 
 pub(crate) mod terminal_keys {
-    use crate::{Terminal, alloc::Ref, ffi};
+    use crate::{TerminalView, alloc::Ref, ffi};
     use std::{ffi::OsStr, path::Path};
 
     crate::value::keys! {
         /// Methods related to the [Kitty graphics protocol](crate::kitty::graphics).
-        impl<'alloc> Terminal<'alloc> {
+        impl<'alloc> TerminalView<'alloc> {
             tags get = TerminalData, set = TerminalOption;
 
             KittyGraphics<'t>: super::Graphics<'t> = ffi::KittyGraphics {
@@ -79,14 +79,14 @@ pub(crate) mod terminal_keys {
                     ///
                     /// Returns a borrowed reference to the image storage.
                     /// The pointer is valid until the next mutating terminal call (e.g.
-                    /// [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    /// [`TerminalView::vt_write`] or [`TerminalView::reset`]).
                     ///
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
                     ///
                     /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_GRAPHICS as kitty_graphics |v, src| Ok(Some(super::Graphics {
                         inner: Ref::new(v)?,
-                        terminal: src.inner.as_raw(),
+                        terminal: src.as_raw(),
                     }))
                 }
             }
@@ -142,7 +142,7 @@ pub(crate) mod terminal_keys {
                     /// Returns [`Error::Unsupported`] when Kitty graphics are disabled at build time.
                     ///
                     /// Returns a borrowed path, valid until the next mutating terminal call
-                    /// (e.g. [`Terminal::vt_write`] or [`Terminal::reset`]).
+                    /// (e.g. [`TerminalView::vt_write`] or [`TerminalView::reset`]).
                     ///
                     /// [`Error::Unsupported`]: crate::error::Error::Unsupported
                     KITTY_IMAGE_MEDIUM_TEMP_FILE as kitty_image_temp_file_dir (optional) |v| {
@@ -246,7 +246,7 @@ impl Graphics<'_> {
     /// and you must keep using the same clock with the same starting point for
     /// as long as the terminal exists. The returned time uses the same clock.
     ///
-    /// This call changes the image storage. Like [`Terminal::vt_write`], it
+    /// This call changes the image storage. Like [`TerminalView::vt_write`], it
     /// invalidates any [`Image`] handles and image data you are holding, so
     /// look images up again afterwards.
     ///
@@ -682,14 +682,18 @@ impl<'t> PlacementIteration<'t, '_> {
     /// Takes into account the placement's source rectangle, specified
     /// columns/rows, and aspect ratio to calculate the final rendered pixel
     /// dimensions.
-    pub fn pixel_size(&self, image: &Image<'t>, terminal: &'t Terminal<'_>) -> Result<PixelSize> {
+    pub fn pixel_size(
+        &self,
+        image: &Image<'t>,
+        terminal: &'t TerminalView<'_>,
+    ) -> Result<PixelSize> {
         crate::sys::GATE.freeze();
         let mut size = PixelSize::default();
         let result = unsafe {
             ffi::ghostty_kitty_graphics_placement_pixel_size(
                 self.iterator.inner.as_raw(),
                 image.inner.as_raw(),
-                terminal.inner.as_raw(),
+                terminal.as_raw(),
                 &raw mut size.width,
                 &raw mut size.height,
             )
@@ -703,14 +707,14 @@ impl<'t> PlacementIteration<'t, '_> {
     /// Takes into account the placement's source rectangle, specified
     /// columns/rows, and aspect ratio to calculate the final rendered pixel
     /// dimensions.
-    pub fn grid_size(&self, image: &Image<'t>, terminal: &'t Terminal<'_>) -> Result<GridSize> {
+    pub fn grid_size(&self, image: &Image<'t>, terminal: &'t TerminalView<'_>) -> Result<GridSize> {
         crate::sys::GATE.freeze();
         let mut size = GridSize::default();
         let result = unsafe {
             ffi::ghostty_kitty_graphics_placement_grid_size(
                 self.iterator.inner.as_raw(),
                 image.inner.as_raw(),
-                terminal.inner.as_raw(),
+                terminal.as_raw(),
                 &raw mut size.cols,
                 &raw mut size.rows,
             )
@@ -741,7 +745,7 @@ impl<'t> PlacementIteration<'t, '_> {
     pub fn viewport_pos(
         &self,
         image: &Image<'t>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Option<ViewportPos>> {
         crate::sys::GATE.freeze();
         let mut pos = ViewportPos::default();
@@ -749,7 +753,7 @@ impl<'t> PlacementIteration<'t, '_> {
             ffi::ghostty_kitty_graphics_placement_viewport_pos(
                 self.iterator.inner.as_raw(),
                 image.inner.as_raw(),
-                terminal.inner.as_raw(),
+                terminal.as_raw(),
                 &raw mut pos.col,
                 &raw mut pos.row,
             )
@@ -823,7 +827,7 @@ impl<'t> PlacementIteration<'t, '_> {
     pub fn render_info(
         &self,
         image: &Image<'t>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<PlacementRenderInfo> {
         crate::sys::GATE.freeze();
         let mut info = ffi::sized!(ffi::KittyGraphicsPlacementRenderInfo);
@@ -831,7 +835,7 @@ impl<'t> PlacementIteration<'t, '_> {
             ffi::ghostty_kitty_graphics_placement_render_info(
                 self.iterator.inner.as_raw(),
                 image.inner.as_raw(),
-                terminal.inner.as_raw(),
+                terminal.as_raw(),
                 &raw mut info,
             )
         };

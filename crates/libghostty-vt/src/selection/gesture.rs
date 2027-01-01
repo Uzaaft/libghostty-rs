@@ -18,7 +18,7 @@ use crate::{
     grid_ref::GridRef,
     point,
     selection::Selection,
-    terminal::Terminal,
+    terminal::TerminalView,
     value::{self, Target},
 };
 
@@ -68,12 +68,12 @@ impl<'alloc> Gesture<'alloc> {
         })
     }
 
-    /// Bind this gesture to a [`Terminal`] for querying gesture state.
+    /// Bind this gesture to a [`TerminalView`] for querying gesture state.
     #[must_use]
-    pub fn query<'g, 't>(&'g self, terminal: &'t Terminal<'_>) -> Query<'g, 't> {
+    pub fn query<'g, 't>(&'g self, terminal: &'t TerminalView<'_>) -> Query<'g, 't> {
         Query {
             gesture: self.inner.as_raw(),
-            terminal: terminal.inner.as_raw(),
+            terminal: terminal.as_raw(),
             _phan: PhantomData,
         }
     }
@@ -82,14 +82,14 @@ impl<'alloc> Gesture<'alloc> {
     ///
     /// This cancels the active click sequence and releases any tracked terminal
     /// references owned by the gesture without dropping the gesture object.
-    pub fn reset(&mut self, terminal: &Terminal<'_>) {
+    pub fn reset(&mut self, terminal: &TerminalView<'_>) {
         unsafe {
-            ffi::ghostty_selection_gesture_reset(self.inner.as_raw(), terminal.inner.as_raw());
+            ffi::ghostty_selection_gesture_reset(self.inner.as_raw(), terminal.as_raw());
         }
     }
 }
 
-/// A [`Gesture`] bound to a [`Terminal`] for querying gesture state.
+/// A [`Gesture`] bound to a [`TerminalView`] for querying gesture state.
 ///
 /// Obtain one with [`Gesture::query`]. Also implements
 /// [`Source`](value::Source) and [`MultiSource`](value::MultiSource) for
@@ -98,7 +98,7 @@ impl<'alloc> Gesture<'alloc> {
 pub struct Query<'g, 't> {
     gesture: ffi::SelectionGesture,
     terminal: ffi::Terminal,
-    _phan: PhantomData<(&'g Gesture<'static>, &'t Terminal<'static>)>,
+    _phan: PhantomData<(&'g Gesture<'static>, &'t TerminalView<'static>)>,
 }
 
 impl value::sealed::Sealed for Query<'_, '_> {}
@@ -215,14 +215,14 @@ impl Event<'_> {
     fn apply<'t>(
         &mut self,
         gesture: &mut Gesture<'_>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Option<Selection<'t>>> {
         let mut selection = ffi::Selection::default();
 
         let result = unsafe {
             ffi::ghostty_selection_gesture_event(
                 gesture.inner.as_raw(),
-                terminal.inner.as_raw(),
+                terminal.as_raw(),
                 self.inner.as_raw(),
                 &raw mut selection,
             )
@@ -231,7 +231,7 @@ impl Event<'_> {
 
         // SAFETY: We trust that libghostty will give us a
         // selection object with correct lifetimes.
-        Ok(selection.map(|v| unsafe { Selection::from_raw(terminal.inner.as_raw(), v) }))
+        Ok(selection.map(|v| unsafe { Selection::from_raw(terminal.as_raw(), v) }))
     }
 }
 impl Drop for Event<'_> {
@@ -282,7 +282,7 @@ impl<'alloc> PressEvent<'alloc> {
     pub fn apply<'t>(
         &mut self,
         gesture: &mut Gesture<'_>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         grid_ref: GridRef<'t>,
     ) -> Result<Option<Selection<'t>>> {
         self.base
@@ -334,7 +334,7 @@ impl<'alloc> ReleaseEvent<'alloc> {
     pub fn apply<'t>(
         &mut self,
         gesture: &mut Gesture<'_>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         grid_ref: Option<GridRef<'t>>,
     ) -> Result<()> {
         match grid_ref {
@@ -390,7 +390,7 @@ impl<'alloc> DragEvent<'alloc> {
     pub fn apply<'t>(
         &mut self,
         gesture: &mut Gesture<'_>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         grid_ref: GridRef<'t>,
         geometry: Geometry,
     ) -> Result<Option<Selection<'t>>> {
@@ -454,7 +454,7 @@ impl<'alloc> AutoscrollTickEvent<'alloc> {
     pub fn apply<'t>(
         &mut self,
         gesture: &mut Gesture<'_>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
         viewport: point::Coordinate,
         geometry: Geometry,
     ) -> Result<Option<Selection<'t>>> {
@@ -510,7 +510,7 @@ impl<'alloc> DeepPressEvent<'alloc> {
     pub fn apply<'t>(
         &mut self,
         gesture: &mut Gesture<'_>,
-        terminal: &'t Terminal<'_>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Option<Selection<'t>>> {
         self.base.apply(gesture, terminal)
     }

@@ -20,7 +20,7 @@ use crate::{
     error::{Error, Result, from_result, from_result_with_len},
     ffi::{self, MouseEncoderOption as Opt},
     key,
-    terminal::Terminal,
+    terminal::TerminalView,
 };
 
 #[doc(inline)]
@@ -139,11 +139,11 @@ impl<'alloc> Encoder<'alloc> {
     /// [`Self::set_track_last_cell`], so the next motion event is
     /// written even if it's in that cell. If neither differs, the encoder keeps
     /// the remembered cell. You can call this before every event.
-    pub fn set_options_from_terminal(&mut self, terminal: &Terminal<'_>) -> &mut Self {
+    pub fn set_options_from_terminal(&mut self, terminal: &TerminalView<'_>) -> &mut Self {
         crate::sys::GATE.freeze();
 
         unsafe {
-            ffi::ghostty_mouse_encoder_set_from_terminal(self.0.as_raw(), terminal.inner.as_raw());
+            ffi::ghostty_mouse_encoder_set_from_terminal(self.0.as_raw(), terminal.as_raw());
         }
         self
     }

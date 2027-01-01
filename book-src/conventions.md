@@ -44,8 +44,8 @@ such as [`Terminal::new_in()`]. See [Memory](memory.md).
 
 A borrowed handle belongs to something else, so you don't free it. It also
 doesn't last. The [`kitty::Graphics`] handle you get from
-[`Terminal::kitty_graphics()`] is only valid until the next call that changes the
-terminal, such as [`Terminal::vt_write()`]. Each borrowed handle documents
+[`TerminalView::kitty_graphics()`] is only valid until the next call that changes the
+terminal, such as [`TerminalView::vt_write()`]. Each borrowed handle documents
 how long it lasts.
 
 Some handles you create still point at a terminal, and it matters which one you

@@ -136,7 +136,7 @@ half-drawn frames. To avoid that:
 2. When a hold begins, update the render state from inside the handler. At that
    moment the terminal holds exactly the frame the program wants left on screen.
    Nothing after the start of the hold has been processed yet, even if more
-   bytes follow in the same [`Terminal::vt_write()`].
+   bytes follow in the same [`TerminalView::vt_write()`].
 3. Don't update the render state again until the hold ends. You can keep drawing
    it in the meantime, and it won't change.
 4. End the hold yourself if it lasts too long.
@@ -167,8 +167,8 @@ someone scrolls or starts a selection.
 > function, so a panic in it **aborts the process**.
 
 If the handler updates the render state, don't keep the render state
-borrowed (e.g. through a [`Snapshot`]) across [`Terminal::vt_write`],
-[`Terminal::reset`] or [`Terminal::resize`], since any of them can invoke
+borrowed (e.g. through a [`Snapshot`]) across [`TerminalView::vt_write`],
+[`TerminalView::reset`] or [`TerminalView::resize`], since any of them can invoke
 the callback. Cache information needed to draw the frame instead.
 
 ```rust,ignore
@@ -188,7 +188,7 @@ struct Renderer {
     hold_started: Instant,
 }
 impl effect::OnRenderHold for Renderer {
-    fn on_render_hold(&mut self, terminal: &Terminal<'_>, held: bool) {
+    fn on_render_hold(&mut self, terminal: &TerminalView<'_>, held: bool) {
         if held {
             // Capture the frame the program wants left on screen. Don't
             // panic if that fails, e.g. because the render state is
@@ -247,7 +247,7 @@ draw(&mut terminal)?;
 
     
 Like every handler, this one runs on the thread that called
-[`Terminal::vt_write()`]. If another thread draws the render state, protect
+[`TerminalView::vt_write()`]. If another thread draws the render state, protect
 the update in the callback the same way you protect any other access to it.
 
 ## Overscan {#guide-rendering-overscan}
@@ -278,7 +278,7 @@ Extra rows carry the same data as viewport rows, including cells, styles, dirty
 flags and selection. The cursor is only reported when it's inside the viewport.
 
 The render state doesn't store the scroll position. If you need it, read
-[`Terminal::scrollbar()`] or [`Terminal::viewport_active()`] at the same time as you
+[`TerminalView::scrollbar()`] or [`TerminalView::viewport_active()`] at the same time as you
 call [`RenderState::begin_update()`], while you have exclusive access to the
 terminal. The values then describe the same moment as the render state.
 

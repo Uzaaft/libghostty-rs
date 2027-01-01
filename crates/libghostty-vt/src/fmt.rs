@@ -28,12 +28,14 @@
 //! formatter.set_format(Format::Plain)?.set_trim(true)?;
 //! # Ok(()) }
 //! ```
+use std::marker::PhantomData;
+
 use crate::{
     alloc::{Allocator, Bytes, Object},
     error::{Error, Result, from_optional_result_uninit, from_result, from_result_with_len},
     ffi::{self, FormatterOption as Opt},
     selection::Selection,
-    terminal::Terminal,
+    terminal::TerminalView,
     value,
 };
 
@@ -41,7 +43,8 @@ use crate::{
 #[derive(Debug)]
 pub struct Formatter<'t, 'alloc> {
     inner: Object<'alloc, ffi::FormatterImpl>,
-    terminal: &'t Terminal<'alloc>,
+    terminal: ffi::Terminal,
+    _phan: PhantomData<&'t ffi::Terminal>,
 }
 
 bitflags::bitflags! {
@@ -92,7 +95,7 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
     ///
     /// A new formatter emits plain text with trailing whitespace trimmed,
     /// without unwrapping, and with [`Extras::DEFAULT`].
-    pub fn new(terminal: &'t Terminal<'alloc>) -> Result<Self> {
+    pub fn new(terminal: &'t TerminalView<'_>) -> Result<Self> {
         // SAFETY: A NULL allocator is always valid
         unsafe { Self::new_inner(std::ptr::null(), terminal) }
     }
@@ -104,7 +107,7 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
     #[doc = crate::book_ref!("Memory", "memory")]
     pub fn new_in<'ctx: 'alloc>(
         alloc: &'alloc Allocator<'ctx>,
-        terminal: &'t Terminal<'alloc>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Self> {
         // SAFETY: Borrow checking should forbid invalid allocators
         unsafe { Self::new_inner(alloc.to_raw(), terminal) }
@@ -115,19 +118,19 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
     /// `alloc` must be NULL or point to an allocator valid for `'alloc`.
     unsafe fn new_inner(
         alloc: *const ffi::Allocator,
-        terminal: &'t Terminal<'alloc>,
+        terminal: &'t TerminalView<'_>,
     ) -> Result<Self> {
         crate::sys::GATE.freeze();
 
         let mut raw: ffi::Formatter = std::ptr::null_mut();
-        let result = unsafe {
-            ffi::ghostty_formatter_terminal_new(alloc, &raw mut raw, terminal.inner.as_raw())
-        };
+        let result =
+            unsafe { ffi::ghostty_formatter_terminal_new(alloc, &raw mut raw, terminal.as_raw()) };
         from_result(result)?;
 
         Ok(Self {
-            terminal,
             inner: Object::new(raw)?,
+            terminal: terminal.as_raw(),
+            _phan: PhantomData,
         })
     }
 
@@ -141,7 +144,7 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
     pub fn set_selection(&mut self, value: Option<Selection<'t>>) -> Result<&mut Self> {
         if let Some(sel) = value.as_ref() {
             // Block any attempts at setting a selection from the wrong terminal.
-            if sel.terminal != self.terminal.inner.as_raw() {
+            if sel.terminal != self.terminal {
                 return Err(Error::InvalidValue);
             }
         }
@@ -175,7 +178,7 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
     /// formatter or its terminal. The borrow checker can't rule that out,
     /// since the formatter only borrows its terminal immutably, and some
     /// terminal methods that take `&self` still change libghostty state (e.g.
-    /// [`Terminal::track_grid_ref`](crate::Terminal::track_grid_ref)).
+    /// [`TerminalView::track_grid_ref`](crate::TerminalView::track_grid_ref)).
     ///
     /// # Errors
     ///
@@ -355,7 +358,7 @@ pub mod keys {
                     /// The returned snapshot is valid until the next mutating terminal call.
                     SELECTION as selection (optional) |v, src| Ok(Some(unsafe {
                         // SAFETY: set_selection requires snapshots from the borrowed terminal.
-                        crate::selection::Selection::from_raw(src.terminal.inner.as_raw(), v)
+                        crate::selection::Selection::from_raw(src.terminal, v)
                     }))
                 }
             }
@@ -388,6 +391,7 @@ pub enum Format {
 #[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
+    use crate::Terminal;
 
     /// A writer that accepts at most one byte per write, counting calls.
     struct ByteAtATime {

@@ -38,11 +38,11 @@ terminal's selection, or keep tracked references for the ends and build a new
 ### The terminal's selection
 
 The active screen has a selection, and the terminal owns it. Passing a selection
-to [`Terminal::set_selection()`] copies it right away and converts it to tracked
+to [`TerminalView::set_selection()`] copies it right away and converts it to tracked
 state, so what you passed doesn't need to outlive the call. Passing `None` clears
 it.
 
-Read it back with [`Terminal::selection()`], which returns `None` if there's no
+Read it back with [`TerminalView::selection()`], which returns `None` if there's no
 active selection. The struct you get is yours to keep, but the references in it
 are untracked again. They're only valid until the next call that changes the
 terminal.
@@ -52,7 +52,7 @@ a snapshot, and you decide what to do with it.
 
 ## Making a selection {#guide-selection-making}
 
-You can fill in a selection by hand with [`Terminal::select`] (or equivalently,
+You can fill in a selection by hand with [`TerminalView::select`] (or equivalently,
 [`Selection::new`]). This selects the first ten cells of the second row and
 makes that the terminal's selection:
 
@@ -73,11 +73,11 @@ Usually you want the terminal's rules instead:
 
 | Function                               | What it selects                                                                    |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`Terminal::select_word()`]         | The word under a grid reference.                                                   |
-| [`Terminal::select_word_between()`] | The nearest word between two grid references, searching from `start` toward `end`. |
-| [`Terminal::select_line()`]         | The line under a grid reference.                                                   |
-| [`Terminal::select_output()`]       | The command output under a grid reference. This needs OSC 133 prompt markers.      |
-| [`Terminal::select_all()`]          | All selectable content.                                                            |
+| [`TerminalView::select_word()`]         | The word under a grid reference.                                                   |
+| [`TerminalView::select_word_between()`] | The nearest word between two grid references, searching from `start` toward `end`. |
+| [`TerminalView::select_line()`]         | The line under a grid reference.                                                   |
+| [`TerminalView::select_output()`]       | The command output under a grid reference. This needs OSC 133 prompt markers.      |
+| [`TerminalView::select_all()`]          | All selectable content.                                                            |
 
 Each returns `None` when there's nothing to select there.
 
@@ -95,7 +95,7 @@ Full program: [rust-vt-selection/src/main.rs](/example/rust-vt-selection/src/mai
 
 ### Double-click and drag
 
-Word-granular dragging needs [`Terminal::select_word_between()`]. If someone
+Word-granular dragging needs [`TerminalView::select_word_between()`]. If someone
 double-clicks a word and drags across spaces or punctuation toward another word,
 selecting only the word under the pointer flickers or collapses whenever the
 pointer is between words. So ask for the nearest word between the click and the

@@ -36,11 +36,11 @@ use crate::{
     point::{self, Point},
     screen::{Cell, Row},
     style::Style,
-    terminal::Terminal,
+    terminal::TerminalView,
 };
 
 /// Methods related to [grid references](crate::grid_ref).
-impl<'alloc> Terminal<'alloc> {
+impl<'alloc> TerminalView<'alloc> {
     /// Resolve a point in the terminal grid to a grid reference.
     ///
     /// Resolves the given point (which can be in active, viewport, screen,
@@ -62,7 +62,7 @@ impl<'alloc> Terminal<'alloc> {
 
         let mut grid_ref = ffi::GridRef::default();
         let result = unsafe {
-            ffi::ghostty_terminal_grid_ref(self.inner.as_raw(), point.into(), &raw mut grid_ref)
+            ffi::ghostty_terminal_grid_ref(self.as_raw(), point.into(), &raw mut grid_ref)
         };
         from_result(result)?;
         Ok(unsafe { GridRef::from_raw(grid_ref) })
@@ -70,7 +70,7 @@ impl<'alloc> Terminal<'alloc> {
 
     /// Create an owned tracked grid reference for a terminal point.
     ///
-    /// This is the tracked variant of [`Terminal::grid_ref`]. The returned handle
+    /// This is the tracked variant of [`TerminalView::grid_ref`]. The returned handle
     /// follows the referenced cell as the terminal's page list is modified:
     /// scrolling, pruning, resize/reflow, and other page-list operations update
     /// the tracked reference automatically.
@@ -89,19 +89,19 @@ impl<'alloc> Terminal<'alloc> {
 
         let mut raw: ffi::TrackedGridRef = std::ptr::null_mut();
         let result = unsafe {
-            ffi::ghostty_terminal_grid_ref_track(self.inner.as_raw(), point.into(), &raw mut raw)
+            ffi::ghostty_terminal_grid_ref_track(self.as_raw(), point.into(), &raw mut raw)
         };
         from_result(result)?;
 
         // Upstream retains the terminal's allocator to free the handle even
         // after the terminal is gone. Preserve that allocator's lifetime.
         let inner = Object::new(raw)?;
-        Ok(TrackedGridRef::new(inner, self.inner.ptr))
+        Ok(TrackedGridRef::new(inner, self.inner_ptr()))
     }
 
     /// Convert a grid reference back to a point in the given coordinate system.
     ///
-    /// This is the inverse of [`Terminal::grid_ref`]: given a grid reference, it
+    /// This is the inverse of [`TerminalView::grid_ref`]: given a grid reference, it
     /// returns the x/y coordinates in the requested coordinate system (active,
     /// viewport, screen, or history).
     ///
@@ -124,7 +124,7 @@ impl<'alloc> Terminal<'alloc> {
         let mut point = MaybeUninit::<ffi::PointCoordinate>::zeroed();
         let result = unsafe {
             ffi::ghostty_terminal_point_from_grid_ref(
-                self.inner.as_raw(),
+                self.as_raw(),
                 std::ptr::from_ref(&grid_ref.inner),
                 space.into_raw(),
                 point.as_mut_ptr(),
@@ -139,7 +139,7 @@ impl<'alloc> Terminal<'alloc> {
 ///
 /// A grid reference is a resolved reference to a specific cell position in
 /// the terminal's internal page structure. Obtain a grid reference from
-/// [`Terminal::grid_ref`][crate::Terminal::grid_ref], then extract the cell
+/// [`TerminalView::grid_ref`][crate::TerminalView::grid_ref], then extract the cell
 /// or row via [`GridRef::cell`] and [`GridRef::row`].
 ///
 /// A grid reference is only valid until the next update to the terminal
@@ -318,17 +318,17 @@ impl<'alloc> TrackedGridRef<'alloc> {
     /// Snapshot a tracked grid reference into a regular [`GridRef`].
     ///
     /// The returned [`GridRef`] is an untracked snapshot and has the same lifetime
-    /// rules as [`Terminal::grid_ref`]: it is only valid until the next terminal update.
+    /// rules as [`TerminalView::grid_ref`]: it is only valid until the next terminal update.
     /// Snapshot immediately before calling [`GridRef::cell`], [`GridRef::row`],
     /// [`GridRef::graphemes`], [`GridRef::hyperlink_uri`], or [`GridRef::style`],
     ///
     /// If the tracked reference no longer has a meaningful value, this returns
     /// `Ok(None)`. This includes references whose owning terminal has been dropped.
-    pub fn snapshot<'t>(&self, terminal: &'t Terminal<'_>) -> Result<Option<GridRef<'t>>> {
+    pub fn snapshot<'t>(&self, terminal: &'t TerminalView<'_>) -> Result<Option<GridRef<'t>>> {
         // The C ghostty_tracked_grid_ref_snapshot does not take a terminal, so
         // we validate the pairing here to keep the returned GridRef's lifetime
         // soundly tied to a terminal that actually owns the underlying pin.
-        if self.terminal != terminal.inner.ptr {
+        if self.terminal != terminal.inner_ptr() {
             return Err(Error::InvalidValue);
         }
         crate::sys::GATE.freeze();
@@ -351,7 +351,7 @@ impl<'alloc> TrackedGridRef<'alloc> {
 
     /// Convert a tracked grid reference to a point in the requested coordinate space.
     ///
-    /// This is the tracked equivalent of [`Terminal::point_from_grid_ref`].
+    /// This is the tracked equivalent of [`TerminalView::point_from_grid_ref`].
     /// Unlike snapshotting, this does not expose an intermediate untracked
     /// [`GridRef`].
     ///
@@ -390,18 +390,14 @@ impl<'alloc> TrackedGridRef<'alloc> {
     /// at the time this function is called. If the terminal has switched between
     /// primary and alternate screens, this may move the tracked reference from
     /// one screen/page-list to the other.
-    pub fn set(&mut self, terminal: &mut Terminal<'_>, point: Point) -> Result<&mut Self> {
+    pub fn set(&mut self, terminal: &mut TerminalView<'_>, point: Point) -> Result<&mut Self> {
         crate::sys::GATE.freeze();
 
         // The C layer validates the terminal/tracked-ref pairing and returns
         // GHOSTTY_INVALID_VALUE on mismatch, so we don't duplicate the check
         // on the Rust side.
         let result = unsafe {
-            ffi::ghostty_tracked_grid_ref_set(
-                self.inner.as_raw(),
-                terminal.inner.as_raw(),
-                point.into(),
-            )
+            ffi::ghostty_tracked_grid_ref_set(self.inner.as_raw(), terminal.as_raw(), point.into())
         };
         from_result(result)?;
         Ok(self)

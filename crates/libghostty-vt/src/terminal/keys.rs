@@ -1,8 +1,8 @@
-//! Accessor keys for [`Terminal`].
+//! Accessor keys for [`TerminalView`] (and [`Terminal`](super::Terminal) via [`Deref`](std::ops::Deref)).
 
 use std::mem::MaybeUninit;
 
-use super::Terminal;
+use super::TerminalView;
 use crate::{
     error::Error,
     ffi, key, mouse,
@@ -20,7 +20,7 @@ pub use crate::{
 pub use crate::kitty::graphics::terminal_keys::*;
 
 keys! {
-    impl<'alloc> Terminal<'alloc> {
+    impl<'alloc> TerminalView<'alloc> {
         tags get = TerminalData, set = TerminalOption;
 
         VtGround: bool {
@@ -56,7 +56,7 @@ keys! {
             get {
                 /// Get the total width of the terminal in pixels.
                 ///
-                /// This is `cols * cell_width_px` as set by [`Terminal::resize`].
+                /// This is `cols * cell_width_px` as set by [`TerminalView::resize`].
                 WIDTH_PX as width_px
             }
         }
@@ -64,7 +64,7 @@ keys! {
             get {
                 /// Get the total height of the terminal in pixels.
                 ///
-                /// This is `cols * cell_height_px` as set by [`Terminal::resize`].
+                /// This is `cols * cell_height_px` as set by [`TerminalView::resize`].
                 HEIGHT_PX as height_px
             }
         }
@@ -136,7 +136,7 @@ keys! {
                 /// Whether VT processing encountered a non-gracefully handled error that
                 /// may have prevented a terminal-owned semantic update.
                 ///
-                /// Processing remains best-effort, and [`Terminal::reset`] does not clear
+                /// Processing remains best-effort, and [`TerminalView::reset`] does not clear
                 /// this flag; it is purely informational. Gracefully handled protocol
                 /// failures, configured limits, malformed or unsupported input, and
                 /// failures limited to external effects or query responses do not set it.
@@ -148,7 +148,7 @@ keys! {
                 /// The terminal title as set by escape sequences (e.g. OSC 0/2).
                 ///
                 /// Returns a borrowed string. It is valid until the next mutating terminal
-                /// call (e.g. [`Terminal::vt_write`]). An empty string is returned when no
+                /// call (e.g. [`TerminalView::vt_write`]). An empty string is returned when no
                 /// title has been set.
                 ///
                 /// The bytes come from the program and are not guaranteed to be UTF-8.
@@ -162,7 +162,7 @@ keys! {
                 /// Set the terminal title manually.
                 ///
                 /// The string data is copied into the terminal. An empty title clears
-                /// it. Read it back with [`Terminal::title`].
+                /// it. Read it back with [`TerminalView::title`].
                 ///
                 /// On `Err(Error::OutOfMemory)`, the previous title is left unchanged.
                 ///
@@ -203,7 +203,7 @@ keys! {
                 /// (e.g. OSC 7).
                 ///
                 /// Returns a borrowed string. It is valid until the next mutating terminal
-                /// call (e.g. [`Terminal::vt_write`]). An empty string is returned when no
+                /// call (e.g. [`TerminalView::vt_write`]). An empty string is returned when no
                 /// pwd has been set.
                 ///
                 /// The terminal stores whatever bytes the shell emitted, without parsing.
@@ -220,7 +220,7 @@ keys! {
                 /// Set the terminal working directory manually.
                 ///
                 /// The string data is copied into the terminal. An empty pwd clears it.
-                /// Read it back with [`Terminal::pwd`].
+                /// Read it back with [`TerminalView::pwd`].
                 ///
                 /// On `Err(Error::OutOfMemory)`, the previous pwd is left unchanged.
                 ///
@@ -395,7 +395,7 @@ keys! {
 
 keys! {
     /// Methods related to history and scrollback.
-    impl<'alloc> Terminal<'alloc> {
+    impl<'alloc> TerminalView<'alloc> {
         tags get = TerminalData, set = TerminalOption;
 
         TotalRows: usize {
@@ -500,7 +500,7 @@ keys! {
 
 keys! {
     /// Methods related to the cursor.
-    impl<'alloc> Terminal<'alloc> {
+    impl<'alloc> TerminalView<'alloc> {
         tags get = TerminalData, set = TerminalOption;
 
         CursorX: u16 {
@@ -569,22 +569,22 @@ keys! {
 // Special cases
 // =================================
 
-/// Key type for [`Terminal<'alloc>`].
+/// Key type for [`TerminalView<'alloc>`].
 ///
-/// Corresponding getter: [`Terminal<'alloc>::memory_usage`].
+/// Corresponding getter: [`TerminalView<'alloc>::memory_usage`].
 #[derive(Debug, Clone, Copy)]
 pub struct MemoryUsage;
 impl Sealed for MemoryUsage {}
-impl Key<Terminal<'_>> for MemoryUsage {
+impl Key<TerminalView<'_>> for MemoryUsage {
     type Seed = ();
     type CVal = ffi::TerminalMemoryUsage;
     type Value<'src> = super::MemoryUsage;
 }
-impl Getter<Terminal<'_>> for MemoryUsage {
+impl Getter<TerminalView<'_>> for MemoryUsage {
     const TAG: std::ffi::c_int = ffi::TerminalData::MEMORY_USAGE;
 
     fn from_cval<'src>(
-        _: &'src Terminal<'_>,
+        _: &'src TerminalView<'_>,
         v: Self::CVal,
     ) -> crate::error::Result<Option<Self::Value<'src>>> {
         super::MemoryUsage::from_raw(v).map(Some)

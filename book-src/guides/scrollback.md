@@ -19,8 +19,8 @@ If you set both, the first one reached is used.
 
 | Option                                     | Default      | `usize::MAX` | `None`               |
 | ------------------------------------------ | ------------ | ---------- | -------------------- |
-| [`Terminal::set_scrollback_max_bytes()`] | 10,000 bytes | No limit   | Restores the default |
-| [`Terminal::set_scrollback_max_lines()`] | No limit     | No limit   | No limit             |
+| [`TerminalView::set_scrollback_max_bytes()`] | 10,000 bytes | No limit   | Restores the default |
+| [`TerminalView::set_scrollback_max_lines()`] | No limit     | No limit   | No limit             |
 
 ```rust,ignore
 // Keep up to 10 MB of history.
@@ -41,15 +41,15 @@ or so.
 Lowering a limit removes eligible complete pages right away. A byte limit of
 zero disables scrollback and erases the history you have.
 
-Read the limits back with [`Terminal::scrollback_max_bytes()`] and
-[`Terminal::scrollback_max_lines()`]. They return `None` when the limit is
+Read the limits back with [`TerminalView::scrollback_max_bytes()`] and
+[`TerminalView::scrollback_max_lines()`]. They return `None` when the limit is
 unlimited, and they always report the primary screen's value, even while the
 alternate screen is active.
 
 ## Scrolling the viewport {#guide-scrollback-viewport}
 
 The viewport is the part of the terminal you're showing. Move it with
-[`Terminal::scroll_viewport()`], which takes a tagged union:
+[`TerminalView::scroll_viewport()`], which takes a tagged union:
 
 | Tag                             | What it does                                         |
 |---------------------------------|------------------------------------------------------|
@@ -70,12 +70,12 @@ alternate screen, the viewport stays on the active area.
 Scrolling by prompts needs semantic prompt markers from the shell. Without a
 matching prompt it does nothing.
 
-[`Terminal::viewport_active()`] tells you if the viewport is following
+[`TerminalView::viewport_active()`] tells you if the viewport is following
 the active area, or if someone has scrolled up into history.
 
 ## The scrollbar {#guide-scrollback-scrollbar}
 
-Read [`Terminal::scrollbar()`] to get a [`terminal::Scrollbar`], which
+Read [`TerminalView::scrollbar()`] to get a [`terminal::Scrollbar`], which
 has the three numbers you need to draw one: `total` rows in the scrollable area,
 the `offset` of the viewport into them, and the `len` of the visible area.
 
@@ -98,8 +98,8 @@ let row = (bar.total - bar.len) / 2;
 terminal.scroll_viewport(ScrollViewport::Row(row as usize));
 ```
 
-If you only want counts, [`Terminal::total_rows()`] is the rows in the
-active screen including scrollback, and [`Terminal::scrollback_rows()`]
+If you only want counts, [`TerminalView::total_rows()`] is the rows in the
+active screen including scrollback, and [`TerminalView::scrollback_rows()`]
 is the rows in scrollback.
 
 ## Resizing {#guide-scrollback-resize}
@@ -111,7 +111,7 @@ and a column reflow that needs fewer rows reveals it too.
 Most programs want this and can skip this section. But if your pty keeps its own
 screen buffer without scrollback, it can't pull rows back, and it will disagree
 with the terminal about the screen after a resize. Windows ConPTY is the case
-that needs this. Call [`Terminal::enable_resize_pull_scrollback()`] with false:
+that needs this. Call [`TerminalView::enable_resize_pull_scrollback()`] with false:
 
 ```rust,ignore
 terminal.enable_resize_pull_scrollback(false)?;
@@ -125,7 +125,7 @@ reset (RIS).
 
 ## Memory use {#guide-scrollback-memory}
 
-Read [`Terminal::memory_usage()`] to see how much memory a terminal
+Read [`TerminalView::memory_usage()`] to see how much memory a terminal
 holds. This is for applications that host many terminals and have to stay inside
 a budget, for example by compressing or closing whichever ones hold the most.
 The read never decompresses scrollback, but it does look at every page,
@@ -167,7 +167,7 @@ nothing is compressed until you ask. The shape is an idle timer: restart it when
 the terminal changes, and when it fires, compress a step at a time until there's
 nothing left to do.
 
-[`Terminal::compression_activity()`] returns an opaque token. Only compare it
+[`TerminalView::compression_activity()`] returns an opaque token. Only compare it
 for equality, because it can wrap, and a change in either direction means the
 same thing. It changes only when compression-relevant state changes, so restart
 your idle timer when it does.
@@ -178,7 +178,7 @@ your idle timer when it does.
 
 Full program: [rust-vt-compression/src/main.rs](/example/rust-vt-compression/src/main.rs)
 
-When the timer fires, call [`Terminal::compress`] with
+When the timer fires, call [`TerminalView::compress`] with
 [`CompressionMode::Incremental`], which does a bounded amount of
 work. There are three results:
 
@@ -204,7 +204,7 @@ allocation or reclamation failure.
 [`CompressionMode::Full`] does one synchronous scan of every
 eligible page instead. It can stall on large scrollback.
 
-[`Terminal::compress`] isn't thread-safe with anything else on the same
+[`TerminalView::compress`] isn't thread-safe with anything else on the same
 terminal, so serialize it with your writes, rendering, searches and other
 terminal access.
 

@@ -3,7 +3,7 @@
 //! (mode 5522). It also checks paste safety and encodes paste data without
 //! a terminal.
 
-use libghostty_vt::{effect, error::Error, paste, Terminal};
+use libghostty_vt::{effect, error::Error, paste, Terminal, TerminalView};
 use std::io::{self, Write};
 
 // ANCHOR: terminal-paste
@@ -116,7 +116,7 @@ struct Handler {
 // this callback the program could never read the clipboard, so pastes
 // stay text even when mode 5522 is enabled.
 impl effect::OnPtyWrite for Handler {
-    fn on_pty_write<'t>(&mut self, _terminal: &'t Terminal<'_>, data: &'t [u8]) {
+    fn on_pty_write<'t>(&mut self, _terminal: &'t TerminalView<'_>, data: &'t [u8]) {
         // Everything the terminal writes to the running program: the pasted
         // text, or the paste event packets when mode 5522 is enabled.
         println!("  -> pty ({} bytes): {}", data.len(), data.escape_ascii());
@@ -136,7 +136,7 @@ impl effect::OnPtyWrite for Handler {
 impl effect::OnClipboardRead for Handler {
     fn on_clipboard_read<'t>(
         &mut self,
-        _terminal: &'t Terminal<'_>,
+        _terminal: &'t TerminalView<'_>,
         read: effect::ClipboardRead<'t>,
     ) -> effect::Replied {
         print!(
