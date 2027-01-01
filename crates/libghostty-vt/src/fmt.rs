@@ -32,6 +32,7 @@ use std::marker::PhantomData;
 
 use crate::{
     alloc::{Allocator, Bytes, Object},
+    buf::{Buffer, write_buf},
     error::{Error, Result, from_optional_result_uninit, from_result, from_result_with_len},
     ffi::{self, FormatterOption as Opt},
     selection::Selection,
@@ -227,26 +228,42 @@ impl<'t, 'alloc> Formatter<'t, 'alloc> {
         Ok(unsafe { Bytes::from_raw_parts(bytes, len, alloc) })
     }
 
-    /// Run the formatter and produce output into the caller-provided buffer.
+    /// Run the formatter and produce output into the caller-provided [buffer](Buffer).
     ///
-    /// Each call formats the current terminal state. If the buffer is too small,
+    /// Each call formats the current terminal state. If `buf` is too small, this
+    /// function tries to grow the underlying buffer to make room for the
+    /// formatted output when possible (e.g. when using a [`Vec<u8>`]). If the
+    /// buffer cannot grow in size or an error occurred while growing the buffer,
     /// returns `Err(Error::OutOfSpace { required })` where `required` is the
     /// required size. The caller can then retry with a larger buffer.
-    pub fn format_buf(&mut self, buf: &mut [u8]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    ///
+    /// To get the size without formatting into a buffer, pass
+    /// [`crate::buf::Counter`] as the buffer (or call [`Formatter::format_len`]).
+    /// Empty output returns `Ok` with zero bytes written.
+    pub fn format_buf<B>(&mut self, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `ghostty_formatter_format_buf` writes at most `len` bytes into
+        // `ptr` without reading from it, accepts NULL/0 as a size query, and
+        // initializes `written` bytes on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut len = 0usize;
-        let result = unsafe {
-            ffi::ghostty_formatter_format_buf(
-                self.inner.as_raw(),
-                std::ptr::from_mut(buf).cast(),
-                buf.len(),
-                std::ptr::from_mut(&mut len),
-            )
-        };
-        // On OUT_OF_SPACE upstream stores the required size in `len`, which
-        // the docs above promise callers; plain `from_result` would drop it.
-        from_result_with_len(result, len)
+                let mut written = 0usize;
+                let result = ffi::ghostty_formatter_format_buf(
+                    self.inner.as_raw(),
+                    ptr.cast(),
+                    len,
+                    std::ptr::from_mut(&mut written),
+                );
+                // On OUT_OF_SPACE upstream stores the required size in `written`,
+                // which the docs above promise callers; plain `from_result` would
+                // drop it.
+                from_result_with_len(result, written)
+            })
+        }
     }
 
     /// Query the required buffer size for the formatted output.
@@ -547,7 +564,7 @@ mod tests {
         let terminal = Terminal::new(10, 3).unwrap();
         let mut formatter = Formatter::new(&terminal).unwrap();
         assert_eq!(formatter.format_len().unwrap(), 0);
-        assert_eq!(formatter.format_buf(&mut []).unwrap(), 0);
+        assert_eq!(formatter.format_buf(&mut [0u8; 0]).unwrap(), 0);
         assert!(formatter.format_alloc(None).unwrap().is_empty());
     }
 

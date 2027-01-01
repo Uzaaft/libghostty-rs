@@ -83,6 +83,7 @@ fn main() -> Result<(), Error> {
     // output as a simple "renderer".
     let mut rows = RowIterator::new()?;
     let mut cells = CellIterator::new()?;
+    let mut graphemes = Vec::new();
 
     let mut row_it = rows.update(&snapshot)?;
     while let Some((y, row)) = row_it.next_dirty() {
@@ -97,8 +98,8 @@ fn main() -> Result<(), Error> {
         // Get cells for this row (reuses the same cells handle).
         let mut cell_it = cells.update(row)?;
         while let Some(cell) = cell_it.next() {
-            // Get the graphemes of this cell.
-            let graphemes = cell.graphemes()?;
+            // Get the graphemes of this cell, reusing the same buffer.
+            cell.graphemes(&mut graphemes)?;
             if graphemes.is_empty() {
                 print!(" ");
                 continue;
@@ -122,8 +123,7 @@ fn main() -> Result<(), Error> {
             }
 
             // Print the read grapheme codepoints.
-            // In a real renderer you would reuse a grapheme buffer for this step.
-            print!("{}", String::from_iter(graphemes));
+            print!("{}", String::from_iter(&graphemes));
             print!("\x1b[0m"); // Reset style after each cell.
         }
 

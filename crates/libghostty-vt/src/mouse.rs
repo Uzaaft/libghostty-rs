@@ -10,14 +10,12 @@
 //!  3. For each mouse event:
 //!     *  Create a mouse event with [`Event::new`] (or reuse an old one).
 //!     *  Set event properties (action, button, modifiers, position).
-//!     *  Encode with [`Encoder::encode_to_vec`] (with a growable `Vec` buffer)
-//!        or [`Encoder::encode`] (with a fixed byte buffer).
-
-use std::mem::MaybeUninit;
+//!     *  Encode with [`Encoder::encode`].
 
 use crate::{
     alloc::{Allocator, Object},
-    error::{Error, Result, from_result, from_result_with_len},
+    buf::{Buffer, write_buf},
+    error::{Result, from_result, from_result_with_len},
     ffi::{self, MouseEncoderOption as Opt},
     key,
     terminal::TerminalView,
@@ -67,53 +65,49 @@ impl<'alloc> Encoder<'alloc> {
         unsafe { ffi::ghostty_mouse_encoder_set(self.0.as_raw(), option, value) }
     }
 
-    /// Encode a key event into a terminal escape sequence.
-    ///
-    /// Converts a key event into the appropriate terminal escape sequence
-    /// based on the encoder's current options. The provided `Vec` byte buffer
-    /// will be grown automatically if more capacity is needed.
-    ///
-    /// Not all key events produce output. For example, unmodified modifier
-    /// keys typically don't generate escape sequences. Check the returned
-    /// `usize` to determine if any data was written.
-    pub fn encode_to_vec(&mut self, event: &Event, vec: &mut Vec<u8>) -> Result<()> {
-        let written = match self.encode_to_uninit_buf(event, vec.spare_capacity_mut()) {
-            Ok(v) => Ok(v),
-            Err(Error::OutOfSpace { required }) => {
-                // `required` is the whole encoding, and `reserve` counts from
-                // `len`, not from the end of the current capacity, so ask for
-                // all of it. Subtracting the spare capacity undershoots
-                // whenever the vector isn't full, and the retry fails again.
-                vec.reserve(required);
-                self.encode_to_uninit_buf(event, vec.spare_capacity_mut())
-            }
-            Err(e) => Err(e),
-        };
-
-        // SAFETY: A successful call to `encode_to_uninit_buf` assures us
-        // that a `written` number of bytes have been initialized.
-        unsafe { vec.set_len(vec.len() + written?) };
-        Ok(())
-    }
-
     /// Encode a mouse event into a terminal escape sequence.
     ///
     /// Not all mouse events produce output. In such cases this returns `Ok(0)`.
     ///
-    /// If the output buffer is too small, this returns
-    /// `Err(Error::OutOfSpace { required })` where `required` is the required size.
-    pub fn encode(&mut self, event: &Event, buf: &mut [u8]) -> Result<usize> {
-        // SAFETY: It is always safe to reinterpret T as a MaybeUninit<T>.
-        self.encode_to_uninit_buf(event, unsafe {
-            std::slice::from_raw_parts_mut(buf.as_mut_ptr().cast(), buf.len())
-        })
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// to make room for the encoded data when possible (e.g. when using a
+    /// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+    /// while growing the buffer, this method returns [`crate::Error::OutOfSpace`]
+    /// containing the minimum size of the buffer. The buffer may then hold
+    /// part of the sequence, which you should discard.
+    ///
+    /// To get the size without encoding anything, pass [`crate::buf::Counter`]
+    /// as the buffer. An event with no output still returns `Ok` in that case,
+    /// because it needs no space.
+    ///
+    /// A 128-byte buffer is enough for typical events:
+    ///
+    /// ```
+    /// # use libghostty_vt::mouse;
+    /// # use std::io::Write;
+    /// #
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let mut encoder = mouse::Encoder::new()?;
+    /// # let mut event = mouse::Event::new()?;
+    /// # event.set_action(mouse::Action::Press).set_position(mouse::Position { x: 69.0, y: 420.0 });
+    /// # let mut pty = std::io::stdout();
+    ///
+    /// let mut buf = [0u8; 128];
+    /// if let Ok(written) = encoder.encode(&event, &mut buf) {
+    ///     pty.write_all(&buf[..written])?;
+    /// }
+    /// # Ok(()) }
+    /// ```
+    pub fn encode<B>(&mut self, event: &Event, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `encode_inner` writes at most `len` bytes into `ptr` without
+        // reading from it, and initializes the returned number of bytes on `Ok`.
+        unsafe { write_buf(buf, |ptr, len| self.encode_inner(event, ptr, len)) }
     }
 
-    fn encode_to_uninit_buf(
-        &mut self,
-        event: &Event,
-        buf: &mut [MaybeUninit<u8>],
-    ) -> Result<usize> {
+    fn encode_inner(&mut self, event: &Event, buf: *mut u8, len: usize) -> Result<usize> {
         crate::sys::GATE.freeze();
 
         let mut written: usize = 0;
@@ -121,8 +115,8 @@ impl<'alloc> Encoder<'alloc> {
             ffi::ghostty_mouse_encoder_encode(
                 self.0.as_raw(),
                 event.0.as_raw(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
+                buf,
+                len,
                 &raw mut written,
             )
         };
@@ -171,7 +165,7 @@ impl<'alloc> Encoder<'alloc> {
     /// [`Self::set_track_last_cell`]. Setting the size it
     /// already has does nothing, so it's fine to set it before every event.
     ///
-    /// Returns [`Error::InvalidValue`] if either cell dimension is zero.
+    /// Returns [`crate::Error::InvalidValue`] if either cell dimension is zero.
     /// On error, the encoder keeps its previous size.
     pub fn set_size(&mut self, value: EncoderSize) -> Result<&mut Self> {
         let raw: ffi::MouseEncoderSize = value.into();
@@ -522,6 +516,8 @@ pub enum Shape {
 
 #[cfg(all(test, not(miri)))]
 mod tests {
+    use crate::{buf::Append, error::Error};
+
     use super::*;
 
     #[test]
@@ -599,7 +595,7 @@ mod tests {
         // The premise: not full, but too little room for the 9 bytes.
         assert!((1..9).contains(&(vec.capacity() - vec.len())));
 
-        encoder.encode_to_vec(&event, &mut vec).unwrap();
+        encoder.encode(&event, Append(&mut vec)).unwrap();
         assert_eq!(vec, b"abcd\x1b[<0;1;1M");
     }
 }

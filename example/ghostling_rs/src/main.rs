@@ -23,6 +23,7 @@ use nix::sys::wait;
 
 use libghostty_vt::{
     alloc::Bytes,
+    buf::Append,
     build_info, color,
     effect,
     key::{self, Key},
@@ -917,7 +918,7 @@ impl<'alloc> Input<'alloc> {
                 // Sync encoder options from the terminal so mode changes (e.g.
                 // application cursor keys, Kitty keyboard protocol) are honoured.
                 .set_options_from_terminal(terminal)
-                .encode_to_vec(&self.key_event, &mut self.response)?;
+                .encode(&self.key_event, Append(&mut self.response))?;
 
             if !self.response.is_empty() {
                 // Text was consumed by the encoder — clear it so the
@@ -1001,7 +1002,7 @@ impl<'alloc> Input<'alloc> {
 
             self.mouse_event.set_action(action).set_button(Some(btn));
             self.mouse_encoder
-                .encode_to_vec(&self.mouse_event, &mut self.response)?;
+                .encode(&self.mouse_event, Append(&mut self.response))?;
         }
 
         // Mouse motion — send a motion event with whatever button is held
@@ -1022,7 +1023,7 @@ impl<'alloc> Input<'alloc> {
                         .map(|(_, btn)| btn),
                 );
             self.mouse_encoder
-                .encode_to_vec(&self.mouse_event, &mut self.response)?;
+                .encode(&self.mouse_event, Append(&mut self.response))?;
         }
 
         // Scroll wheel handling.  When a mouse tracking mode is active the
@@ -1042,11 +1043,11 @@ impl<'alloc> Input<'alloc> {
                     .set_button(Some(scroll_btn))
                     .set_action(mouse::Action::Press);
                 self.mouse_encoder
-                    .encode_to_vec(&self.mouse_event, &mut self.response)?;
+                    .encode(&self.mouse_event, Append(&mut self.response))?;
 
                 self.mouse_event.set_action(mouse::Action::Release);
                 self.mouse_encoder
-                    .encode_to_vec(&self.mouse_event, &mut self.response)?;
+                    .encode(&self.mouse_event, Append(&mut self.response))?;
             } else {
                 // Scroll the viewport through scrollback. Adapt
                 // the scroll delta to the wheel/touchpad velocity

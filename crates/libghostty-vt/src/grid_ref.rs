@@ -31,6 +31,7 @@ use std::{marker::PhantomData, mem::MaybeUninit, ptr::NonNull};
 
 use crate::{
     alloc::Object,
+    buf::{Buffer, write_buf},
     error::{Error, Result, from_optional_result_uninit, from_result, from_result_with_len},
     ffi,
     point::{self, Point},
@@ -200,50 +201,76 @@ impl GridRef<'_> {
     /// reference's position.
     ///
     /// Writes the full grapheme cluster (the cell's primary codepoint
-    /// followed by any combining codepoints) into the provided buffer.
-    /// If the cell has no text, `Ok(0)` is returned.
+    /// followed by any combining codepoints) into the provided [buffer](Buffer).
+    /// If the cell has no text, `Ok` is returned with zero codepoints written.
     ///
-    /// If the buffer is too small, the function returns
-    /// `Err(Error::OutOfSpace { required })` where `required` is the
-    /// required number of codepoints. The caller can then retry with
-    /// a sufficiently sized buffer.
-    pub fn graphemes(&self, buf: &mut [char]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// when possible (e.g. when using a [`Vec<char>`]). If the buffer cannot
+    /// grow in size or an error occurred while growing the buffer, the function
+    /// returns [`Error::OutOfSpace`] where `required` is the required number of
+    /// codepoints.
+    ///
+    /// To get the count without copying anything, pass [`crate::buf::Counter`]
+    /// as the buffer. A cell with no text still returns `Ok` in that case,
+    /// because it needs no space.
+    pub fn graphemes<B>(&self, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<char>,
+    {
+        // SAFETY: `ghostty_grid_ref_graphemes` writes at most `len` valid
+        // Unicode scalar values into `ptr` without reading from it, accepts
+        // NULL/0 as a size query, and initializes `written` elements on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut len = 0;
-        let result = unsafe {
-            ffi::ghostty_grid_ref_graphemes(
-                std::ptr::from_ref(&self.inner),
-                std::ptr::from_mut(buf).cast(),
-                buf.len(),
-                &raw mut len,
-            )
-        };
-        from_result_with_len(result, len)
+                let mut written = 0;
+                let result = ffi::ghostty_grid_ref_graphemes(
+                    std::ptr::from_ref(&self.inner),
+                    ptr.cast(),
+                    len,
+                    &raw mut written,
+                );
+                from_result_with_len(result, written)
+            })
+        }
     }
 
     /// Get the hyperlink URI for the cell at the grid reference's position.
     ///
-    /// Writes the URI bytes into the provided buffer.
-    /// If the cell has no hyperlink, `Ok(0)` is returned.
+    /// Writes the URI bytes into the provided [buffer](Buffer).
+    /// If the cell has no hyperlink, `Ok` is returned with zero bytes written.
     ///
-    /// If the buffer is too small, the function returns
-    /// `Err(Error::OutOfSpace { required })` where `required` is the
-    /// required number of codepoints. The caller can then retry with
-    /// a sufficiently sized buffer.
-    pub fn hyperlink_uri(&self, buf: &mut [u8]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// when possible (e.g. when using a [`Vec<u8>`]). If the buffer cannot
+    /// grow in size or an error occurred while growing the buffer, the function
+    /// returns [`Error::OutOfSpace`] where `required` is the required number of
+    /// bytes.
+    ///
+    /// To get the size without copying anything, pass [`crate::buf::Counter`]
+    /// as the buffer. A cell with no hyperlink still returns `Ok` in that case,
+    /// because it needs no space.
+    pub fn hyperlink_uri<B>(&self, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `ghostty_grid_ref_hyperlink_uri` writes at most `len` bytes
+        // into `ptr` without reading from it, accepts NULL/0 as a size query,
+        // and initializes `written` bytes on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut len = 0;
-        let result = unsafe {
-            ffi::ghostty_grid_ref_hyperlink_uri(
-                std::ptr::from_ref(&self.inner),
-                std::ptr::from_mut(buf).cast(),
-                buf.len(),
-                &raw mut len,
-            )
-        };
-        from_result_with_len(result, len)
+                let mut written = 0;
+                let result = ffi::ghostty_grid_ref_hyperlink_uri(
+                    std::ptr::from_ref(&self.inner),
+                    ptr.cast(),
+                    len,
+                    &raw mut written,
+                );
+                from_result_with_len(result, written)
+            })
+        }
     }
 }
 

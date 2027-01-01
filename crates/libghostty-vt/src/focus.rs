@@ -18,6 +18,7 @@
 //! ```
 
 use crate::{
+    buf::{Buffer, write_buf},
     error::{Result, from_result_with_len},
     ffi,
 };
@@ -35,24 +36,34 @@ impl Event {
     /// Encode a focus event into a terminal escape sequence.
     ///
     /// Encodes a focus gained (CSI I) or focus lost (CSI O)
-    /// report into the provided buffer.
+    /// report into the provided [buffer](Buffer).
     ///
-    /// If the buffer is too small, the method returns
-    /// `Err(Error::OutOfSpace { required })` where `required` is the required size.
-    /// The caller can then retry with a sufficiently sized buffer.
-    pub fn encode(self, buf: &mut [u8]) -> Result<usize> {
-        crate::sys::GATE.freeze();
+    /// If `buf` is too small, this function tries to grow the underlying buffer
+    /// to make room for the encoded data when possible (e.g. when using a
+    /// [`Vec<u8>`]). If the buffer cannot grow in size or an error occurred
+    /// while growing the buffer, this method returns
+    /// [`crate::Error::OutOfSpace`] containing the minimum size of the buffer.
+    /// The buffer may then hold part of the sequence, which you should discard.
+    ///
+    /// To get the size without encoding anything, pass [`crate::buf::Counter`]
+    /// as the buffer.
+    pub fn encode<B>(self, buf: B) -> Result<B::Output>
+    where
+        B: Buffer<u8>,
+    {
+        // SAFETY: `ghostty_focus_encode` writes at most `len` bytes into `ptr`
+        // without reading from it, and initializes the returned number of
+        // bytes on `Ok`.
+        unsafe {
+            write_buf(buf, |ptr, len| {
+                crate::sys::GATE.freeze();
 
-        let mut written: usize = 0;
-        let result = unsafe {
-            ffi::ghostty_focus_encode(
-                self.into(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-                &raw mut written,
-            )
-        };
-        from_result_with_len(result, written)
+                let mut written: usize = 0;
+                let result =
+                    ffi::ghostty_focus_encode(self.into(), ptr.cast(), len, &raw mut written);
+                from_result_with_len(result, written)
+            })
+        }
     }
 }
 

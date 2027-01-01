@@ -118,6 +118,7 @@ pub use libghostty_vt_sys as ffi;
 pub mod terminal;
 
 pub mod alloc;
+pub mod buf;
 pub mod build_info;
 pub mod color;
 pub mod effect;
